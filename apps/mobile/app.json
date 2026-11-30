@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "아카데미 다이어리",
+    "slug": "academy-diary",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.academydiary.app"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#E6F4FE",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.academydiary.app"
+    },
+    "scheme": "academydiary",
+    "plugins": [
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "출석 체크를 위해 QR 코드를 스캔하려면 카메라 권한이 필요합니다.",
+          "recordAudioAndroid": false
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "위치 기반 출석 체크를 위해 위치 권한이 필요합니다."
+        }
+      ],
+      "expo-notifications",
+      "expo-secure-store"
+    ]
+  }
+}

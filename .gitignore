@@ -1,0 +1,24 @@
+node_modules/
+dist/
+build/
+.turbo/
+coverage/
+*.log
+.DS_Store
+
+# env
+.env
+.env.*
+!.env.example
+
+# expo
+.expo/
+apps/mobile/ios/
+apps/mobile/android/
+
+# 레거시 레포 (각자 독립 git 레포, 참고용)
+legacy/
+
+# 조직 프로필 레포 (독립 git 레포)
+.github-private/
+*.tsbuildinfo
