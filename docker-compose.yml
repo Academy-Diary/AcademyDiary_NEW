@@ -1,0 +1,51 @@
+# 로컬 개발·테스트용 MariaDB (DBA 소유)
+# 사용: 루트에서 `cp .env.example .env` 후 비밀번호 수정 → `docker compose up -d`
+# - DB: academy_dev(개발), academy_test(테스트, 아래 초기화 SQL로 생성). 같은 앱 계정이 두 DB에만 권한을 가진다.
+# - 초기화 SQL은 볼륨이 비어 있을 때(최초 기동) 한 번만 실행된다.
+# - 볼륨 삭제(`docker compose down -v`)는 데이터 파괴이므로 PM 승인 후에만.
+name: academy-diary
+
+services:
+  mariadb:
+    # 11.8 LTS, 패치 버전까지 고정 (변경은 DBA 제안서로)
+    image: mariadb:11.8.10
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?루트 .env에 MARIADB_ROOT_PASSWORD 필요}
+      MARIADB_USER: ${MARIADB_USER:-academy}
+      MARIADB_PASSWORD: ${MARIADB_PASSWORD:?루트 .env에 MARIADB_PASSWORD 필요}
+      # 이미지가 이 DB를 만들고 MARIADB_USER에게 전체 권한을 준다
+      MARIADB_DATABASE: academy_dev
+      TZ: UTC
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_uca1400_ai_ci
+      - --default-time-zone=+00:00
+      - --transaction-isolation=READ-COMMITTED
+      # innodb_snapshot_isolation은 기본값(ON) 유지, sql_mode도 기본값(STRICT_TRANS_TABLES 포함) 유지
+    ports:
+      # 로컬에서만 접속 (LAN 노출 안 함)
+      - "127.0.0.1:${MARIADB_PORT:-3306}:3306"
+    volumes:
+      - mariadb-data:/var/lib/mysql
+    configs:
+      - source: mariadb-init
+        target: /docker-entrypoint-initdb.d/10-init.sql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      start_period: 30s
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+configs:
+  mariadb-init:
+    # compose 변수 치환이 적용된다 (MARIADB_USER)
+    content: |
+      ALTER DATABASE `academy_dev` CHARACTER SET utf8mb4 COLLATE utf8mb4_uca1400_ai_ci;
+      CREATE DATABASE IF NOT EXISTS `academy_test` CHARACTER SET utf8mb4 COLLATE utf8mb4_uca1400_ai_ci;
+      # DB 이름의 _는 와일드카드이므로 \_로 이스케이프 (academy_dev 권한도 이미지가 같은 방식으로 부여)
+      GRANT ALL PRIVILEGES ON `academy\_test`.* TO '${MARIADB_USER:-academy}'@'%';
+
+volumes:
+  mariadb-data:

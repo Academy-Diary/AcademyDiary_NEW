@@ -1,40 +1,69 @@
 # DBA 메모리
 
 ## 현재 상태
-- ERD v1.0 승인됨 (`docs/dba/erd.md`)
-- 스키마 파일·마이그레이션·로컬 DB(docker-compose) 아직 없음 (ORM 선정 후 진행)
-- ORM 검토 의견서 초안 작성: `docs/dba/changes/2026-11-30-orm-review.md` — Drizzle 0.45.x **조건부 동의**(추가 조건 C1~C7), 사용자 결정 대기
+- ERD v1.0 승인됨 (`docs/dba/erd.md`) — 아직 수정 안 함
+- ORM: **Drizzle 0.45.x 채택 확정 (2026-12-01)**. PoC 결과 §9 제안 1~5 승인. PR (b)안: PoC 코드는 `poc/drizzle-archive`(f8d2991)에만 보관
+- **PoC 정리 완료 (2026-12-01, 브랜치 `poc/drizzle`, 미커밋)** — 결과 문서 `docs/dba/changes/2026-11-30-poc-drizzle.md` §11
+  - 삭제: `src/db/poc/**`, `drizzle/0000_poc_init.sql`·`meta/**`(drizzle 폴더 없음), schema의 PoC 테이블 4파일·`enums.ts`
+  - 남김: `schema/index.ts`(빈 진입점 `export {}`), `schema/_columns.ts`(idPk·bigintRef·utcDatetime·createdAt·updatedAt·binVarchar·jsonColumn)
+  - `drizzle.config.ts` → backend `src/db/env.ts`의 `loadLocalEnv()`·`resolveDatabaseUrl()` 사용(QA Q-8 해소). 접속 정보 없으면 빈 URL
+  - 루트 `docker-compose.yml`(mariadb:11.8.10), 루트 `.env.example`, 로컬 `.env`(이 PC `MARIADB_PORT=3307`)는 그대로
+- 로컬 DB: 컨테이너 `academy-diary-mariadb-1` 실행 중(127.0.0.1:3307). `academy_dev`·`academy_test` **비어 있음**(테이블 0, compose 초기화와 같은 상태), `academy_poc_scratch` 삭제·권한 회수
+- 다음: **Phase 0~1 초기 스키마 제안서** (user, academy, academy_member, family, guardian_consent, 인증 토큰, device_token, notification) → 승인 후 `0000`부터 generate
 
 ## 결정 사항 (승인됨)
 - MariaDB 단일. 학원 범위 데이터는 `academy_member.id` 참조.
-- 로컬/테스트 DB는 Docker MariaDB.
+- 로컬/테스트 DB는 Docker MariaDB 11.8 LTS, `utf8mb4_uca1400_ai_ci`, 토큰류 `utf8mb4_bin`
+- DATETIME=UTC, DATE·TIME=KST. 트랜잭션 READ COMMITTED + 1213·1020 재시도
+- C1~C7: 제약 이름 명시, RC, 시각 규칙, DBA만 최신 main 위에서 generate, 적용 파일 수정 금지, ENUM 끝에만 추가, bin 콜레이션 customType
+- 위치: 스키마 `apps/api/src/db/schema/**`, 마이그레이션 `apps/api/drizzle/**`, 설정 `apps/api/drizzle.config.ts`, 루트 compose (CLAUDE.md 반영됨)
+- 스키마는 Phase별로 필요한 테이블만 추가
 
-## DBA 제안 (미승인 — 의견서에 기록, 사용자 승인 필요)
-- 시각: DATETIME=UTC(세션 `time_zone='+00:00'`), DATE·TIME=KST 달력/벽시계 값, Drizzle `date`는 `mode: 'string'`
-- 격리 수준: 앱 기본 READ COMMITTED, 1213·1020 트랜잭션 재시도(최대 3회), 1205는 재시도 안 함. "부모 행 FOR UPDATE 먼저" 규칙
-- 로컬 DB: `mariadb:11.8.10`(LTS), `utf8mb4`/`utf8mb4_uca1400_ai_ci`, 토큰류 컬럼 `utf8mb4_bin`(Drizzle 0.45 콜레이션 옵션 없음 → customType)
-- 이름 규칙 `fk_/uq_/ix_/ck_<테이블>_...` 명시 필수(기본 FK 이름 최장 59자), ON DELETE 기본 RESTRICT
-- 위치: 스키마 `apps/api/src/db/schema/`, 마이그레이션 `apps/api/drizzle/`, 설정 `apps/api/drizzle.config.ts`, compose 루트 → CLAUDE.md 소유 범위 갱신 필요(PM)
-- 마이그레이션 규칙: push/pull 금지, DBA만 최신 main 위에서 generate, 적용된 파일 수정 금지, DDL/DML 분리, 앱 기동 시 자동 적용 안 함, 전진 전용 + 제안서에 역방향 SQL 문서화
-- 변경 제안 A(`bill_item` 중복 차감): `student_member_id`(복합 FK로 bill과 일치) + `voided_at` + 생성 컬럼 `dedup_session_id` UNIQUE
-- 변경 제안 B(인증): `auth_token` 테이블(token_hash, purpose, attempt_count, expires_at, used_at) + `user.email_verified_at`·`password_must_change`·`password_changed_at`
+- (2026-12-01 승인) `updated_at`은 `$onUpdate`(raw UPDATE는 직접 설정), JSON customType 유지, 마이그레이션 작은 단위 + `academy_test` 먼저 적용·적용 전 덤프, FK 자동 인덱스(`fk_` 이름) 허용·조회용은 `ix_` 명시, PoC 마이그레이션 폐기
+- drizzle.config 접속 규칙 = `src/db/env.ts` 단일 기준 (함수 이름·경로는 backend와 합의한 계약). 테스트 DB migrate는 `DB_NAME=academy_test`
 
-## 확인된 사실 (2026-11-30, 코드·웹 확인)
-- Drizzle 0.45.4 마이그레이터: `meta/_journal.json` 기반, 마지막 적용 시각보다 나중 것만 적용(늦게 병합된 과거 시각 파일은 조용히 건너뜀), hash 비교 안 함, 이력 테이블 `__drizzle_migrations`
-- `mysql2` 3.23.0+는 MariaDB 확장 메타데이터로 JSON 자동 파싱 (3.22.3엔 없음) → JSON customType은 방어용
-- `innodb_snapshot_isolation` 기본 ON: 11.6.2부터(LTS 기준 11.8+), 11.4는 OFF
-- Drizzle #6533은 MySQL 8에서만 실패, MariaDB는 같은 SQL 허용
-- MariaDB LTS: 11.4(~2029-05), 11.8(~2028-06, 11.8.10), 12.3(~2029-06, 12.3.4)
+## DBA 제안 (미승인)
+- ON DELETE 기본 RESTRICT, CASCADE는 부속 테이블만(PoC: device_token, quiz_question_concept)
+- 변경 제안 A(`bill_item` 중복 차감, 생성 컬럼 UNIQUE — D10에서 구현 가능 확인), 변경 제안 B(`auth_token`)
+- 의견서 §3.5 추가 CHECK들
+
+## 확인된 사실 (2026-11-30 PoC 실측)
+- Drizzle 0.45 MySQL `datetime`에 `onUpdateNow()` 없음(timestamp 전용) → `updated_at`은 `$onUpdate(() => sql\`CURRENT_TIMESTAMP\`)`, raw UPDATE는 갱신 안 됨
+- mysql2 3.24.6 + MariaDB 11.8.10: 기본 `json()`도 객체 반환(드라이버 파싱). JSON 잘못 저장 → 4025
+- RR + 잠금 전 일반 SELECT → 3번째 학부모 들어감(재현). RC는 안전
+- 오류는 `DrizzleQueryError`, errno는 `e.cause.errno`. 1213·1020 재현됨(1020은 RR에서만)
+- `sql<number>\`sum()\``은 실제 문자열 → `.mapWith(Number)` 필수. `count()`는 number
+- 마이그레이터: 대기분 전부를 트랜잭션 1개로 실행하지만 DDL 암묵 커밋 → 파일 안 중간 실패 시 앞 문장 남고 이력 없음, 재실행 1050. 과거 시각 마이그레이션 조용히 건너뜀(재현)
+- CHECK 식은 `\`테이블\`.\`컬럼\`` 한정으로 생성되나 MariaDB가 정규화해 수용. FK 자동 인덱스는 `fk_` 이름으로 생성(스냅샷에 없음)
+- drizzle-kit `out` 절대 경로 버그(두 번째 generate 실패) → 상대 경로만
+- drizzle-kit은 스키마를 CJS로 require → shared(ESM dist)는 Node 22.12+ `require(esm)` 필요, generate 전 shared 빌드 필요
+- `generatedAlwaysAs(..., { mode: 'stored' })` → `GENERATED ALWAYS AS (...) STORED`, MariaDB 적용·UNIQUE 동작, 재generate 안정
+- 이 PC 3306은 시스템 MySQL(`/usr/local/mysql`)이 사용 중
+- (2026-12-01) drizzle-kit 0.31은 설정을 tsx CJS 로더로 읽음 → 설정에서 `import.meta.dirname` undefined. `./src/db/env.js` import는 동작(check·generate 확인)
+- (2026-12-01) 빈 스키마에서도 `generate`는 `drizzle/meta/_journal.json`(entries [])을 만든다 → 지울 것
+- (2026-12-01) DB 수준 GRANT는 `DROP DATABASE` 후에도 남는다 → DB 폐기 시 REVOKE 필요
+- (이전 확인) innodb_snapshot_isolation 기본 ON(11.8), #6533은 MySQL 8만, MariaDB LTS 지원 기간
 
 ## 미해결 질문
+- **Phase 0~1 초기 스키마 제안서에서 다룰 것 (QA 2026-12-01 보고서)**
+  - Q-9 연결 콜레이션 `utf8mb4_unicode_ci`(mysql2 기본) vs DB `uca1400_ai_ci` → 영향 판단, 필요 시 `SET NAMES` (backend 반영)
+  - Q-10 `notification.academy_id` NULL 허용 (운영자 알림 발송 기능 결정, 요구사항 1장) + ERD 갱신
+  - D-2 학원 경계 교차 참조: 서비스 검증 vs 복합 FK `(member_id, academy_id)`
+  - D-3 `user.login_id` 대소문자·악센트 구분 정책
+  - ENUM 값 확정 → backend가 shared에 추가
+- (2026-11-30 사용자 결정) 원장이 강사 기능 겸함 → `lecture.teacher_member_id`가 CHIEF 소속도 참조 가능해야 함. PoC 스키마는 역할 제한 없는 FK라 충돌 없음. Phase 2 스키마 때 확인
+- 3306 시스템 MySQL 계속 사용 여부 (3307 유지 vs 3306 복귀)
+- `quiz_answer` PK 방식, PoC 결과 §6의 ERD 미기재 타입들
 - 청구서 취소 시 보강 미실시 차감을 다음 청구서로 재이월하는지 (변경 제안 A 형태 결정)
 - `DRAFT` 청구서 재생성 시 기존 DRAFT 삭제 vs CANCELED
 - 이메일 인증 방식(링크 vs 6자리 코드), 가입 시 이메일 인증 여부
 - 원장 초기화 후 첫 로그인 시 비밀번호 변경 강제 여부, 초기화·재설정 감사 이력 필요 여부
 - 가족 코드·학원 키·인증번호를 대문자+숫자로 생성·정규화할지 (backend 합의)
-- e2e 테스트 DB 격리 방식 (직렬 vs 워커별 DB)
+- e2e 테스트 DB 격리 방식 (직렬 vs 워커별 DB — 워커별이면 앱 계정 DB 생성 권한 필요)
 - 소프트 삭제 대상 테이블 — 초기 스키마 제안서에서 확정
 
 ## 작업 로그
 - 2026-11-30: (PM) ERD v1.0 확정본 이관
-- 2026-11-30: backend ORM 추천(`docs/backend/decisions/orm.md`) DBA 검토 의견서 작성. Drizzle 0.45 조건부 동의, 근거 교차 확인(정정 3건), PoC 추가 항목 D1~D12, 변경 제안 A(bill_item)·B(auth_token) 초안. ERD·스키마 미수정
+- 2026-11-30: backend ORM 추천 DBA 검토 의견서 작성. Drizzle 0.45 조건부 동의, PoC 항목 D1~D12, 변경 제안 A·B 초안
+- 2026-11-30: Drizzle PoC DBA 파트. compose·.env.example·drizzle.config·PoC 스키마 15테이블·마이그레이션 생성/적용, D1~D12 실측 전부 통과. 새 발견: datetime onUpdateNow 없음, 마이그레이션 부분 적용, out 절대경로 버그, 3306 충돌(3307 사용)
+- 2026-12-01: Drizzle 확정 후 PoC 정리. PoC 스키마·마이그레이션·스크립트 삭제(archive 브랜치 보관), drizzle.config를 env.ts로 단일화(check·generate 무변경 확인), 로컬 dev/test DB DROP·재생성(scratch 삭제·권한 회수). api 전체 검사 통과, globalSetup 건너뜀 경로 확인
