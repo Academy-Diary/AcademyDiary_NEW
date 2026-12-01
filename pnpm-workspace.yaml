@@ -2,6 +2,11 @@ packages:
   - "apps/*"
   - "packages/*"
 
+# 워크스페이스 전체에서 버전을 하나로 맞출 의존성 (각 package.json에서 "catalog:"로 참조)
+# - zod: shared 검증 스키마를 api·web·mobile-web이 같은 사본으로 쓰기 위해 (docs/backend/api/00-common.md 11.2, Q7)
+catalog:
+  zod: 4.6.7
+
 # 설치 스크립트 실행을 허용할 의존성
 onlyBuiltDependencies:
   - esbuild

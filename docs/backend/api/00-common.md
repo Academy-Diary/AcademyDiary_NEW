@@ -96,7 +96,8 @@
 
 - 본문은 `application/json`(UTF-8). 파일 업로드는 해당 기능 명세에서 `multipart/form-data`로 따로 정한다. JSON 본문 최대 크기는 Express 기본(100kb) 유지.
 - 상태를 바꾸는 요청에 본문이 없어도 된다(빈 본문 허용).
-- **ID**: 숫자(JSON number). BIGINT지만 2^53 미만이 보장되는 AUTO_INCREMENT라 안전(`_columns.ts` `mode: 'number'`). 경로 변수는 `z.coerce.number().int().positive()`로 검증.
+- **ID**: 숫자(JSON number). BIGINT지만 2^53 미만이 보장되는 AUTO_INCREMENT라 안전(`_columns.ts` `mode: 'number'`). 경로 변수는 shared `IdParamSchema`(`positiveIntParam`)로 검증.
+- **정수 쿼리·경로 변수**(ID, `page`, `size` 등, 사용자 결정 D-1 2026-12-02): 문자열은 **십진수 숫자열만** `^[1-9][0-9]*$`(0·선행 0·부호·공백·16진수·지수·소수점 거부), number 타입이면 양의 안전 정수만, boolean·배열·객체·null은 거부 → 400. 칸마다 `fieldErrors` 1개. 빈 문자열·null은 검증 파이프가 원본 값을 보고 `REQUIRED`로 판정(5.4). 공용 헬퍼 `positiveIntParam({ message, max? })`.
 - **금액**: 원 단위 정수(JSON number). 소수 없음. 결제 금액은 **서버가 계산**하고 클라이언트 값은 대조에만 쓴다.
 - **불리언**: JSON `true`/`false`. 쿼리에서는 `true`/`false` 문자열만 허용.
 - **문자열**: 앞뒤 공백 제거(trim)는 스키마에서 필드별로 명시(아이디·이름·이메일은 trim, 비밀번호는 trim 안 함).
@@ -170,7 +171,7 @@
 
 - **다른 학원 리소스는 403이 아니라 404**: 존재 여부를 알려주지 않는다(ID 추측 방지). 같은 학원 안에서 권한만 없는 경우에만 403.
 - 422는 쓰지 않는다(400 = 형식, 409 = 상태·규칙으로 충분).
-- Nest가 직접 던지는 예외(라우트 없음 404, CSRF 거부 403 등)도 전역 예외 필터가 이 형식으로 바꾼다. CSRF 거부는 `FORBIDDEN`과 구분하기 위해 `CSRF_REJECTED`로 바꾸는 것을 목표로 하되, 내장 예외를 구분할 수 있는지는 🔎 구현 때 확인(구분 못 하면 `FORBIDDEN`).
+- Nest가 직접 던지는 예외(라우트 없음 404, CSRF 거부 403 등)도 전역 예외 필터가 이 형식으로 바꾼다. CSRF 거부는 `FORBIDDEN`과 구분해 `CSRF_REJECTED`로 바꾼다(2026-12-02 0-5 계획 Q4 결정). Nest 12.6.3은 전용 예외 클래스 없이 `ForbiddenException` + 고정 메시지 2종으로 거부하므로 메시지로 판별하고, 문구가 바뀌면 실패하는 테스트로 고정한다(0-5 B4).
 
 ### 5.3 공통 에러 코드 ✅
 기능별 코드는 각 명세에서 추가하고 `ErrorCode`에 등록한다. 공통 코드는 아래로 고정한다.
@@ -188,6 +189,7 @@
 | `AUTH_REFRESH_REUSED` | 401 | 이미 쓴 refresh 재사용(유예 시간 밖) → 세션 전체 폐기 | 로그인이 만료됐어요. 다시 로그인해 주세요. |
 | `AUTH_REFRESH_CONCURRENT` | 409 | 유예 시간 안의 동시 재발급(7.4) — 프론트는 잠깐 뒤 재발급 1회 재시도 | (표시 안 함) |
 | `FORBIDDEN` | 403 | 역할상 권한 없음 → L-S4 | 이 화면을 볼 수 있는 권한이 없어요. |
+| `CSRF_REJECTED` | 403 | 다른 출처의 상태 변경 요청 거부(7.7, Nest 내장 CSRF 보호) → 동작 실패 배너(전체 화면 아님). 2026-12-02 추가(0-5 계획 Q4) | 요청을 처리하지 못했어요. 페이지를 새로고침한 뒤 다시 시도해 주세요. |
 | `ACADEMY_NOT_SELECTED` | 403 | 토큰에 활성 학원 없음 | 이용할 학원을 선택해 주세요. |
 | `ACADEMY_PENDING` | 403 | 학원 승인 대기 → L-S5a | 학원 등록을 검토하고 있어요. |
 | `ACADEMY_REJECTED` | 403 | 학원 반려 → L-S6a | 학원 등록이 반려됐어요. |
@@ -417,13 +419,14 @@
 | 전체 반환 | 원래 작은 목록(강의실의 시간표, 패키지 목록, 내 소속 학원 등) — 명세에 "최대 N건" 명시 | 단순 |
 
 ### 9.2 오프셋
-- 쿼리: `page`(1부터, 기본 1), `size`(기본 **20**, 최대 **100**, 범위 밖이면 400).
+- 쿼리: `page`(1부터, 기본 1), `size`(기본 **20**, 최대 **100**, 범위 밖이면 400). 숫자 형식은 3장 정수 규칙(십진수 숫자열만, D-1).
 - 응답: `{ items, page: { page, size, totalItems, totalPages } }`. `page > totalPages`이면 빈 `items`(400 아님).
 
 ### 9.3 커서
 - 쿼리: `cursor`(이전 응답의 `nextCursor`, 처음엔 없음), `size`(기본 20, 최대 100).
 - 응답: `{ items, nextCursor }` — 더 없으면 `nextCursor: null`.
 - 커서는 **불투명 문자열**(서버가 정렬 키 + id를 base64url로 인코딩). 클라이언트는 해석·조립하지 않는다. 잘못된 커서는 400 `VALIDATION_FAILED`.
+- 커서 형식(shared `CursorQuerySchema`): base64url 문자 `[A-Za-z0-9_-]`만, 패딩(`=`) 없음, **1~500자**. 공백·제어문자·그 밖 문자는 400(2026-12-02 B1 구현 반영).
 - 정렬은 고정(보통 최신순 `createdAt desc, id desc`). 커서 목록은 `sort`를 받지 않는다.
 
 ### 9.4 정렬
@@ -443,9 +446,9 @@ DB 규칙(CLAUDE.md, DBA C3): DATETIME = UTC, DATE·TIME = KST. API 규칙:
 
 | DB 타입 | 의미 | API 형식 | 예 | Zod (shared) |
 |---|---|---|---|---|
-| `DATETIME` | 시점 | ISO 8601 **UTC, `Z`, 밀리초 3자리** (`Date.toISOString()`) | `2026-12-01T09:30:00.000Z` | 응답 `z.iso.datetime()` / 요청 `z.iso.datetime({ offset: true })` |
+| `DATETIME` | 시점 | ISO 8601 **UTC, `Z`, 밀리초 3자리** (`Date.toISOString()`) | `2026-12-01T09:30:00.000Z` | 응답 `z.iso.datetime({ precision: 3 })` / 요청 `z.iso.datetime({ offset: true })`(초 필수, 초 이하 자릿수 제한 없음) |
 | `DATE` | KST 달력 날짜 | `YYYY-MM-DD` | `2012-03-15` | `z.iso.date()` |
-| `TIME` | KST 벽시계 시각 | `HH:mm` (24시간, 초 없음) | `19:00` | `z.iso.time({ precision: -1 })` 🔎 |
+| `TIME` | KST 벽시계 시각 | `HH:mm` (24시간, 초 없음) | `19:00` | `z.iso.time({ precision: -1 })` (Zod 4.6.7에서 `HH:mm`만 허용 확인, 2026-12-02) |
 
 - **응답의 시점은 항상 `Z`**(오프셋 `+09:00`으로 내려주지 않음): 한 가지 형식이면 비교·정렬·테스트가 단순하다. 화면 표시는 프론트가 **`timeZone: 'Asia/Seoul'`을 명시**해 포맷한다(기기 시간대 무시, design-system 7.4 "KST 고정").
 - **요청의 시점은 오프셋 필수**(`Z` 또는 `+09:00`). 오프셋 없는 값(`2026-12-01T18:30:00`)은 400 — 어느 시간대인지 모호해서. 서버는 UTC로 바꿔 **초 단위로 버림**(DATETIME 정밀도 0).
@@ -500,7 +503,9 @@ packages/shared/src/
   domain/            # ENUM 값 상수 + 타입 (DB ENUM의 단일 기준, zod import 금지)
     role.ts            MemberRole, SystemRole, WEB_ROLES, MOBILE_ROLES (기존)
     attendance.ts      (기존)
-    academy.ts         AcademyStatus, MemberStatus, UserStatus ...  (Phase 1에서 DBA 확정 후 추가)
+    account.ts         UserStatus, AuthProduct, RefreshTransport, SessionRevokeReason (2026-12-02 추가)
+    academy.ts         AcademyStatus, MemberStatus (2026-12-02 추가)
+    index.ts           하위 진입점 `@academy/shared/domain` (zod 없음 — DB 스키마는 이것만 import)
   api/
     common/
       error-codes.ts   ErrorCode 상수, FieldErrorCode
@@ -632,6 +637,8 @@ packages/shared/src/
 - 1-1 명세에서 확정: 7.3 응답의 refresh 필드 생략 vs `null`, 7.5 전환 허용 대상(선택 불가 소속을 서버도 막을지), 세션 응답 필드 세부.
 - **🔎 확인 필요 6건 → 정식 구현 첫 PR에서 실측**: Safari의 `http://localhost` Secure 쿠키 수용, 웹뷰의 Web Locks API 지원(frontend), Zod 4.6 issue 코드 이름·`z.iso.time({ precision: -1 })`, Nest CSRF 거부 예외 구분 가능 여부, `@nestjs/authentication` 사용자 정의 클레임(1-1 비교와 함께), hoisted 설치에서 zod 사본 1개 여부.
 - 다른 기기 로그아웃(세션 목록·개별 폐기) 기능 — 이후 검토(Q2 메모).
+- (2026-12-02, QA B1 D-3) 5.3의 `MEMBERSHIP_INACTIVE`(소속 없음·`LEFT`)에 대응하는 7.6 `state` 값이 없다. 프론트가 이 403을 받고 세션을 다시 조회했을 때 어떤 `state`(예: 기본 학원 규칙 7.5로 재선택 또는 `NO_ACADEMY`)가 나오는지 **1-1 명세에서 확정**.
+- (2026-12-02) 🔎 진행: Zod 4.6 issue 코드·`z.iso.time({ precision: -1 })`은 B1 테스트로 확인 완료. zod 사본 1개는 B1에서 1차 확인(frontend의 zod 추가 후 재확인).
 
 ## 19. 출처 (2026-12-01 확인)
 - 저장소 설치본: `node_modules/@nestjs/common` 12.6.3 — `pipes/standard-schema-validation.pipe.d.ts`, `decorators/http/route-params.decorator.d.ts`(`Cookies`·`SignedCookies`·schema 옵션), `serializer/standard-schema-serializer.interceptor.d.ts`, `interfaces/http/csrf-protection-options.interface.d.ts`, `interfaces/nest-application.interface.d.ts`(`enableCsrfProtection`, `useSecurityHeaders`), `services/console-logger.service.d.ts`(`json`); `node_modules/@nestjs/core/adapters/http-adapter.d.ts`(`setCookie`·`clearCookie`)
@@ -640,3 +647,11 @@ packages/shared/src/
 - npm 레지스트리(`npm view`): `@nestjs/throttler` 6.8.0, `@nestjs/jwt` 12.0.5, `jose` 6.2.19, `@nestjs/authentication` 0.1.8(최초 2026-09-29), `@nestjs/idempotency` 0.0.4, `nestjs-pino` 5.3.2, `class-validator` 0.15.1
 - RFC 9457 Problem Details for HTTP APIs: https://www.rfc-editor.org/rfc/rfc9457
 - 확인 필요(🔎, 정식 구현 첫 PR에서 실측 — 18.1): Safari의 `http://localhost` Secure 쿠키 수용, 웹뷰의 Web Locks API 지원, Zod 4.6 issue 코드 이름·`z.iso.time({ precision: -1 })`, Nest CSRF 거부 예외 구분 가능 여부, `@nestjs/authentication`의 사용자 정의 클레임, hoisted 설치에서 zod 사본 1개 여부
+
+## 20. 변경 이력
+
+| 날짜 | 내용 |
+|---|---|
+| 2026-12-01 | 승인 (Q1~Q12) |
+| 2026-12-02 | **D-1 사용자 결정**: 정수 쿼리·경로 변수는 십진수 숫자열(`^[1-9][0-9]*$`) 또는 양의 안전 정수 number만 허용(3장·9.2). 기존 `z.coerce.number()` 표기 대체 — `0x1F`·`1e2`·공백·`true`·배열이 통과하던 문제 해소 |
+| 2026-12-02 | **0-5 B1 구현 반영**(QA B1 D-2): 5.3에 `CSRF_REJECTED` 행 추가·5.2 CSRF 구분 확정(0-5 계획 Q4), 9.3 커서 형식(base64url 문자, 1~500자), 10장 응답 시점 Zod `precision: 3`·TIME 확인 결과, 12장 `domain/` 파일 배치(`account.ts`·`academy.ts`·`index.ts`). 18.1에 `MEMBERSHIP_INACTIVE` ↔ `state` 대응(1-1 이월) 추가 |
