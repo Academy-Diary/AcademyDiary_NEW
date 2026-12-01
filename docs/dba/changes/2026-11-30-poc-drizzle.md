@@ -398,7 +398,7 @@ PASS D11-order    과거 시각(when=2000) 마이그레이션을 마지막 적�
   - 테스트 DB에 migrate할 때: `DB_NAME=academy_test` (DATABASE_URL 미설정 시) 또는 `DATABASE_URL` 지정.
 - 검증 (2026-12-01)
   - `drizzle-kit check` → "Everything's fine", `drizzle-kit generate` → "0 tables / No schema changes, nothing to migrate".
-  - 단, 빈 스키마에서도 generate는 `drizzle/meta/_journal.json`(entries 빈 배열)을 만든다 → 삭제함. 마이그레이션은 Phase 0~1 제안서 승인 후에만 생성.
+  - 단, 빈 스키마에서도 generate·check는 `drizzle/meta/_journal.json`(entries 빈 배열)을 만든다 → 삭제하고 커밋하지 말 것. 마이그레이션은 Phase 0~1 제안서 승인 후에만 생성.
   - 설정이 실제로 해석한 URL(비밀번호 제외): 기본 `127.0.0.1:3307/academy_dev`, `DB_NAME=academy_test`면 `/academy_test`, 접속 정보가 없으면 빈 URL.
 
 ### 11.3 로컬 DB 비우기 (사용자 승인 §9-5)
