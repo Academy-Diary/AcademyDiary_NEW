@@ -45,3 +45,4 @@
 - 2026-12-01: 사용자 결정 — 라우터 TanStack Router, Node 24 LTS 상향(브랜치 chore/node-24: .nvmrc 24, engines >=24.11, README). Expo 58·RN 0.88·Nest 모두 Node 24 지원 확인(Expo는 ^22.13 요구라 기존 22.12는 미달이었음). 로컬 Node 24 설치는 sudo 필요 → 사용자 실행 대기
 - 2026-12-01: 사용자 결정(0-1) — fetch 래퍼(axios 미사용), Vitest 4.1.x 유지, packages/ui 신설(토큰 CSS·글꼴부터), Zustand, Zod 스키마 shared 공유 방향(backend 0-3 검토 후 확정), 나머지 조합(TanStack Query·RHF+Zod·Vitest+RTL+MSW+Playwright) 채택. UI 방식(shadcn vs React Aria)은 비교 PoC 후 결정
 - 2026-12-01: Q7 UI = React Aria + CSS 변수·CSS Modules(shadcn 관례만, 혼합안 B). frontend-stack.md 승인됨, CLAUDE.md에 프론트 기술·Node 24 반영. 미결: packages/tokens 분리(0-5), Q6 Zod 공유(backend 0-3), jsdom 31 engines ^24.15 vs 루트 >=24.11(0-5)
+- 2026-12-01: 0-3 공통 API 규칙 승인(Q1~Q12 모두 추천안). 후속: designer 7.15 요청 ID·6.4 isOverdue, frontend-stack Q6 확정 표기 → 0-5 때. DBA Phase 0~1 스키마 제안서 진행 중
