@@ -7,9 +7,12 @@
   - `src/db/database.ts`(풀·시간대 훅·타입), `db.module.ts`(`@InjectDb()`), `transaction.ts`(`runInTransaction`, `getDbErrno`)
   - `test/setup/**`(안전장치·globalSetup: 남은 교착 probe 테이블 정리 → migrate, 폴더 비면 건너뜀), `test/db.e2e-spec.ts`(PoC 테이블 없이 연결·시간대·트랜잭션·교착 검증)
   - PoC 코드(`src/poc/**`, `src/db/poc/**`, PoC e2e, `test/support/**`, `drizzle/` 마이그레이션 폴더) 모두 삭제됨. `src/db/schema/`는 `_columns.ts`·`index.ts`만 남음(DBA 소유). `drizzle.config.ts`는 DBA의 정식 설정으로 `src/db/env.ts`(`loadLocalEnv`·`resolveDatabaseUrl`)를 사용
-- `packages/shared`: `MemberRole`, `SystemRole`, `WEB_ROLES`, `MOBILE_ROLES`, `DEFAULT_ATTENDANCE_RULE`, `AttendanceStatus`
+- `packages/shared`: `MemberRole`, `SystemRole`, `WEB_ROLES`, `MOBILE_ROLES`, `DEFAULT_ATTENDANCE_RULE`, `AttendanceStatus` + (B1) `UserStatus`·`AuthProduct`·`RefreshTransport`·`SessionRevokeReason`·`AcademyStatus`·`MemberStatus`, `ErrorCode`(29개, `CSRF_REJECTED` 포함)·`ACADEMY_STATE_ERROR_CODES`·`FieldErrorCode`·`ApiErrorBodySchema`·`FieldErrorSchema`, `IsoDateTimeResponse/Request`·`IsoDate`·`IsoTime`, `IdParamSchema`, `PageQuerySchema`·`CursorQuerySchema`·`pageSchema`·`cursorPageSchema`·`listSchema`·`Page/CursorPage/ListResponse`, `SessionState`
 - 인증 없음, 승인된 API 명세 없음
 - **0-3 공통 API 규칙 승인됨 (2026-12-01)**: `docs/backend/api/00-common.md` — Q1~Q12 모두 추천안으로 결정(18장 결정 기록). 코드 변경 없음
+- **0-5 공통 기반 구현 계획 승인됨 (2026-12-02, ② 계획 승인, Q1~Q11 모두 추천안)**: `docs/backend/plans/0-5-common-infra.md` 10.1 결정 기록. PR B1(shared) → B2(DB: Q-9·Q-7·M1·N5) → B3(HTTP: 접두사·요청 ID·예외 필터 Q-1·검증 파이프·직렬화) → B4(보안·throttler·AppConfig) → B5(test:e2e·Q-12·Q-14·schema 검사)
+- **B1 구현 완료(미커밋, 브랜치 `feat/0-5-b1-shared`)**: 루트 `pnpm-workspace.yaml` 기본 catalog `zod: 4.6.7`(frontend가 react 등 같은 catalog에 추가 예정), shared `zod: catalog:`·`sideEffects: false`·`./domain` 하위 진입점·vitest 테스트(`test/`, src 밖), domain ENUM 6개(account.ts·academy.ts), `api/common`(error-codes·error·datetime·params·pagination·session). build·typecheck·lint·test 통과
+- main `9e45d3f` 기준: DBA Phase 0~1 스키마 제안서 승인(2026-12-02), ERD v1.1. 스키마 TS·마이그레이션은 아직 없음(① account_core는 1-1 설계 승인 후)
 
 ## 결정 사항 (승인됨)
 - (2026-12-01) 0-3 공통 API 규칙: 토큰 활성 학원+재발급에 academyId / access 15분·refresh 웹 7일·앱 60일 / 셸 secureStore+BODY / envelope 없음 / 평면 에러(code 분기) / 문구는 서버 기본+프론트 code 덮어쓰기, 필드 문구는 shared 스키마 / Zod 4 shared 공유+pnpm catalog / 응답 스키마+직렬화 인터셉터 / 오프셋+누적 목록 커서 / 요청 ID 5xx만 / throttler 도입 / 인증 라이브러리는 1-1(잠정 jose)
@@ -33,6 +36,9 @@
 
 ## 조사에서 알게 된 사실 (2026-11-30 기준)
 - (2026-12-01) 설치된 Nest 12.6.3: `StandardSchemaValidationPipe`(@Body/@Query/@Param `{schema}`, 전역 등록 시 schema 있는 파라미터만), `StandardSchemaSerializerInterceptor`, 쿠키 내장(`@Cookies`, `httpAdapter.setCookie` — maxAge **초**, cookie-parser 불필요), `app.enableCsrfProtection({trustedOrigins})`(Fetch Metadata, CORS 출처 자동 신뢰 안 함 → same-site 교차 출처도 trustedOrigins 필요), `app.useSecurityHeaders()`, ConsoleLogger `json`. 요청 ID 기능은 없음
+- (2026-12-02) zod 4.6.7 tarball: issue 코드 11종 확인(00-common 5.4와 일치), `z.iso.time({precision:-1})` = HH:mm만, **Standard Schema validate는 옵션을 안 받고 issue에서 `input`을 제거** → REQUIRED 판정은 파이프가 원본 값을 path로 조회해야 함
+- (2026-12-02) Nest CSRF 거부 = `ForbiddenException` + 메시지 2종(전용 클래스 없음). 직렬화 실패 = 일반 Error('Serialization failed: …'). schema는 ROUTE_ARGS_METADATA에 저장
+- (2026-12-02) @nestjs/throttler 6.8.0은 CJS, 이름 있는 throttler 헤더는 `Retry-After-<name>` → setHeaders:false + 직접 설정. @nestjs/config 12.1.1 ESM(deps dotenv 등 3개). `crypto.randomUUIDv7`는 Node 24.16+(2차 자료), 루트 engines는 >=24.11
 - (2026-12-01) npm: @nestjs/throttler 6.8.0(Nest 12 OK), @nestjs/authentication 0.1.8(2026-09 공개, 웹=서버 세션 쿠키 모델), @nestjs/idempotency 0.0.4, zod 4.6.7, jose 6.2.19
 - DrizzleQueryError는 `stack` 첫 줄에도 params가 들어감 → 로그에 stack도 금지. mysql2 1062 sqlMessage에 중복 값 포함
 - `drizzle-orm` latest 0.45.4, 1.0은 `rc` 태그. `@nestjs/drizzle` 0.0.2(얇음: db 주입 + 종료 시 `$client.end()`)
@@ -46,7 +52,17 @@
 - [ ] 0-3 🔎 확인 필요(정식 구현 첫 PR에서 실측): Safari localhost Secure 쿠키, 웹뷰 Web Locks, Zod 4.6 issue 코드·`z.iso.time({precision:-1})`, Nest CSRF 거부 예외 구분, hoisted zod 사본 1개
 - [ ] DBA 요청(00-common 17.2): auth_session·refresh_token 테이블, 마지막 활성 학원(product별?), D-Q3·D-Q4 컬럼
 - (2026-11-30 사용자 결정) 권한 모델: 원장 ⊃ 강사(원장이 담당 강의실 운영 가능), 원장은 전체 강의실 출석·퀴즈·성적 조회 전용. 원장·강사 웹 알림은 웹 헤더 알림 목록(notification 재사용, Phase 1-2). 학원 승인 결과는 별도 알림 없이 재접속 시 확인
-- [ ] 사용자 결정 대기: `@nestjs/config` 도입 여부
+- [x] `@nestjs/config` 도입 안 함(0-5 Q1, 2026-12-02) — Zod AppConfig(B4)
+- [x] 0-5 계획 사용자 결정 Q1~Q11 — 모두 추천안(2026-12-02)
+- [x] B1 QA·agy 리뷰 반영(2026-12-02): B-2~B-6, agy 2·4·5·6·7, D-2(00-common 동기화 + 20장 변경 이력), D-3 → 00-common 18.1(1-1 이월)
+- [x] D-1 = A(2026-12-02): `positiveIntParam` 헬퍼(십진수 숫자열 `^[1-9][0-9]*$` / 양의 안전 정수 number만, issue 1개, 형식 invalid_format·타입 invalid_type·범위 too_small/too_big). B3: 빈 문자열·null은 원본 값 기준 REQUIRED
+- [ ] N-3(연도 1000 미만 통과, MariaDB DATE 하한 1000-01-01): 기능별 범위 검증으로 처리(1-4 생년월일 등)
+- [ ] B5: shared lint 스크립트(oxlint) 추가
+- [ ] B3 메모: optional 필드에 빈 문자열(`?cursor=`)이 오면 REQUIRED가 아니라 INVALID_FORMAT으로 변환(agy 2)
+- [ ] B1 후속: DBA ENUM 6개 검토, frontend에 export 목록 전달. 🔎 #3(Zod issue·precision -1)·#6(zod 사본 1개, `node_modules/zod` 4.6.7만) B1에서 확인 — frontend zod 추가 후 #6 재확인
+- [ ] 다음: B2(DB 기반) — DBA `drizzle.config.ts` M1 동시 수정 필요
+- 참고: `packages/shared/dist/index.cjs`는 11-30자 오래된 산출물(git 무시, exports가 가리키지 않음) — 정리 여부 PM 판단
+- [ ] 1-1 메모: 로그인 "실패" 횟수 제한(per loginId)은 throttler 요청 수 제한과 달라 ThrottlerStorage 직접 사용 등 설계 필요. SessionResponse·정규화/형식 규칙(DBA 12.1-2)은 01-auth 명세에
 - [ ] 정식 구현 첫 작업: QA Q-1(예외 필터에서 DrizzleQueryError params 제거), Q-7(풀 queueLimit·타임아웃, 기동 시 연결 확인), Q-14 — orm.md 부록 C2
 - [ ] 코딩 규칙 문서화, turbo에 `test:e2e`(DB 필요) 분리, e2e 격리(TRUNCATE) 검토
 - [x] globalSetup "건너뜀" 경로 실제 실행 확인 (drizzle/ 없음 → `적용할 마이그레이션 없음`, 2026-12-01)
@@ -63,3 +79,7 @@
 - 2026-12-01: PR #1 Copilot 리뷰 반영(사용자 승인). `resolveDatabaseUrl` DB_NAME 검증+테스트, globalSetup에서 남은 교착 probe 테이블 정리(QA N2 해소, 접두사 상수 공유), memory 현재 상태 정정. .env.example·orm.md는 사용자가 원격에서 처리(.env.example 621c8bd, orm.md 31d8a95; b31ea19는 DBA 문서의 generate·check journal 설명 수정)
 - 2026-12-01: Phase 0-3 공통 API 규칙 설계(`docs/backend/api/00-common.md`, 제안). URL·응답/에러 형식·401/403/학원 상태 분기(session.state)·토큰 저장·회전·CSRF·가드·페이지네이션·시간대·Zod 공유·로깅. Nest 12.6.3 설치본으로 API 확인. 사용자 결정 Q1~Q12 정리
 - 2026-12-01: 0-3 사용자 결정(Q1~Q12 추천안) 반영 — 00-common.md 18장 결정 기록·18.1 미결(Q12 1-1 이월, 🔎 6건 첫 PR 실측), Q2 세션 목록 메모, 상태 승인됨(PM 지시)
+- 2026-12-02: 0-5 공통 기반 구현 계획 초안(`docs/backend/plans/0-5-common-infra.md`, 제안). PR B1~B5, 설치 2개(zod 4.6.7 catalog, @nestjs/throttler ^6.8.0), 🔎 6건 중 2건(Zod issue·precision, CSRF 구분) 정적 확인. 사용자 결정 Q1~Q11. 코드·설치 변경 없음
+- 2026-12-02: 0-5 계획 승인 반영(10.1 결정 기록, 승인됨). B1 shared 기반 구현 — catalog zod 4.6.7, domain ENUM 6개·`./domain` 진입점(zod 없음, CJS require 확인), api/common, 테스트 52개. `pnpm build && typecheck && lint && test` 통과
+- 2026-12-02: B1 리뷰 반영 — `.max(MAX_SAFE_INTEGER)` 제거(issue 1개), 커서 base64url·500자·한국어 문구(`MAX_CURSOR_LENGTH`), status 400~599, `AcademyStateErrorCode`, `@types/node`, domain 검사 재귀+dist import/require 훅 검사(+대조군), shared `turbo.json`(test가 자기 build에 의존), 00-common 동기화. 테스트 84개, 전체 검증 통과
+- 2026-12-02: D-1 반영 — `positiveIntParam`(params.ts)로 IdParam·page·size 통일, `test/params.spec.ts`, 00-common 3장·9.2·변경 이력 갱신. shared 테스트 138개

@@ -1,2 +1,2 @@
-export * from './domain/role.js';
-export * from './domain/attendance.js';
+export * from './domain/index.js';
+export * from './api/common/index.js';
