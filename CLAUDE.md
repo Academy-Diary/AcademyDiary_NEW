@@ -43,7 +43,7 @@
 
 ### 기타 합의
 - 조사 역할 분담: 외부 서비스·모델·가격·법규 비교는 **research**, ORM처럼 코드 구조에 들어가는 기술은 **backend·dba**(프론트 기술은 frontend). 모두 추천까지만 하고 사용자가 결정.
-- ORM: **Drizzle 0.45.x 조건부 채택 (2026-11-30)** — PoC 통과 후 최종 확정. 근거 `docs/backend/decisions/orm.md`, `docs/dba/changes/2026-11-30-orm-review.md`
+- ORM: **Drizzle 0.45.x 채택 확정 (2026-12-01, PoC 통과)** — `@nestjs/drizzle` 사용, `drizzle()`에 schema·mode를 넘기지 않음(db.query 타입 차단). 근거 `docs/backend/decisions/orm.md`, `docs/dba/changes/2026-11-30-orm-review.md`
   - `db.query`(관계형 쿼리 API) 사용 금지(MariaDB LATERAL 미지원), `drizzle-kit push/pull` 금지 → `generate` → DBA 검토 → `migrate`만
   - **마이그레이션은 DBA만, 항상 최신 main 위에서 생성** (Drizzle은 마지막 적용 시각 이후 것만 적용 → 늦게 병합된 마이그레이션은 조용히 건너뜀). 적용된 마이그레이션 파일 수정 금지, 롤백 없이 전진 전용(되돌리는 SQL은 변경 제안서에 기록, 적용 전 덤프)
   - 제약 이름 명시(`fk_`/`uq_`/`ix_`/`ck_`), 트랜잭션 READ COMMITTED + 1213·1020 오류 시 재시도, ENUM 값은 끝에 추가만

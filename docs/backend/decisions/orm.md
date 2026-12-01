@@ -1,10 +1,11 @@
 # ORM 선정 — 후보 비교와 추천
 
-> 문서 상태: 초안 · 담당: backend · 검토: dba(예정)
+> 문서 상태: **채택 확정 (2026-12-01)** — Drizzle ORM 0.45.4 + drizzle-kit 0.31.11 + mysql2 3.24.6 + `@nestjs/drizzle` 0.0.2 (사용자 최종 확정, PoC 통과) · 담당: backend · 검토: dba
+> 아래 본문(0~7장)은 확정 전 조사·추천 기록이다. 확정 후 반영 내역과 정식 구현 때 할 일은 맨 끝 "부록: 확정 후 정리 (2026-12-01)"를 본다.
 
 > 조사일: 2026-11-30. 버전·날짜는 npm 레지스트리(`registry.npmjs.org`)와 각 프로젝트 릴리스 페이지에서 조사일 기준으로 확인했다.
 > 표기: **[확인]** = 근거 링크로 확인 · **[코드 확인]** = 배포된 패키지 파일을 직접 열어 확인 · **[미확인]** = 기억이나 추론에 근거하며 검증 필요
-> 이 문서는 추천일 뿐 **확정이 아니다.** DBA 검토 후 사용자가 결정한다.
+> (작성 당시) 이 문서는 추천이었고, 2026-12-01 사용자가 Drizzle 채택을 최종 확정했다.
 
 ---
 
@@ -263,3 +264,125 @@ Docker MariaDB(버전은 DBA 결정)에서 아래만 검증한다. 결과는 이
 - MikroORM: https://mikro-orm.io/docs/metadata-providers · https://mikro-orm.io/docs/usage-with-sql
 - MariaDB JSON: https://mariadb.com/docs/server/reference/data-types/string-data-types/json
 - 직접 확인한 패키지 파일(jsDelivr CDN): `drizzle-orm@0.45.4` / `@1.0.0-rc.6`의 `mysql-core/query-builders/select.d.ts`(`for()`), `mysql-core/checks.d.ts`, `mysql-core/columns/json.js`, `mysql-core/columns/datetime.js`; `drizzle-kit@0.31.11`의 `package.json`·`bin.cjs`
+
+---
+
+## 부록: PoC 결과 (backend)
+
+> 실행일: 2026-11-30~12-01 · 브랜치 `poc/drizzle` · DB: MariaDB 11.8.10 (`127.0.0.1:3307`, `academy_test`)
+> DBA 파트 결과: `docs/dba/changes/2026-11-30-poc-drizzle.md` (D1~D12 통과). 이 부록은 §5의 5·6번 + NestJS 통합을 다룬다.
+
+### B0. 요약
+
+| # | 항목 | 결과 |
+|---|---|---|
+| B1 | NestJS 연결 모듈 (`@nestjs/drizzle` 0.0.2) | **통과** |
+| B2 | 개념별 정답률 쿼리 타입 추론 (raw SQL 없음) | **통과** (`SUM`/`AVG`는 `.mapWith(Number)` 필수) |
+| B3 | 트랜잭션 + `FOR UPDATE` + 재시도 헬퍼를 서비스 형태로 | **통과** |
+| B4 | Vitest `globalSetup`의 `migrate()` + 실제 DB e2e | **통과** (이미 적용된 DB에서 no-op 확인) |
+| B5 | `.env.example`, `tsconfig.build.json`, ESM, `nest build` | **통과** |
+| — | 새로 발견한 문제 | **Drizzle 0.45.4 `isConfig()` 버그** (B1-3), mysql2 `connection` 이벤트 타입 불일치 (B1-2) — 둘 다 우회 완료 |
+
+**backend 의견: Drizzle 0.45.4 최종 확정에 찬성한다.** 근거와 조건은 B6.
+
+### B1. NestJS 연결 모듈
+
+- **`@nestjs/drizzle` 0.0.2 사용 (정확한 버전 고정 `-E`)**. 코드를 열어 확인한 결과 기능은 얇다(DB 인스턴스 전역 주입 + 종료 시 `$client.end()`). `forRootAsync({ useFactory: () => ({ db }) })`에 **직접 만든 인스턴스를 `db` 옵션으로 넘기는 방식**을 택했다. 모듈의 `drizzle`+`connection` 방식은 풀에 이벤트 훅을 걸 수 없어서다. 문제가 생기면 같은 토큰으로 직접 provider를 만들어 교체하기 쉽다.
+- 파일: `apps/api/src/db/database.ts`(풀·Drizzle 생성, URL 해석, 타입 `Database`/`Transaction`/`DbOrTx`), `apps/api/src/db/db.module.ts`(`DbModule`, `@InjectDb()`), `apps/api/src/db/transaction.ts`(`runInTransaction`, `getDbErrno`). `AppModule`이 `DbModule`을 import한다.
+- B1-1 접속 정보: `DATABASE_URL` 우선, 없으면 `MARIADB_USER`/`MARIADB_PASSWORD`/`MARIADB_PORT` + `DB_NAME`(drizzle.config와 같은 규칙). 둘 다 없으면 기동 시 오류. `main.ts`는 `apps/api/.env`가 있으면 `process.loadEnvFile`로 읽는다.
+- B1-2 세션 시간대: 풀 `connection` 이벤트에서 `SET time_zone = '+00:00'`. **주의: mysql2 3.24.6 promise 풀의 `connection` 이벤트는 타입 선언(promise `PoolConnection`)과 달리 실제로는 콜백형 core 연결을 넘긴다**(`lib/base/pool.js`). core API로 호출하고 실패 시 연결을 버린다. 서버 기본값이 이미 `+00:00`이라 구분이 안 되므로, 테스트는 `timeZone: '+09:00'`으로 풀을 만들어 **연결 2개 모두** `@@session.time_zone = '+09:00'`인지 확인했다(통과). 앱 풀은 `academy_test` + `+00:00` 확인.
+- B1-3 **Drizzle 0.45.4 버그 발견**: `drizzle({ client: pool, mode: 'default' })`처럼 **schema 없이 `mode`를 넘기면 설정 객체 전체를 클라이언트로 오인**해 첫 쿼리에서 `client.query is not a function`이 난다. 원인 `drizzle-orm/utils.js` `isConfig()`의 `mode !== 'default' || mode !== 'planetscale' || ...` 조건이 항상 참. DBA 스크립트는 `schema`를 함께 넘겨 앞 분기에서 통과했기 때문에 드러나지 않았다. 대응: `mode`를 넘기지 않음(`mode`는 schema가 있을 때만 의미 있음) + 회귀 단위 테스트(`database.spec.ts`).
+- B1-4 **`db.query` 금지를 타입으로 강제**: `drizzle()`에 `schema`를 넘기지 않는다. 그러면 `db.query.user`가 타입 오류가 된다(e2e에서 `@ts-expect-error`로 확인). DBA 인계의 `drizzle({ client, schema, mode })`와 다르지만 쿼리 빌더(select/insert/…)는 테이블 객체를 직접 받으므로 영향 없음.
+- B1-5 종료: `app.close()`/SIGTERM(`enableShutdownHooks()` 추가) 시 모듈이 풀을 닫는다. `node dist/main.js` 기동 → `/health` 200 → SIGTERM 후 프로세스 정상 종료 확인.
+
+### B2. 개념별 정답률 쿼리 (§5-5)
+
+- `apps/api/src/poc/concept-accuracy.poc.service.ts`: `quiz_answer × quiz_attempt × quiz × lecture(학원 범위) × quiz_question_concept × concept`, `WHERE quiz_id, lecture.academy_id, submitted_at IS NOT NULL`, `GROUP BY concept.id, concept.name`. **raw SQL 조각 없음.**
+- 결과 타입 `{ conceptId: number; conceptName: string; answered: number; correct: number; rate: number }`가 쿼리에서 추론된다. `expectTypeOf(...).toEqualTypeOf<...>()`를 e2e에 두어 `tsc`가 검사하며, 일부러 틀린 타입을 넣으면 TS2344로 실패하는 것도 확인.
+- `count()` → number(변환 불필요). `sum()`·`avg()` → **타입 `string | null`, 실제 값도 문자열**(`'6'`). `.mapWith(Number)`를 붙이면 타입·값 모두 number(`correct: 3`, `rate: 0.75`). **규칙: SUM/AVG에는 `.mapWith(Number)` 필수**(DBA D8과 일치).
+  - 주의: `mapWith`는 NULL에 적용되지 않는다(Drizzle `mapResultRow`). 빈 그룹에서 NULL이 가능한 집계는 타입이 number여도 null일 수 있다 → 정식 구현에서 `coalesce` 또는 `number | null` 처리.
+- 같은 쿼리 함수가 `Database`와 `Transaction`을 모두 받는다(`DbOrTx`).
+- 검증 데이터: 제출 2건 + 미제출 1건, 개념 2개(문항 1개는 두 개념에 연결) → 기대값과 일치. 다른 학원 id로 조회하면 빈 배열.
+
+### B3. 트랜잭션 + 잠금 + 재시도 (서비스 형태)
+
+- `runInTransaction(db, fn, { maxAttempts=3, backoffMs=20 })`: 항상 `isolationLevel: 'read committed'`. `DrizzleQueryError.cause.errno`가 1213·1020이면 전체 재실행(지수적 대기 + 무작위), 1205·기타 오류는 즉시 던짐. 콜백은 재실행될 수 있으므로 콜백 안에서 외부 부수효과(푸시 등) 금지 — 주석으로 명시.
+- `apps/api/src/poc/family-join.poc.service.ts` `FamilyJoinPocService.joinAsParent(code, userId)`: `family` 행 `FOR UPDATE` → 학부모 수(PENDING·ACTIVE) 확인 → 2명 이상이면 409 → INSERT. 코드 없음 404, 같은 학원 기존 소속은 UNIQUE 1062를 409로 변환.
+- 결과(e2e, 실제 DB)
+  - 2명 합류 후 3번째 409, 최종 2명 — 통과
+  - **동시성**: 다른 연결이 `family` 행을 잠근 상태에서 5건을 동시에 시작 → 300ms 동안 0건 삽입(모두 대기) 확인 → 잠금 해제 → **정확히 2건 성공, 3건 409** — 통과
+  - **실제 교착 1213**: 두 트랜잭션이 a→b / b→a로 잠금 → 진 쪽이 재시도되어 **둘 다 성공(총 시도 3회)** — 통과. `maxAttempts: 1`이면 `DrizzleQueryError`가 나오고 `e.errno`는 undefined, `getDbErrno(e)`는 1213 — DBA F5 재확인
+  - 1020·1205·최대 횟수 초과·일반 오류는 단위 테스트(`transaction.spec.ts`, 가짜 db)로 확인
+  - 가족 코드 소문자 입력도 같은 가족으로 찾음(`_ai_ci`) — 정식 명세에서 정규화 규칙과 함께 확정 필요
+
+### B4. 테스트 인프라 (§5-6)
+
+- `apps/api/vitest.config.e2e.ts`: `globalSetup: test/setup/global-setup.ts`, `setupFiles: test/setup/db-env.ts`, `fileParallelism: false`.
+- `globalSetup`: 접속 URL = `TEST_DATABASE_URL` → `apps/api/.env` → 루트 `.env`(MARIADB_*) + `academy_test`. **DB 이름이 `_test`로 끝나지 않으면 실패**(개발 DB 보호). `migrate(db, { migrationsFolder: apps/api/drizzle, migrationsTable: '__drizzle_migrations' })` 실행 → 출력 `academy_test 마이그레이션 이력 1건 → 1건`(no-op) — 통과. URL과 이력 수는 `project.provide()`로 테스트에 전달, `setupFiles`가 `process.env.DATABASE_URL`을 테스트 DB로 바꿔 `AppModule`이 그대로 테스트 DB에 붙는다.
+  - 빈 DB에 실제로 적용되는 경우는 이번에 확인하지 않았다(DB 생성·DROP 금지). Drizzle `migrate()` 적용 자체는 DBA D10·D11에서 확인됨.
+- e2e: `test/poc-drizzle.e2e-spec.ts` 16건 + 기존 `/health` 1건 (합계 17건). `Test.createTestingModule({ imports: [AppModule, PocModule] })`로 실제 DB 사용. PoC 엔드포인트 `GET /poc/academies/:academyId/quizzes/:quizId/concept-accuracy`(200, 다른 학원 `[]`, 숫자 아닌 id 400). **PocModule은 AppModule에 등록하지 않았다**(인증 없는 엔드포인트를 앱에 노출하지 않음) — 빌드 결과에서도 라우트가 매핑되지 않음을 확인.
+- 데이터 정리: `test/support/poc-fixtures.ts`가 만든 행 id만 기록해 FK 역순 삭제. 실행 전후 `academy_test` 행 수 동일(44/2/24/12/0/0) 확인. 3회 연속 실행 모두 통과.
+- **격리 방식 의견**
+  - 트랜잭션 롤백 감싸기: **부적합.** 서비스가 스스로 `db.transaction`을 열고(중첩되면 savepoint가 되어 `isolationLevel` 지정 불가), 동시성 테스트는 다른 연결에서 커밋된 행을 봐야 한다.
+  - **권장: 파일 단위 직렬 실행(`fileParallelism: false`) + 고유 값 생성 + 테스트 파일이 만든 행 정리.** 규모(테이블 수십 개, 테스트 수백 건)에서 충분히 빠르다(현재 e2e 약 2.6초).
+  - 정식 구현 시 대안: `globalSetup`에서 `academy_test` 전체 TRUNCATE(이력 테이블 제외, `FOREIGN_KEY_CHECKS=0`)로 매 실행 깨끗하게 시작. 워커별 DB(병렬)는 DB 생성 권한이 필요해 DBA 협의 대상 — 지금은 불필요.
+  - 단위 테스트(`pnpm test`)는 DB 없이 돈다. DB가 필요한 테스트는 `*.e2e-spec.ts`로 둔다.
+
+### B5. 기타
+
+- `apps/api/.env.example`: `DATABASE_URL`, `TEST_DATABASE_URL` 추가(값은 예시).
+- `apps/api/tsconfig.build.json`: `exclude`에 `src/db/poc` 추가 → `dist/db/poc` 없음 확인(DBA F10 해소). `src/poc`(backend PoC)는 빌드에 포함되지만 앱에 등록되지 않음.
+- ESM: `.js` 상대 import, `import.meta.dirname` 사용. `nest build` 통과, `node dist/main.js` 기동·`/health` 200, 컴파일된 `dist/db/schema/index.js`(테이블 15개)·`dist/poc/poc.module.js`를 Node ESM으로 import 성공. Vitest는 Vite 변환이라 문제 없음.
+- 의존성: `@nestjs/drizzle` **0.0.2** 추가(dependencies, `-E`). `pnpm-lock.yaml` 변경.
+
+### B6. Drizzle 최종 확정에 대한 backend 의견
+
+**확정 찬성 (Drizzle 0.45.4 + drizzle-kit 0.31.11 + mysql2 3.24.6 + `@nestjs/drizzle` 0.0.2).**
+- 1순위로 추천한 이유(타입 안전한 잠금·조인·집계, SQL 마이그레이션)가 실제 코드에서 그대로 확인됐다. raw SQL 없이 정답률 집계와 `FOR UPDATE` 가입 로직이 타입 추론과 함께 동작했다.
+- 발견한 문제(isConfig 버그, mysql2 이벤트 타입, SUM 문자열)는 모두 연결 코드 한 곳 또는 규칙 한 줄로 막을 수 있고 회귀 테스트로 고정했다.
+- 남는 위험: `@nestjs/drizzle`이 0.0.x로 이르다(대체 쉬움), 0.45 → 1.0 업그레이드 시 위의 연결 코드·`$onUpdate` 등 재확인 필요.
+
+### B7. 정식 구현 시 바꿀 점
+
+1. PoC 코드 삭제: `apps/api/src/poc/**`, `test/poc-drizzle.e2e-spec.ts`, `test/support/poc-fixtures.ts`(픽스처 패턴은 정식 테스트 헬퍼로 재작성). `database.ts`·`db.module.ts`·`transaction.ts`·`test/setup/**`은 유지.
+2. 설정: `@nestjs/config`(공식) 도입 여부 결정 — 지금은 `process.loadEnvFile` + `process.env`. 환경변수 검증(Standard Schema) 추가.
+3. 규칙 문서화(backend 코딩 규칙): `runInTransaction`만 사용(직접 `db.transaction` 금지), SUM/AVG `.mapWith(Number)` + NULL 처리, `drizzle()`에 `schema`·`mode` 넘기지 않기, 콜백 안 외부 부수효과 금지(아웃박스 또는 커밋 후 처리), raw SQL UPDATE 시 `updated_at` 직접 설정.
+4. 서비스 간 트랜잭션 전파가 필요해지면 `nestjs-cls` + `@nestjs-cls/transactional` 검토(지금은 `DbOrTx` 인자 전달로 충분).
+5. 테스트: `globalSetup`에 TRUNCATE 방식 추가 검토, turbo에 `test:e2e`(DB 필요) 태스크를 분리해 `pnpm test`는 DB 없이 유지.
+6. 가족 합류 정식 명세에서 정할 것: 학부모 수에 PENDING 포함 여부, 가족 코드 정규화(대문자), 오류 코드·메시지.
+
+## 부록: 확정 후 정리 (2026-12-01)
+
+> 사용자 승인(2026-12-01): Drizzle 최종 확정, PR 방식 (b)안 — main에는 계속 쓸 코드만 넣고 PoC 전용 코드·PoC 스키마·마이그레이션은 `poc/drizzle-archive` 브랜치에만 보관. 리뷰 수정 A1~A7.
+> 리뷰 근거: QA `docs/qa/reports/2026-12-01-poc-drizzle.md`, 외부 리뷰(agy) 1~10번.
+> 위 "부록: PoC 결과"의 B2·B3 가족 합류·정답률 서비스, B4의 PoC e2e는 보관 브랜치에만 있다.
+
+### C1. 이번에 반영한 것 (backend 범위)
+
+| # | 근거 | 내용 | 파일 |
+|---|---|---|---|
+| A4 | QA Q-3, agy 1 | PoC 전용 코드 삭제: `src/poc/**`, `test/poc-drizzle.e2e-spec.ts`, `test/support/**`. `tsconfig.build.json`의 `src/db/poc` 제외 항목 정리. 남는 코드는 `src/db/schema/**`·`src/db/poc/**`를 import하지 않는다 | `apps/api/tsconfig.build.json` |
+| A1 | QA Q-2, agy 3 | `runInTransaction` 첫 인자를 `Database`로 좁힘 → 트랜잭션 객체(tx)를 넘기면 **컴파일 오류**(`$client` 없음). 런타임에서도 `MySqlTransaction` 인스턴스면 `TypeError`. 회귀 테스트: 단위(`@ts-expect-error` + 가짜 tx), e2e(실제 tx) | `src/db/transaction.ts`, `transaction.spec.ts`, `test/db.e2e-spec.ts` |
+| A2 | QA Q-8, agy 2 | 환경변수 규칙을 `src/db/env.ts` 한 곳으로: `loadLocalEnv()`(파일 위치 기준 `apps/api/.env` → 루트 `.env`, 기존 값 유지, `NODE_ENV=production`이면 건너뜀), `resolveDatabaseUrl()`(`DATABASE_URL` 우선, `MARIADB_USER`(필수)/`MARIADB_PASSWORD`/`MARIADB_HOST`=127.0.0.1/`MARIADB_PORT`=3306/`DB_NAME`=academy_dev). `main.ts`·`db.module.ts`·테스트 setup·`drizzle.config.ts`가 사용한다(이름·경로는 DBA와의 계약) | `src/db/env.ts`, `env.spec.ts`, `src/main.ts`, `src/db/db.module.ts`, `test/setup/test-database-url.ts`, `drizzle.config.ts` |
+| A3 | QA Q-6, agy 4 | 연결별 `SET time_zone` 실패 시 Nest `Logger`(`Database`)로 `errno`·`code`만 기록하고 연결 폐기. 오류 메시지·SQL·값은 넣지 않음. 단위(가짜 연결) + e2e(잘못된 시간대 → errno 1298, 값이 로그에 없음) | `src/db/database.ts`, `database.spec.ts` |
+| A5 | agy 5~9, QA Q-11 | 빈 문자열 = 미설정 / `maxAttempts` 정수 ≥ 1 검증(`RangeError`, 실행 전) / 테스트 DB 안전장치: 이름 `<이름>_test`(정확히 `_test` 거부) + 호스트 127.0.0.1·localhost·::1만(원격은 `ALLOW_REMOTE_TEST_DB=true`일 때만) / `.env.example`의 `TEST_DATABASE_URL` 주석 처리 / `app.listen()` 실패 시 `app.close()` 후 다시 던짐 / e2e `afterAll`은 `try/finally`로 정리 실패해도 `app.close()` | `test/setup/test-database-url.ts`(+`.spec.ts`), `.env.example`, `src/main.ts`, `test/db.e2e-spec.ts` |
+| — | 지시 6 | `globalSetup`: 마이그레이션 폴더·`meta/_journal.json`이 없거나 항목이 0개면 `migrate()`를 건너뜀(drizzle `migrate()`는 journal이 없으면 예외). DROP 없음 | `test/setup/global-setup.ts` |
+| — | 지시 6 | PoC 테이블 없이 다시 쓴 e2e `test/db.e2e-spec.ts`: 마이그레이션 재실행 no-op, 테스트 DB·세션 시간대 +00:00, 연결별 SET time_zone(+09:00, 연결 2개), 시간대 실패 로그, `db.query` 타입 금지, `DrizzleQueryError.cause.errno`, tx 중첩 거부, 롤백(TEMPORARY TABLE), **실제 교착 1213 재시도** | `test/db.e2e-spec.ts` |
+
+구현 메모
+- **drizzle-kit 0.31은 설정 파일을 tsx의 CJS 로더로 읽는다. 이때 `import.meta.dirname`은 undefined, `import.meta.url`은 채워진다**(2026-12-01 실측, 스크래치 설정 파일로 `drizzle-kit check` 실행). 그래서 `env.ts`는 `import.meta.dirname ?? dirname(fileURLToPath(import.meta.url))`로 위치를 구한다. 이 경로에서 `loadLocalEnv()`·`resolveDatabaseUrl()`이 정상 동작함을 확인.
+- 교착(1213)은 두 연결이 같은 행을 잠가야 해서 연결 전용 TEMPORARY TABLE로는 만들 수 없다. e2e가 실행마다 고유 이름(`e2e_deadlock_probe_<pid>_<시각>`)의 테이블을 만들고 **자기가 만든 그 테이블만** 지운다. 기존 테이블은 건드리지 않는다.
+- `resolveDatabaseUrl`은 `MARIADB_HOST`가 IPv6(`::1`)이면 대괄호로 감싼다.
+
+### C2. 정식 구현(Phase 0~1) 때 할 일
+
+1. **QA Q-1 (🟠, 첫 작업)**: 전역 예외 필터(또는 로거)에서 `DrizzleQueryError`는 `cause.errno`·`cause.code`와 SQL 문만 남기고 **`params`(쿼리 파라미터 값)를 제거**한다. Drizzle 0.45 메시지 형식 `Failed query: <SQL>\nparams: <값>` 때문에 처리 안 된 DB 오류가 비밀번호 해시·휴대폰·이메일·생년월일·토큰을 로그에 남길 수 있다. 응답 본문에도 SQL·값을 넣지 않는다. 회귀 테스트(1062 미처리 → 로그·응답에 값 없음).
+2. **QA Q-7**: 풀 설정과 기동 확인.
+   - `queueLimit`(기본 무제한) 상한, `connectTimeout`, `idleTimeout`, `enableKeepAlive` 값 결정(동시 접속 규모: 구성원 100명 이하 학원 × 학원 수).
+   - 기동 시 `SELECT 1`로 연결 확인(fail fast) 또는 `/health`에 DB 포함(`@nestjs/terminus` 검토). 접속 정보가 틀려도 지금은 정상 기동한다.
+3. **QA Q-14**: 테스트·코드에서 역할 문자열을 직접 쓰지 않고 `@academy/shared`의 `MemberRole`/`SystemRole` 사용. `lint` 대상이 `src/ test/`뿐이라 `vitest.config*.ts`가 검사되지 않음(`drizzle.config.ts`는 DBA 소유라 DBA와 협의). 실서버 이전 시 마이그레이션 계정(DDL)과 앱 계정(DML) 분리 — DBA 항목.
+4. B7-2: `@nestjs/config` 도입 여부 결정 + 환경변수 검증(Standard Schema). 도입해도 `env.ts`의 규칙(빈 문자열 = 미설정, 파일 위치 기준 .env)은 유지하거나 같은 동작으로 옮긴다.
+5. B7-3: backend 코딩 규칙 문서화 — `runInTransaction`만 사용(tx 중첩 금지, 안쪽 함수는 `DbOrTx`), SUM/AVG `.mapWith(Number)` + NULL 처리, `drizzle()`에 `schema`·`mode` 금지, 콜백 안 외부 부수효과 금지, DB가 필요한 테스트는 `*.e2e-spec.ts`(QA Q-12: 단위 테스트 설정에서 `DATABASE_URL`을 접속 불가 값으로 고정 검토).
+6. B7-5: turbo에 `test:e2e`(DB 필요) 태스크 분리, `globalSetup` TRUNCATE 방식 검토, 정식 테스트 헬퍼(픽스처) 작성 시 정리 실패에도 `app.close()` 보장(`try/finally`).
+7. QA Q-9(DBA 판단 후): 연결 콜레이션을 `utf8mb4_uca1400_ai_ci`로 맞출지 — 필요하면 연결 훅에 `SET NAMES` 추가.
+
