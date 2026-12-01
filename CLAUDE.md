@@ -11,7 +11,7 @@
 
 @docs/pm/requirements.md
 
-데이터 모델(ERD)은 `docs/dba/erd.md` (v1.0 승인됨). 스키마·API를 설계할 때 함께 확인한다.
+데이터 모델(ERD)은 `docs/dba/erd.md` (v1.1 승인됨). 스키마·API를 설계할 때 함께 확인한다.
 
 ## 팀 운영 (에이전트 팀 체제)
 
@@ -21,7 +21,7 @@
 |---|---|---|---|
 | **PM** (메인 세션) | 사용자와 대화하는 **유일한** 창구. 설계 점검, 작업 분배, 승인 관리, 커밋 | `docs/pm/`, 문서 상태 표기, `CLAUDE.md` | `docs/pm/` |
 | `designer` | UI/UX 설계, 디자인 토큰, HTML 프로토타입 | `docs/designer/` | `docs/designer/` |
-| `dba` | ERD, 스키마·마이그레이션, 로컬 MariaDB | `docs/dba/`, `apps/api/src/db/schema/**`, `apps/api/drizzle/**`, `apps/api/drizzle.config.ts`, 루트 `docker-compose*.yml` | `docs/dba/` |
+| `dba` | ERD, 스키마·마이그레이션, 로컬 MariaDB | `docs/dba/`, `apps/api/src/db/schema/**`, `apps/api/src/db/seed/**`, `apps/api/drizzle/**`, `apps/api/drizzle.config.ts`, 루트 `docker-compose*.yml` | `docs/dba/` |
 | `backend` | **API 명세 설계** + NestJS 구현, ORM 등 기술 조사·추천 | `apps/api`, `packages/shared` | `docs/backend/` (`api/`, `decisions/`) |
 | `frontend` | 웹 + 모바일 웹 + Expo 셸 구현 | `apps/web`, `apps/mobile-web`, `apps/mobile`, `packages/bridge` | `docs/frontend/` |
 | `qa` | 코드 검사 (설계 일치·권한·보안·품질). **코드 수정 안 함** | `docs/qa/` | `docs/qa/` (`reports/`) |
