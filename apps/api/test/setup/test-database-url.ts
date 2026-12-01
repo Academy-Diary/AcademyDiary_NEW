@@ -56,3 +56,33 @@ export function countJournalEntries(folder: string = MIGRATIONS_FOLDER): number 
   }
   return (JSON.parse(readFileSync(journal, 'utf8')) as { entries?: unknown[] }).entries?.length ?? 0;
 }
+
+/**
+ * 교착 재현용 임시 테이블(test/db.e2e-spec.ts) 이름 접두사. 실제 이름은 `<접두사><pid>_<시각ms>`.
+ * 강제 종료로 남은 테이블은 globalSetup이 이 접두사로 찾아 지운다 → spec과 setup이 반드시 이 상수를 같이 쓴다.
+ */
+export const DEADLOCK_PROBE_TABLE_PREFIX = 'e2e_deadlock_probe_';
+
+/** 교착 probe 테이블 이름 형식 (정리 대상 판정용, 이 형식이 아니면 지우지 않는다). 접두사에 정규식 특수문자 없음 */
+const DEADLOCK_PROBE_TABLE_NAME = new RegExp(`^${DEADLOCK_PROBE_TABLE_PREFIX}\\d+_\\d+$`);
+
+/** spec이 만드는 probe 테이블 이름 */
+export function deadlockProbeTableName(pid: number = process.pid, now: number = Date.now()): string {
+  return `${DEADLOCK_PROBE_TABLE_PREFIX}${pid}_${now}`;
+}
+
+/** LIKE 이스케이프 문자. sql_mode(NO_BACKSLASH_ESCAPES)에 영향받지 않도록 `\` 대신 `!`를 `ESCAPE '!'`로 명시해 쓴다 */
+export const LIKE_ESCAPE_CHAR = '!';
+
+/**
+ * information_schema 조회용 LIKE 패턴 (`... LIKE ? ESCAPE '!'`와 함께 쓴다).
+ * `_`·`%`는 LIKE 와일드카드이므로 접두사 안의 것은 `!`로 이스케이프한다 (`_`가 임의의 한 글자와 맞지 않도록).
+ */
+export function deadlockProbeLikePattern(): string {
+  return `${DEADLOCK_PROBE_TABLE_PREFIX.replace(/[!%_]/g, (c) => `${LIKE_ESCAPE_CHAR}${c}`)}%`;
+}
+
+/** 정리해도 되는 probe 테이블 이름인지 (LIKE 결과를 한 번 더 걸러 다른 테이블을 지우지 않도록) */
+export function isDeadlockProbeTable(name: string): boolean {
+  return DEADLOCK_PROBE_TABLE_NAME.test(name);
+}

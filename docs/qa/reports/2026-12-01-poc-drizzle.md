@@ -291,3 +291,90 @@
 
 - 이 PR: **재검사 불필요.** N1~N5는 🟡이고 PR 전 처리 대상(N3·N4)은 PM의 스테이징·문서 표기 작업이라 코드 재검사 대상이 아니다.
 - 정식 구현 첫 PR에서 재검사: Q-1(🟠 params 로그), N5(env 로드 순서), Q-7, Q-12, N2.
+
+---
+
+# 재검사 2회차 (Copilot 리뷰 반영) — 2026-12-01
+
+- 대상: `poc/drizzle` HEAD `b31ea19`(PR #1) + 미커밋 변경 (`apps/api/src/db/env.ts`·`env.spec.ts`, `apps/api/test/setup/{test-database-url,global-setup,test-database-url.spec}.ts`, `apps/api/test/db.e2e-spec.ts`, `docs/backend/memory.md`)
+- 원격 커밋 확인: `621c8bd`(api `.env.example`의 `DATABASE_URL` 주석 처리), `31d8a95`(orm.md A2 "import 예정" → drizzle.config.ts 사용 완료로 정정), `b31ea19`(DBA 문서: generate·check 모두 빈 journal 생성, 커밋 금지) — 모두 1줄 문서·예시 변경, 내용이 실제 코드와 일치함(`drizzle.config.ts`가 `src/db/env.ts`를 import하는 것 확인)
+
+## 요약
+
+| 구분 | 건수 |
+|---|---|
+| 🔴 차단 | 0 |
+| 🟠 수정 필요 | 0 |
+| 🟡 개선 권장 (새 이슈) | 2 (M1 dba, M2 backend 문서) |
+| 🟡 남은 이전 이슈 | N3(요구사항 미커밋 혼입, PM) 재발, N1 일부(설정 주석) |
+| 설계 이슈 | 없음 |
+
+**결론: 커밋 가능.** 코드 변경은 정확하고 안전장치를 우회하지 않는다. N2·N4 해소. 커밋 시 N3(범위 밖 문서) 제외만 주의.
+
+## S1. 실행 결과 (직접 실행, DB: Docker `127.0.0.1:3307`)
+
+| 명령 | 결과 |
+|---|---|
+| `corepack pnpm --filter @academy/api typecheck` | 통과 |
+| `corepack pnpm --filter @academy/api lint` | 통과 (출력 경고 없음) |
+| `corepack pnpm --filter @academy/api test` | 통과 — 5 files / **61 tests** (1회차 42) |
+| `corepack pnpm --filter @academy/api test:e2e` | 통과 — 2 files / 11 tests, `[globalSetup] academy_test 남은 교착 probe 테이블 0개 삭제` → `적용할 마이그레이션 없음 → migrate 건너뜀` |
+| 같은 명령 (잔여 probe 재현 후) | 통과 — `남은 교착 probe 테이블 1개 삭제` |
+| `corepack pnpm --filter @academy/api build` | 통과, `dist`에 test 산출물 없음 |
+| 테이블 수 (`information_schema.tables` 읽기 조회) | 전: `academy_dev`·`academy_test` 0개 → 후: 둘 다 0개 |
+
+추가 확인 (제품 코드 변경 없음)
+- **잔여 probe 정리 실측**: 강제 종료로 남은 상황을 흉내 내려고 `academy_test`에 `e2e_deadlock_probe_99999_1764547200000`을 `CREATE TABLE`(QA가 만든 유일한 객체) → e2e 실행 시 globalSetup이 1개 삭제 → 실행 후 0개. QA는 DROP을 직접 실행하지 않음.
+- **LIKE ESCAPE 의미**: 읽기 전용 식 평가 `SELECT 'e2eXdeadlockXprobeX1_2' LIKE 'e2e!_deadlock!_probe!_%' ESCAPE '!'` → 0, `'e2e_deadlock_probe_1_2'` → 1. 현재 `sql_mode`에 `NO_BACKSLASH_ESCAPES` 없음 — `!` 사용으로 어느 쪽이든 무관. `ESCAPE`를 placeholder로 넘겨도 MariaDB가 받아들임(실측 성공).
+- `apps/api/drizzle/` 없음 확인(실행 후에도 생성 안 됨). drizzle-kit은 실행하지 않음.
+
+## S2. 변경 검사
+
+### DB_NAME 검증 (`src/db/env.ts:51-82`)
+- `^[A-Za-z0-9_]+$`, 빈 값은 `read()`가 미설정 처리 → 기본 `academy_dev`. `#`·`?`·`/`·공백·`-`·비ASCII 거부, 테스트 있음(`env.spec.ts:50-65`).
+- 오류 메시지에 값·비밀번호 미포함 — 적절. 문구의 "루트 .env의 DB_NAME"은 `apps/api/.env`·셸 환경변수에서 온 값일 수도 있어 약간 좁지만 이슈 아님.
+- `DATABASE_URL`·`TEST_DATABASE_URL` 경로는 검사하지 않음(주석·테스트로 명시). 테스트 경로는 `DB_NAME: 'academy_test'`를 고정 전달하므로 사용자 `DB_NAME`과 무관하고, `_test`+로컬 호스트 안전장치는 그대로 적용 — **우회 없음**.
+- `drizzle.config.ts`는 `resolveDatabaseUrl()` 예외를 모두 삼켜 빈 URL로 둔다 → M1.
+
+### 잔여 probe 정리 (`test/setup/test-database-url.ts:60-88`, `global-setup.ts:49-81`)
+- 다른 테이블을 지울 가능성: ① `table_schema = DATABASE()` + `BASE TABLE`만(뷰 제외) ② LIKE에서 접두사의 `_`를 `!`로 이스케이프 ③ JS 정규식 `^e2e_deadlock_probe_\d+_\d+$`(`m` 플래그 없음, 앵커 양끝)로 재필터 ④ `sql.identifier`로 이스케이프한 `DROP TABLE IF EXISTS`. 업무 테이블·`__drizzle_migrations`·유사 이름이 걸릴 경로 없음. 경계 테스트 7건(`test-database-url.spec.ts:83-92`) 적절.
+- 안전장치 순서: `resolveTestDatabaseUrl()`(이름 `_test` + 로컬) 통과 URL로만 접속 → `SELECT DATABASE()`가 URL의 DB 이름과 같고 `_test`로 끝나는지 재확인 → 그 뒤에만 DROP. **우회 없음.**
+  - 참고(이슈 아님): `dbName`은 디코딩하지 않은 `pathname`이라 `TEST_DATABASE_URL`에 `%5F` 같은 인코딩이 있으면 재확인이 실패해 중단된다 — 안전한 쪽으로 실패.
+- spec과 setup이 같은 상수·함수(`deadlockProbeTableName`)를 공유해 이름 형식이 어긋날 여지 없음. 이름 길이 최대 약 40자(< 64).
+- 동시 실행 시 다른 실행의 probe를 지울 수 있음 — 주석에 "e2e는 직렬 실행 전제"로 명시. 로컬 개발 전용이라 수용.
+- 오류 문구: 재확인 실패 메시지에 현재 DB 이름만 포함(비밀값 없음) — 적절.
+
+### `docs/backend/memory.md` → M2
+
+## S3. 이전 항목 재판정
+
+| 항목 | 판정 | 근거 |
+|---|---|---|
+| **N2** 교착 probe 잔여 | **해소** | globalSetup이 접두사+형식 일치 테이블만 정리, 잔여 재현 후 실측 삭제(S1). 앱 계정 CREATE/DROP 권한 의존은 남음(로컬 전용, 기록만) |
+| **N4** 문서 상태·안내 문구 | **해소** | 현재 커밋 기준 `docs/dba/changes/2026-11-30-poc-drizzle.md:3` = `승인됨 (2026-12-01)`, `.nvmrc` = `22.12`(루트 engines `>=22.12`와 일치), 루트 `.env.example:1` = "apps/api(앱·e2e 테스트·drizzle.config)가 읽는다". 모두 `1ca52c5`에 반영됨 |
+| N1 check가 journal 생성 | **대부분 해소** | DBA 문서 §11.2에 "generate·check는 … journal을 만든다 → 삭제하고 커밋하지 말 것"(`b31ea19`). `drizzle.config.ts:16` 주석에는 아직 없음(🟡, dba, 급하지 않음) |
+| N3 요구사항 문서 혼입 | **재발 (내용 다름)** | 1회차의 +3줄은 `605e78b`로 별도 커밋됨. 현재 작업 폴더에 `docs/pm/requirements.md:93` 미커밋 1줄(이전 담당 강사에게도 알림), `docs/pm/memory.md` 변경, `docs/designer/` 미추적 → PR 커밋에서 제외 필요(PM) |
+| N5, Q-1, Q-7, Q-12 | 변동 없음 | 정식 구현 첫 PR에서 재검사 |
+
+### 1회차 서술 정정
+- R2 표 Q-5 행(위 221행)의 "참고: `.nvmrc`는 `22` 그대로 → R3 N4"는 1회차 당시 미커밋 상태 기준이다. **현재 커밋(`1ca52c5` 이후) 기준 `.nvmrc`는 `22.12`** 이므로 해당 참고는 더 이상 맞지 않음.
+- R3 N4의 "문서 상태가 `초안`"·"`.nvmrc`가 `22`"·루트 `.env.example` 문구 지적도 위 S3대로 모두 해소됨.
+- R3 N1의 "문서는 generate만 적었다"는 `b31ea19`로 해소됨.
+- R3 N2의 "다음 실행이 치우지 않는다"는 이번 변경으로 해소됨.
+
+## S4. 새 이슈
+
+### 🟡 M1 [정식 전] `drizzle.config.ts`가 DB_NAME 검증 오류를 삼킨다
+- 파일: `apps/api/drizzle.config.ts:24-30` (`databaseUrlOrEmpty`의 `catch {}`)
+- 문제: generate·check를 위해 접속 정보 없음 예외를 빈 URL로 바꾸는데, 새로 생긴 DB_NAME 형식 오류도 같이 삼킨다. `DB_NAME=academy-dev`로 `drizzle-kit migrate`를 돌리면 "DB_NAME은 영문자·숫자·밑줄…" 대신 빈 URL에 대한 drizzle-kit 오류가 난다(정확한 문구는 **확인 필요** — migrate는 실행하지 않음). 잘못된 DB에 적용되지는 않으므로 안전 문제는 아니고 진단성 문제.
+- 권장: catch에서 "접속 정보 없음" 경우만 빈 값으로 두고 나머지는 다시 던지거나, migrate 명령일 때는 예외를 그대로 노출.
+- 담당: dba
+
+### 🟡 M2 [문서] `docs/backend/memory.md` 소소한 부정확
+- 작업 로그 마지막 줄 ".env.example·orm.md는 사용자가 원격에서 처리(b31ea19)" → 실제 커밋은 `621c8bd`(.env.example)·`31d8a95`(orm.md)이고 `b31ea19`는 DBA 문서.
+- 미해결 질문의 "루트 `engines` `>=22.12` 명시 검토"는 이미 반영됨(루트 `package.json`) — 체크 처리 필요.
+- 담당: backend (메모리라 PR을 막지 않음)
+
+## S5. 재검사 필요 여부
+- 이 PR: **재검사 불필요, 커밋 가능.** M1·M2·N1 잔여는 🟡. 커밋 시 범위 밖 파일(`docs/pm/requirements.md`, `docs/pm/memory.md`, `docs/designer/`) 분리만 PM이 확인.
+- 정식 구현 첫 PR에서 재검사: Q-1(🟠), N5, Q-7, Q-12, M1.

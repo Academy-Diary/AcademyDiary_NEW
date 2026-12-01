@@ -3,6 +3,7 @@
  * - 업무 테이블에 의존하지 않는다: SELECT·세션 변수, 그리고 교착 재현용 임시 테이블만 쓴다.
  * - 교착(1213)은 두 연결이 같은 행을 잠가야 하므로 연결별 TEMPORARY TABLE로는 만들 수 없다
  *   → 실행마다 고유한 이름의 테이블을 만들고, 이 파일이 만든 그 테이블만 afterAll에서 지운다.
+ *   강제 종료로 afterAll이 돌지 못해 남은 테이블은 다음 실행의 globalSetup이 접두사로 찾아 지운다.
  */
 import { type INestApplication, Logger } from '@nestjs/common';
 import { getDrizzleToken } from '@nestjs/drizzle';
@@ -17,7 +18,7 @@ import { AppModule } from '../src/app.module.js';
 import { createDatabase, createPool, type Database } from '../src/db/database.js';
 import { getDbErrno, runInTransaction } from '../src/db/transaction.js';
 import { countAppliedMigrations } from './setup/global-setup.js';
-import { MIGRATIONS_FOLDER, MIGRATIONS_TABLE } from './setup/test-database-url.js';
+import { deadlockProbeTableName, MIGRATIONS_FOLDER, MIGRATIONS_TABLE } from './setup/test-database-url.js';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -27,8 +28,8 @@ describe('DB 연결 기반 (실제 테스트 DB)', () => {
   let app: INestApplication<App> | undefined;
   let db: Database;
   const testDbName = new URL(inject('testDatabaseUrl')).pathname.slice(1);
-  /** 교착 재현용 테이블. 실행마다 고유 이름이며 이 파일이 만든 것만 지운다 */
-  const probeTable = `e2e_deadlock_probe_${process.pid}_${Date.now()}`;
+  /** 교착 재현용 테이블. 실행마다 고유 이름이며 이 파일이 만든 것만 지운다 (강제 종료로 남으면 globalSetup이 정리) */
+  const probeTable = deadlockProbeTableName();
   let probeCreated = false;
 
   beforeAll(async () => {

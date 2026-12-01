@@ -47,6 +47,23 @@ describe('resolveDatabaseUrl', () => {
     expect(new URL(url).hostname).toBe('[::1]');
   });
 
+  it.each(['academy_test', 'academy_dev', 'Academy2_x'])('DB_NAME이 영문자·숫자·밑줄이면 통과한다 (%s)', (name) => {
+    expect(resolveDatabaseUrl({ MARIADB_USER: 'a', DB_NAME: name })).toBe(`mysql://a:@127.0.0.1:3306/${name}`);
+  });
+
+  it.each(['academy#x', 'academy?ssl=true', 'academy/other', 'academy test', 'academy-dev', 'académie'])(
+    'DB_NAME에 허용하지 않는 문자가 있으면 오류 (%s)',
+    (name) => {
+      expect(() => resolveDatabaseUrl({ MARIADB_USER: 'a', DB_NAME: name })).toThrow(
+        'DB_NAME은 영문자·숫자·밑줄(_)만 사용할 수 있습니다',
+      );
+    },
+  );
+
+  it('DATABASE_URL을 쓸 때는 DB_NAME을 검사하지 않는다', () => {
+    expect(resolveDatabaseUrl({ DATABASE_URL: 'mysql://a:b@h:1/x', DB_NAME: 'bad#name' })).toBe('mysql://a:b@h:1/x');
+  });
+
   it('DATABASE_URL도 MARIADB_USER도 없으면 오류', () => {
     expect(() => resolveDatabaseUrl({})).toThrow('DATABASE_URL');
     expect(() => resolveDatabaseUrl({ DATABASE_URL: '', MARIADB_USER: '' })).toThrow('DATABASE_URL');

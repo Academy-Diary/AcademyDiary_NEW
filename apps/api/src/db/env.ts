@@ -48,11 +48,15 @@ function read(env: Env, key: string): string | undefined {
   return value ? value : undefined;
 }
 
+/** `DB_NAME`에 허용하는 문자 (URL path에 인코딩 없이 붙인다) */
+const DB_NAME_PATTERN = /^[A-Za-z0-9_]+$/;
+
 /**
  * DB 접속 URL.
  * - `DATABASE_URL`이 있으면 그대로 쓴다.
  * - 없으면 `MARIADB_USER`(필수)·`MARIADB_PASSWORD`·`MARIADB_HOST`(기본 127.0.0.1)·`MARIADB_PORT`(기본 3306)·
  *   `DB_NAME`(기본 academy_dev)으로 만든다. 사용자·비밀번호는 URL 인코딩한다.
+ * - `DB_NAME`은 영문자·숫자·밑줄만 허용한다(아니면 예외). `DATABASE_URL`을 쓸 때는 검사하지 않는다.
  */
 export function resolveDatabaseUrl(env: Env = process.env): string {
   const databaseUrl = read(env, 'DATABASE_URL');
@@ -71,5 +75,9 @@ export function resolveDatabaseUrl(env: Env = process.env): string {
   const host = rawHost.includes(':') && !rawHost.startsWith('[') ? `[${rawHost}]` : rawHost;
   const port = read(env, 'MARIADB_PORT') ?? '3306';
   const dbName = read(env, 'DB_NAME') ?? 'academy_dev';
+  // DB 이름은 URL path에 그대로 붙으므로 `#`·`?`·`/`·공백 등이 섞이면 다른 DB·옵션으로 해석될 수 있다 → 허용 문자만
+  if (!DB_NAME_PATTERN.test(dbName)) {
+    throw new Error('DB_NAME은 영문자·숫자·밑줄(_)만 사용할 수 있습니다. 루트 .env의 DB_NAME을 확인하세요');
+  }
   return `mysql://${encodeURIComponent(user)}:${password}@${host}:${port}/${dbName}`;
 }

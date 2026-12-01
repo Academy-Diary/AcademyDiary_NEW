@@ -2,7 +2,14 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { assertSafeTestDatabaseUrl, countJournalEntries } from './test-database-url.js';
+import {
+  assertSafeTestDatabaseUrl,
+  countJournalEntries,
+  DEADLOCK_PROBE_TABLE_PREFIX,
+  deadlockProbeLikePattern,
+  deadlockProbeTableName,
+  isDeadlockProbeTable,
+} from './test-database-url.js';
 
 describe('assertSafeTestDatabaseUrl', () => {
   it.each([
@@ -57,5 +64,30 @@ describe('countJournalEntries', () => {
     expect(countJournalEntries(dir)).toBe(0);
     writeFileSync(join(dir, 'meta/_journal.json'), JSON.stringify({ entries: [{}, {}] }));
     expect(countJournalEntries(dir)).toBe(2);
+  });
+});
+
+describe('교착 probe 테이블 이름', () => {
+  it('spec이 만드는 이름은 접두사로 시작하고 정리 대상 형식과 맞는다', () => {
+    const name = deadlockProbeTableName(1234, 1_764_547_200_000);
+    expect(name).toBe(`${DEADLOCK_PROBE_TABLE_PREFIX}1234_1764547200000`);
+    expect(isDeadlockProbeTable(name)).toBe(true);
+    expect(isDeadlockProbeTable(deadlockProbeTableName())).toBe(true);
+  });
+
+  it('LIKE 패턴은 접두사의 _를 이스케이프한다 (ESCAPE \'!\')', () => {
+    expect(deadlockProbeLikePattern()).toBe('e2e!_deadlock!_probe!_%');
+  });
+
+  it.each([
+    'e2e_deadlock_probe_',
+    'e2e_deadlock_probe_1',
+    'e2e_deadlock_probe_1_2_x',
+    'e2eXdeadlockXprobeX1_2', // LIKE에서 _를 이스케이프하지 않으면 걸릴 이름
+    'user',
+    '__drizzle_migrations',
+    'x_e2e_deadlock_probe_1_2',
+  ])('형식이 다른 테이블은 정리 대상이 아니다: %s', (name) => {
+    expect(isDeadlockProbeTable(name)).toBe(false);
   });
 });
