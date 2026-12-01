@@ -49,6 +49,8 @@
   - 제약 이름 명시(`fk_`/`uq_`/`ix_`/`ck_`), 트랜잭션 READ COMMITTED + 1213·1020 오류 시 재시도, ENUM 값은 끝에 추가만
   - 시각: `DATETIME`은 UTC, `DATE`·`TIME`은 한국 시간. 로컬 DB: MariaDB 11.8 LTS, utf8mb4(`utf8mb4_uca1400_ai_ci`), 토큰류 `utf8mb4_bin`
   - 스키마는 **Phase별로 필요한 테이블만** 마이그레이션으로 추가 (Phase 0~1: user, academy, academy_member, family, guardian_consent, 인증 토큰, device_token, notification)
+- 프론트 기술: **확정 (2026-12-01)** — TanStack Router, TanStack Query 5 + 자체 fetch 래퍼(axios 미사용), Zustand(UI 상태만), React Aria Components + CSS 변수·CSS Modules(shadcn 관례만 차용, Tailwind 미사용), Lucide, React Hook Form + Zod, Vitest 4.1.x + Testing Library + MSW, Playwright. 공용 UI는 `packages/ui`(tsc + CSS 복사). 근거 `docs/frontend/decisions/frontend-stack.md`
+- Node.js: **24 LTS** (`.nvmrc` 24, engines `>=24.11`)
 - 테스트 DB: Docker 로컬 MariaDB. 실기기 기능(푸시·QR·위치·결제 앱)은 tester가 시나리오를 쓰고 사용자가 직접 테스트.
 - git: 기능별 브랜치, ③ 승인 후 PM이 커밋. 하위 에이전트는 commit·push하지 않는다.
 
