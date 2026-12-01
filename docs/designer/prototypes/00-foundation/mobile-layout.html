@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>아카데미 다이어리 — 모바일 골격 (학부모·학생)</title>
+<style>
+:root{
+  --brand-50:#EEF2FD;--brand-100:#DCE4FB;--brand-200:#B9C8F6;--brand-600:#3355D1;--brand-700:#2944AE;--brand-800:#223889;
+  --neutral-0:#FFFFFF;--neutral-50:#F7F8FA;--neutral-100:#F1F3F5;--neutral-200:#E4E7EB;--neutral-300:#CDD2D9;
+  --neutral-400:#A0A8B3;--neutral-500:#7C8592;--neutral-600:#5B6472;--neutral-700:#3E4652;--neutral-800:#262C36;--neutral-900:#161A21;
+  --success-50:#ECFDF3;--success-500:#22A55A;--success-700:#166534;
+  --warning-50:#FFF8E6;--warning-100:#FEEFC3;--warning-600:#B45309;--warning-700:#92400E;
+  --danger-50:#FEF2F2;--danger-500:#EF4444;--danger-600:#DC2626;--danger-700:#B91C1C;
+  --info-50:#EFF8FF;--info-500:#0EA5E9;--info-700:#075985;
+  --shadow-sm:0 1px 2px rgba(22,26,33,.06);--shadow-lg:0 8px 24px rgba(22,26,33,.14);--shadow-xl:0 16px 48px rgba(22,26,33,.20);
+  --font:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Segoe UI",Roboto,sans-serif;
+  /* 시뮬레이션용 안전 영역 값 (실제는 env(safe-area-inset-*)) */
+  --safe-top:47px;--safe-bottom:34px;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--font);font-size:16px;line-height:24px;color:var(--neutral-900);background:#D9DDE3;word-break:keep-all;-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4,p{margin:0}
+button{font-family:inherit}
+:focus-visible{outline:2px solid var(--brand-600);outline-offset:2px}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.i16{width:16px;height:16px}svg.i24{width:24px;height:24px}svg.i32{width:32px;height:32px}
+.num{font-variant-numeric:tabular-nums}
+
+/* 조작 패널 (제품 UI 아님) */
+.demo{background:#1F2430;color:#E6E8EC;padding:10px 20px;display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;font-size:13px;position:sticky;top:0;z-index:5000}
+.demo b{color:#fff;margin-right:4px}
+.demo .grp{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.demo .grp>span{color:#9AA3B2;margin-right:2px}
+.demo button{background:#2E3442;color:#E6E8EC;border:1px solid #444C5C;border-radius:6px;height:28px;padding:0 10px;font-size:12px;cursor:pointer}
+.demo button.on{background:#3355D1;border-color:#3355D1;color:#fff}
+.wrap{display:flex;gap:40px;justify-content:center;align-items:flex-start;padding:32px 24px 64px;flex-wrap:wrap}
+
+/* 기기 프레임 390 x 844 */
+.device{width:390px;height:844px;border-radius:52px;background:#0E1116;padding:0;position:relative;box-shadow:0 20px 60px rgba(0,0,0,.25),inset 0 0 0 10px #0E1116;flex:none}
+.screen{position:absolute;inset:10px;border-radius:42px;overflow:hidden;background:var(--neutral-50);display:flex;flex-direction:column}
+.device .screen{inset:0;border:10px solid #0E1116;border-radius:52px}
+.statusbar{height:var(--safe-top);flex:none;background:#fff;display:flex;align-items:flex-end;justify-content:space-between;padding:0 28px 8px 36px;font-size:15px;font-weight:600;position:relative}
+.statusbar .notch{position:absolute;left:50%;top:10px;transform:translateX(-50%);width:120px;height:32px;border-radius:20px;background:#0E1116}
+.statusbar .sys{display:flex;gap:6px;align-items:center}
+.statusbar .bat{width:24px;height:12px;border:1.5px solid var(--neutral-900);border-radius:3px;position:relative}
+.statusbar .bat::after{content:"";position:absolute;inset:1.5px;right:5px;background:var(--neutral-900);border-radius:1px}
+/* 영역 표시(설계 메모 태그) — "영역 표시 켜기"일 때만 보임 */
+.zone-label{position:absolute;right:6px;font-size:10px;font-weight:700;line-height:14px;color:#5C4A00;background:#FFF9DB;border:1px dashed #C99A00;border-radius:4px;padding:1px 5px;z-index:30;pointer-events:none;display:none}
+.show-zones .zone-label{display:block}
+
+/* 상단 바 */
+.topbar{height:56px;flex:none;background:#fff;display:flex;align-items:center;padding:0 8px 0 12px;gap:4px;position:relative;z-index:200}
+.topbar.scrolled{box-shadow:var(--shadow-sm)}
+.acadbtn{display:flex;align-items:center;gap:4px;height:44px;padding:0 8px;border:0;background:transparent;border-radius:8px;font-size:17px;font-weight:600;color:var(--neutral-900);max-width:60%;cursor:pointer}
+.acadbtn span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acadbtn:active{background:var(--neutral-100)}
+.acadbtn svg{color:var(--neutral-600)}
+.tb-right{margin-left:auto;display:flex}
+.ibtn{width:44px;height:44px;border:0;background:transparent;border-radius:22px;display:grid;place-items:center;color:var(--neutral-800);position:relative;cursor:pointer}
+.ibtn:active{background:var(--neutral-100)}
+.ibtn .dot{position:absolute;top:10px;right:11px;width:8px;height:8px;border-radius:50%;background:var(--danger-600);border:2px solid #fff}
+.subtitle{position:absolute;left:56px;right:56px;text-align:center;font-size:17px;font-weight:600;line-height:24px;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* 자녀 선택 */
+.kids{flex:none;background:#fff;height:52px;display:flex;gap:8px;align-items:center;padding:0 20px 8px;border-bottom:1px solid var(--neutral-200);overflow-x:auto}
+.kid{height:36px;padding:0 16px;border-radius:18px;border:1px solid var(--neutral-300);background:#fff;font-size:15px;font-weight:600;color:var(--neutral-700);cursor:pointer;white-space:nowrap;flex:none;position:relative}
+.kid::after{content:"";position:absolute;inset:-4px -2px}
+.kid.on{background:var(--neutral-900);border-color:var(--neutral-900);color:#fff}
+
+/* 오프라인 배너 */
+.offline{display:none;flex:none;background:var(--warning-50);color:var(--warning-700);font-size:14px;font-weight:600;line-height:20px;padding:10px 20px;gap:8px;align-items:flex-start;border-bottom:1px solid var(--warning-100)}
+.offline svg{color:var(--warning-600);margin-top:0}
+.is-offline .offline{display:flex}
+
+/* 콘텐츠 */
+.content{flex:1;overflow:auto;padding:20px 20px 24px;position:relative}
+.ph{border:2px dashed var(--neutral-300);border-radius:16px;min-height:300px;display:grid;place-items:center;text-align:center;color:var(--neutral-600);padding:20px;font-size:15px;line-height:22px}
+.ph b{display:block;color:var(--neutral-700);font-size:17px;margin-bottom:6px}
+.h1{font-size:22px;line-height:30px;font-weight:700;margin-bottom:16px}
+.card{background:#fff;border:1px solid var(--neutral-200);border-radius:16px;padding:20px}
+.sk{background:linear-gradient(90deg,var(--neutral-200) 0,var(--neutral-100) 50%,var(--neutral-200) 100%);background-size:200% 100%;animation:sh 1.2s ease-in-out infinite;border-radius:6px;height:16px}
+@keyframes sh{0%{background-position:100% 0}100%{background-position:-100% 0}}
+@media (prefers-reduced-motion:reduce){.sk{animation:none}}
+
+/* 상태 */
+.state{display:flex;flex-direction:column;align-items:center;text-align:center;padding:48px 4px 24px;gap:8px}
+.state .ic{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;margin-bottom:8px;background:var(--neutral-100);color:var(--neutral-500)}
+.state .ic.danger{background:var(--danger-50);color:var(--danger-500)}
+.state .ic.warning{background:var(--warning-50);color:var(--warning-600)}
+.state h2{font-size:19px;line-height:26px;font-weight:700}
+.state p{color:var(--neutral-600);font-size:17px;line-height:26px}
+.state .btns{display:flex;flex-direction:column;gap:8px;margin-top:20px;width:100%}
+.btn{display:flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 16px;border-radius:8px;font-size:16px;font-weight:600;border:1px solid transparent;cursor:pointer;width:100%}
+.btn-primary{background:var(--brand-600);color:#fff}.btn-primary:active{background:var(--brand-800)}
+.btn-secondary{background:#fff;border-color:var(--neutral-500);color:var(--neutral-900)}.btn-secondary:active{background:var(--neutral-100)}
+.btn-tertiary{background:transparent;color:var(--brand-600)}
+.btn-lg{height:52px;font-size:17px}
+.qnote{font-size:12px;font-weight:600;color:var(--warning-700);border:1px dashed var(--warning-600);border-radius:6px;padding:4px 8px;margin-top:8px;line-height:18px}
+
+/* 하단 고정 버튼 영역 (하위 화면) */
+.bottomcta{flex:none;background:#fff;box-shadow:0 -4px 16px rgba(22,26,33,.08);padding:12px 20px calc(12px + var(--safe-bottom));display:none}
+.is-sub .bottomcta{display:block}
+
+/* 하단 탭 바 */
+.tabbar{flex:none;background:#fff;border-top:1px solid var(--neutral-200);padding-bottom:var(--safe-bottom);position:relative;z-index:200}
+.tabbar .tabs{height:56px;display:flex}
+.tab{flex:1;border:0;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;font-size:12px;font-weight:600;color:var(--neutral-600);cursor:pointer;position:relative;min-width:44px}
+.tab.on{color:var(--brand-600)}
+.tab .cnt{position:absolute;top:4px;left:calc(50% + 6px);min-width:18px;height:18px;border-radius:9px;background:var(--danger-600);color:#fff;font-size:11px;font-weight:700;display:grid;place-items:center;padding:0 5px;border:2px solid #fff;box-sizing:content-box}
+.tab .dot{position:absolute;top:6px;left:calc(50% + 8px);width:8px;height:8px;border-radius:50%;background:var(--danger-600);border:2px solid #fff}
+.is-sub .tabbar{display:none}
+.homeind{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);width:134px;height:5px;border-radius:3px;background:var(--neutral-900);z-index:300}
+/* 셸(네이티브) 탭 바: 웹이 아닌 셸이 그리는 영역임을 표시 — 웹뷰 경계선 */
+.env-shell .tabbar{background:#F9F9FB;border-top:1px solid #D5D9E0}
+.show-zones .env-shell .tabbar::before{content:"";position:absolute;left:0;right:0;top:-1px;border-top:2px dashed #C99A00;pointer-events:none}
+.owner-tag{position:absolute;top:-22px;left:50%;transform:translateX(-50%);font-size:10px;font-weight:700;line-height:14px;color:#5C4A00;background:#FFF9DB;border:1px dashed #C99A00;border-radius:4px;padding:1px 6px;white-space:nowrap;display:none;pointer-events:none}
+.show-zones .owner-tag{display:block}
+.is-sub .owner-tag{display:none}
+
+/* ---------- 설계 메모 (제품 UI 아님 — 실제 화면에 표시되지 않음) · 세 프로토타입 공통 ---------- */
+.dmemo{background:#FFF9DB;border:2px dashed #C99A00;border-radius:12px;padding:12px 16px 14px;color:#3D3200;font-size:13px;line-height:20px;text-align:left}
+.dmemo .dm-label{display:inline-block;background:#7A5C00;color:#fff;font-size:12px;font-weight:700;line-height:18px;border-radius:4px;padding:1px 8px;margin-bottom:6px}
+.dmemo h4{font-size:14px;line-height:20px;font-weight:700;margin:6px 0 4px;color:#2B2400}
+.dmemo ul{margin:0;padding-left:18px}
+.dmemo li+li{margin-top:4px}
+.dmemo-tag{display:inline-block;align-self:flex-start;background:#FFF9DB;border:1px dashed #C99A00;color:#5C4A00;font-size:11px;font-weight:700;line-height:16px;border-radius:4px;padding:1px 6px;white-space:nowrap}
+#memo{margin-bottom:20px}
+#memo .dm-act{margin-top:10px;border-top:1px dashed #C99A00;padding-top:8px;display:none}
+#memo .dm-act.on{display:block}
+
+/* 바텀시트 */
+.dim{position:absolute;inset:0;background:rgba(22,26,33,.48);z-index:1100;display:none}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:16px 16px 0 0;box-shadow:var(--shadow-xl);padding:8px 0 calc(12px + var(--safe-bottom));z-index:1200;display:none}
+.sheet.open,.dim.open{display:block}
+.sheet .handle{width:36px;height:4px;border-radius:2px;background:var(--neutral-300);margin:0 auto 4px}
+.sheet .sh{display:flex;align-items:center;justify-content:space-between;padding:4px 8px 8px 20px}
+.sheet .sh h4{font-size:19px;line-height:26px;font-weight:700}
+.opt{display:flex;align-items:center;gap:12px;min-height:60px;padding:0 20px;font-size:16px;border:0;background:transparent;width:100%;text-align:left;cursor:pointer;color:var(--neutral-900)}
+.opt.sel{background:var(--brand-50);color:var(--brand-700);font-weight:600}
+.opt.link{color:var(--brand-600);font-weight:600;border-top:1px solid var(--neutral-200)}
+.opt .rt{margin-left:auto}
+.roletag{display:inline-flex;align-items:center;height:24px;padding:0 8px;border-radius:4px;background:var(--neutral-100);color:var(--neutral-700);font-size:13px;font-weight:600}
+
+/* 토스트 */
+.toast{position:absolute;left:20px;right:20px;background:var(--neutral-800);color:#fff;border-radius:8px;box-shadow:var(--shadow-lg);padding:12px 16px;font-size:15px;z-index:1300;display:none;bottom:calc(56px + var(--safe-bottom) + 12px)}
+.toast.show{display:block}
+
+/* 전체 화면 상태 */
+.fullstate{position:absolute;left:0;right:0;bottom:0;top:var(--safe-top);background:var(--neutral-50);z-index:900;display:none;flex-direction:column}
+.is-full .fullstate{display:flex}
+.fullstate .fs-body{flex:1;padding:24px 20px calc(24px + var(--safe-bottom));display:flex;flex-direction:column;justify-content:center}
+
+/* 주석 */
+.notes{width:440px;font-size:14px;line-height:22px;color:#2A303A}
+.notes h3{font-size:16px;margin:20px 0 6px}
+.notes h3:first-child{margin-top:0}
+.notes table{border-collapse:collapse;width:100%;font-size:13px;background:#fff;border-radius:8px;overflow:hidden}
+.notes td,.notes th{border-bottom:1px solid var(--neutral-200);padding:7px 10px;text-align:left;vertical-align:top}
+.notes th{background:var(--neutral-100);font-weight:600;color:var(--neutral-600)}
+.notes ul{margin:0;padding-left:18px}
+/* 알림함 (3.7) */
+.is-noti .bottomcta{display:none}
+.nlist{background:#fff;border:1px solid var(--neutral-200);border-radius:16px;overflow:hidden}
+.nitem{display:flex;gap:12px;min-height:72px;padding:14px 16px;border-bottom:1px solid var(--neutral-200);cursor:pointer}
+.nitem:last-child{border-bottom:0}
+.nitem.unread{background:var(--brand-50)}
+.nitem .ud{width:8px;height:8px;border-radius:50%;background:var(--danger-600);margin-top:8px;flex:none}
+.nitem .ud.read{background:transparent}
+.nitem .svc{width:24px;height:24px;border-radius:6px;background:var(--brand-600);color:#fff;display:grid;place-items:center;flex:none;margin-top:1px}
+.nitem .t{font-size:16px;line-height:24px;font-weight:600}
+.nitem .t .roletag{margin-right:6px;vertical-align:1px}
+.nitem .d{font-size:15px;line-height:22px;color:var(--neutral-600);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nitem .m{font-size:13px;line-height:18px;color:var(--neutral-600)}
+.tbact{margin-left:auto;border:0;background:transparent;color:var(--brand-600);font-size:15px;font-weight:600;min-height:44px;padding:0 8px;cursor:pointer}
+.tagq{font-size:11px;font-weight:700;color:var(--warning-700);border:1px dashed var(--warning-600);border-radius:4px;padding:0 4px}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 3h6v3H9z"/><path d="M9 13l2 2 4-4"/></symbol>
+  <symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 20V11M11 20V5M17 20v-6M3 20h18"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h3"/></symbol>
+  <symbol id="i-mega" viewBox="0 0 24 24"><path d="M4 10v4h3l9 5V5L7 10z"/><path d="M19 9.5a3.5 3.5 0 0 1 0 5"/></symbol>
+  <symbol id="i-msg" viewBox="0 0 24 24"><path d="M4 5h16v11H9.5L5 20z"/></symbol>
+  <symbol id="i-quiz" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M7.5 9l1.5 1.5L11.5 8M7.5 15l1.5 1.5 2.5-2.5M14 9.5h3M14 15.5h3"/></symbol>
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 20.5c1.4-4 4.4-6 8-6s6.6 2 8 6"/></symbol>
+  <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="i-chev-left" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3.5l9 16.5H3z"/><path d="M12 10v4.5M12 17.3v.2"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></symbol>
+  <symbol id="i-hourglass" viewBox="0 0 24 24"><path d="M7 3h10M7 21h10M8 3v3.5l4 5.5-4 5.5V21M16 3v3.5L12 12l4 5.5V21"/></symbol>
+  <symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M2 8.5a15 15 0 0 1 6-3.2M12 5a15 15 0 0 1 10 3.5M5 12a10 10 0 0 1 4-2.2M15.5 10a10 10 0 0 1 3.5 2M8.5 15.5a5 5 0 0 1 7 0M12 19.2v.1M3 3l18 18"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M3 13l3-8h12l3 8v6H3z"/><path d="M3 13h5l1 3h6l1-3h5"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 4v5h-5"/></symbol>
+  <symbol id="i-bookmark" viewBox="0 0 24 24"><path d="M7 4h10v16l-5-4-5 4z"/></symbol>
+</svg>
+
+<div class="demo" role="region" aria-label="프로토타입 조작 패널">
+  <b>프로토타입 조작</b>
+  <div class="grp" id="gRole"><span>역할</span><button data-v="PARENT" class="on">학부모</button><button data-v="STUDENT">학생</button></div>
+  <div class="grp" id="gState"><span>상태</span>
+    <button data-v="base" class="on">빈 콘텐츠</button><button data-v="loading">로딩</button><button data-v="empty">빈 상태</button><button data-v="error">에러</button><button data-v="forbidden">권한 없음</button><button data-v="offline">네트워크 끊김</button><button data-v="offlineFull">오프라인(첫 로딩)</button>
+    <button data-v="consent">보호자 동의 대기(학생)</button><button data-v="noacad">소속 없음</button><button data-v="sub">하위 화면</button><button data-v="noti">알림함</button>
+  </div>
+  <div class="grp" id="gEnv"><span>실행 환경</span><button data-v="shell" class="on">앱 (셸 안)</button><button data-v="browser">브라우저 (셸 밖)</button></div>
+  <div class="grp" id="gZone"><span>영역 표시</span><button data-v="on">켜기</button><button data-v="off" class="on">끄기</button></div>
+</div>
+
+<div class="wrap">
+  <div class="device" id="device">
+    <div class="screen" id="screen">
+      <div class="statusbar"><span class="num">9:41</span><span class="notch"></span><span class="sys"><span style="font-size:12px">LTE</span><span class="bat"></span></span>
+        <span class="zone-label" style="top:4px">안전 영역 top 47 (OS)</span></div>
+      <div class="topbar" id="topbar"></div>
+      <div class="kids" id="kids" role="tablist" aria-label="자녀 선택"></div>
+      <div class="offline" role="alert"><svg class="i"><use href="#i-wifi-off"/></svg><span>인터넷 연결이 끊겼어요. 연결되면 자동으로 다시 불러올게요.</span></div>
+      <div class="content" id="content"></div>
+      <div class="bottomcta"><button class="btn btn-primary btn-lg">저장</button></div>
+      <nav class="tabbar" id="tabbar" aria-label="주 메뉴"><span class="owner-tag" id="ownerTag">셸(네이티브)이 그림 · 웹은 그리지 않음</span><div class="tabs" id="tabs"></div></nav>
+      <div class="fullstate" id="fullstate"></div>
+      <div class="dim" id="dim"></div>
+      <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle">
+        <div class="handle"></div>
+        <div class="sh"><h4 id="shTitle">학원 선택</h4><button class="ibtn" id="shClose" aria-label="닫기"><svg class="i i24"><use href="#i-x"/></svg></button></div>
+        <div id="shList"></div>
+        <button class="opt link"><svg class="i"><use href="#i-plus"/></svg>가족 코드로 학원 추가</button>
+      </div>
+      <div class="toast" id="toast" role="status"></div>
+    </div>
+    <div class="homeind"></div>
+  </div>
+
+  <div class="notes">
+    <aside class="dmemo" id="memo" aria-label="설계 메모 (실제 화면에 표시되지 않음)">
+      <span class="dm-label">설계 메모 — 실제 화면에 표시되지 않음</span>
+      <h4 id="memoTitle"></h4>
+      <ul id="memoList"></ul>
+      <div class="dm-act" id="memoAct"><h4>방금 누른 것</h4><ul id="memoActList"></ul></div>
+    </aside>
+    <h3>골격 규격 (390 × 844)</h3>
+    <table>
+      <tr><th>영역</th><th>규격</th></tr>
+      <tr><td>상태 표시줄</td><td>안전 영역 top (env). 상단 바 배경을 위로 확장</td></tr>
+      <tr><td>상단 바</td><td>56 · 왼쪽 학원 전환(학원명 17px + ▾, 터치 44) · 오른쪽 알림·내 정보 44×44</td></tr>
+      <tr><td>자녀 선택</td><td>학부모 · 자녀 2명 이상 · 출석/성적/학원비 탭에서만. 칩 36(+터치 여백)</td></tr>
+      <tr><td>콘텐츠</td><td>좌우 20, 섹션 간격 24, 배경 neutral-50</td></tr>
+      <tr><td>하단 탭 바</td><td><b>셸(네이티브)이 그림</b>. 56 + 안전 영역 bottom 34. 탭 5개, 아이콘 24 + 라벨 12</td></tr>
+      <tr><td>하위 화면</td><td>뒤로가기 + 제목, <b>탭 바 숨김</b>(셸에 알림), 하단 고정 주 버튼 52</td></tr>
+    </table>
+    <h3>하단 탭 — A안 (결정됨, 홈 탭 없음)</h3>
+    <table>
+      <tr><th>학부모</th><th>학생</th></tr>
+      <tr><td>출석 · 성적 · 학원비 · 공지 · 상담</td><td>출석 · 퀴즈 · 성적 · 공지 · 상담</td></tr>
+    </table>
+    <p style="margin-top:6px">알림함·내 정보는 상단 바 아이콘(종 아이콘을 누르면 알림함).</p>
+    <h3>탭 바 소유 (결정됨)</h3>
+    <ul>
+      <li><b>앱(셸 안)</b>: 하단 탭 바는 <b>셸이 네이티브로 그려요</b>. 웹은 탭 바 위에서 끝나고(영역 표시를 켜면 웹뷰 경계가 노란 점선으로 보여요), 탭 바를 그리지 않아요.</li>
+      <li><b>브라우저(셸 밖)</b>: 웹이 같은 모양의 <b>대체 탭 바</b>를 그려요 (개발·테스트용).</li>
+      <li>상단 바는 웹이 그려요 (학원 전환·자녀 선택).</li>
+      <li>웹뷰 개수, 탭·배지 브리지 메시지 등 실현 방식은 frontend 검토 사항이에요.</li>
+      <li>"영역 표시 켜기"로 OS·웹·셸 영역과 웹뷰 경계(노란 점선)를 기기 위에 겹쳐 볼 수 있어요. 노란 점선 태그는 설계 표시이고 실제 화면에는 없어요.</li>
+    </ul>
+    <h3>모바일 앱 용어 (결정됨)</h3>
+    <ul>
+      <li>원장·강사 웹의 "강의실"을 모바일 앱에서는 <b>학부모·학생 모두 "수업"</b>이라고 불러요(2026-12-01 학생 화면까지 통일). 예: "중2 수학 A반 수업", 학생 출석 탭 "내 수업".</li>
+      <li>한 번의 수업은 날짜를 붙여 구분해요. 예: "12월 3일 (목) 수업에 출석했어요".</li>
+    </ul>
+    <h3>알림함 · 서비스 알림 (결정됨)</h3>
+    <ul>
+      <li>상단 바 종 아이콘 → 하위 화면 "알림"(탭 바 숨김). 상태 "알림함"으로 볼 수 있어요.</li>
+      <li>운영자가 보낸 학원과 무관한 알림은 <b>"서비스 알림"</b> 태그 + 서비스 심볼, 보낸 곳 "아카데미 다이어리". 학원을 전환해도 그대로 보여요.</li>
+      <li>알림함에는 <b>활성 학원 알림 + 서비스 알림만</b> 보여요. 다른 소속 학원의 알림은 그 학원으로 전환하면 보여요(D-Q10 결정). 보호자 동의 대기·소속 없음 같은 전체 화면 상태에서는 알림함이 없어요 — 푸시로만 받아요(1차 허용, D-Q9 결정).</li>
+      <li>알림 종류·문구·발송 화면은 Phase 1-2에서 정해요.</li>
+    </ul>
+    <h3>참고</h3>
+    <ul>
+      <li>기기 틀 안의 글자는 실제 화면 문구예요(점선 상자는 아직 설계하지 않은 콘텐츠 자리). 설계·동작 설명은 위 노란 <b>설계 메모</b> 상자에 모았고, 고른 역할·상태에 맞춰 내용이 바뀌어요.</li>
+      <li>학원명을 누르면 학원 전환 바텀시트가 열려요. 전환하면 첫 탭으로 이동 + 토스트.</li>
+      <li>콘텐츠 영역의 실제 화면은 각 Phase 설계에서 정해요.</li>
+      <li>모든 학원·인물 이름은 가상의 예시입니다.</li>
+    </ul>
+  </div>
+</div>
+
+<script>
+(function(){
+  var TABS={
+    PARENT:[['출석','clipboard'],['성적','chart'],['학원비','card','dot'],['공지','mega'],['상담','msg',2]],
+    STUDENT:[['출석','clipboard'],['퀴즈','quiz',1],['성적','chart'],['공지','mega'],['상담','msg']]
+  };
+  var PHASE={'출석':'Phase 3','성적':'Phase 4-6','학원비':'Phase 5','공지':'Phase 6-1','상담':'Phase 6-2','퀴즈':'Phase 4-4'};
+  var KIDTABS=['출석','성적','학원비'];
+  var ACADS={PARENT:[['다온수학학원','학부모'],['별빛영어교실','학부모']],STUDENT:[['다온수학학원','학생'],['별빛영어교실','학생']]};
+  var S={role:'PARENT',state:'base',tab:'출석',acad:'다온수학학원',kid:'이도윤',zones:false,env:'shell'};
+  var scr=document.getElementById('screen');
+  function ic(n,c){return '<svg class="i'+(c?' '+c:'')+'"><use href="#i-'+n+'"/></svg>';}
+  function stateBlock(o){return '<div class="state"><div class="ic '+(o.k||'')+'">'+ic(o.i,'i32')+'</div><h2>'+o.t+'</h2><p>'+o.d+'</p>'+(o.extra||'')+(o.b?'<div class="btns">'+o.b+'</div>':'')+'</div>';}
+  /* 설계 메모(기기 틀 밖): 지금 보는 화면 설명 / 방금 누른 동작 설명 */
+  function memo(t,l){
+    document.getElementById('memoTitle').textContent='지금 보는 화면: '+t;
+    document.getElementById('memoList').innerHTML=(l||[]).map(function(x){return '<li>'+x+'</li>';}).join('');
+  }
+  function actMemo(l){
+    var a=document.getElementById('memoAct');
+    if(!l){a.classList.remove('on');return;}
+    document.getElementById('memoActList').innerHTML=l.map(function(x){return '<li>'+x+'</li>';}).join('');
+    a.classList.add('on');
+  }
+  function render(){
+    actMemo(null);
+    var sub=S.state==='sub'||S.state==='noti';
+    scr.classList.toggle('is-sub',sub);
+    scr.classList.toggle('is-noti',S.state==='noti');
+    scr.classList.toggle('is-offline',S.state==='offline');
+    var full=['consent','noacad','offlineFull'].indexOf(S.state)>=0;
+    scr.classList.toggle('is-full',full);
+    document.getElementById('device').classList.toggle('show-zones',S.zones);
+    scr.classList.toggle('env-shell',S.env==='shell');
+    scr.classList.toggle('env-browser',S.env==='browser');
+    document.getElementById('ownerTag').textContent=S.env==='shell'?'탭 바: 셸(네이티브)이 그림 · 웹은 그리지 않음':'탭 바: 웹 대체 탭 바 (셸 밖 브라우저)';
+    document.getElementById('tabbar').setAttribute('aria-label','주 메뉴');
+    var envNote=S.env==='shell'?'실행 환경 앱(셸 안): 하단 탭 바는 셸이 네이티브로 그리고 웹은 그리지 않아요. 콘텐츠는 탭 바 바로 위에서 끝나요(Q-M1).':'실행 환경 브라우저(셸 밖): 웹이 같은 모양의 대체 탭 바를 그려요(개발·테스트용, Q-M1).';
+    // 상단 바
+    var tb=document.getElementById('topbar');
+    if(sub){
+      var noti=S.state==='noti';
+      tb.innerHTML='<button class="ibtn" id="backBtn" aria-label="뒤로가기">'+ic('chev-left','i24')+'</button><div class="subtitle">'+(noti?'알림':'내 정보')+'</div>'+(noti?'<button class="tbact">모두 읽음</button>':'')+'<span class="zone-label" style="top:4px">상단 바 56 (웹)</span>';
+      document.getElementById('backBtn').onclick=function(){S.state='base';syncBtns();render();};
+    }else{
+      tb.innerHTML='<button class="acadbtn" id="acadBtn" aria-haspopup="dialog"><span>'+S.acad+'</span>'+ic('chev-down')+'</button>'+
+        '<div class="tb-right"><button class="ibtn" id="bellBtn" aria-label="알림, 안 읽은 알림 있음">'+ic('bell','i24')+'<span class="dot"></span></button><button class="ibtn" aria-label="내 정보">'+ic('user','i24')+'</button></div>'+
+        '<span class="zone-label" style="top:4px">상단 바 56 (웹)</span>';
+      document.getElementById('acadBtn').onclick=openSheet;
+      document.getElementById('bellBtn').onclick=function(){S.state='noti';syncBtns();render();};
+    }
+    // 자녀 선택
+    var kids=document.getElementById('kids');
+    var showKids=!sub&&S.role==='PARENT'&&KIDTABS.indexOf(S.tab)>=0&&!full;
+    kids.style.display=showKids?'flex':'none';
+    if(showKids){
+      kids.innerHTML=['이도윤','이서아'].map(function(k){return '<button class="kid'+(S.kid===k?' on':'')+'" role="tab" aria-selected="'+(S.kid===k)+'">'+k+'</button>';}).join('');
+      kids.querySelectorAll('.kid').forEach(function(b){b.onclick=function(){S.kid=b.textContent;render();};});
+    }
+    // 탭 바
+    var t=TABS[S.role];
+    document.getElementById('tabs').innerHTML=t.map(function(x){
+      var on=S.tab===x[0];
+      return '<button class="tab'+(on?' on':'')+'" data-t="'+x[0]+'"'+(on?' aria-current="page"':'')+'>'+ic(x[1],'i24')+'<span>'+x[0]+'</span>'+(x[2]==='dot'?'<span class="dot" aria-label="미납 있음"></span>':(x[2]?'<span class="cnt num">'+x[2]+'</span>':''))+'</button>';
+    }).join('');
+    document.querySelectorAll('.tab').forEach(function(b){b.onclick=function(){S.tab=b.getAttribute('data-t');if(['offline'].indexOf(S.state)<0)S.state='base';syncBtns();render();document.getElementById('content').scrollTop=0;};});
+    // 콘텐츠
+    var c=document.getElementById('content'),h='';
+    var who=S.role==='PARENT'&&KIDTABS.indexOf(S.tab)>=0?S.kid+' · ':'';
+    switch(S.state){
+      case 'base':case 'offline':
+        h='<div class="h1">'+S.tab+'</div><div class="ph"><div><b>'+who+S.tab+' 화면 자리</b>'+PHASE[S.tab]+'</div></div>';
+        memo(S.tab+' 탭 ('+(S.role==='PARENT'?'학부모':'학생')+')',(S.state==='offline'?['네트워크 끊김 배너(L-S7): 상단 바 아래 고정 warning. 연결이 돌아오면 success 배너 "다시 연결됐어요"를 2초 보여주고 사라져요.']:[]).concat([
+          '점선 상자 = 아직 설계하지 않은 콘텐츠 자리. '+S.tab+' 화면은 '+PHASE[S.tab]+' 설계에서 정의해요.',
+          '콘텐츠: 좌우 여백 20 · 섹션 간격 24 · 카드 radius 16 · 배경 neutral-50(00-layout 3.1).',envNote],
+          S.role==='PARENT'&&KIDTABS.indexOf(S.tab)>=0?['자녀 선택 칩: 학부모 · 자녀 2명 이상 · 출석/성적/학원비 탭에서만. 선택한 자녀는 탭을 옮겨도 유지.']:[],
+          S.tab==='출석'?['용어: 웹의 "강의실" = 모바일 앱의 "수업" (예: 중2 수학 A반 수업 — D-Q1).']:[]));
+        break;
+      case 'loading':
+        h='<div aria-busy="true"><div class="sk" style="width:90px;height:26px;margin-bottom:20px"></div>'+[1,2,3].map(function(){return '<div class="card" style="margin-bottom:12px"><div class="sk" style="width:55%;margin-bottom:12px"></div><div class="sk" style="width:85%;height:14px;margin-bottom:8px"></div><div class="sk" style="width:40%;height:14px"></div></div>';}).join('')+'</div>';
+        memo('로딩 (L-S1)',['카드 모양 스켈레톤. 300ms 안에 끝나면 표시하지 않아요(design-system 7.14).','움직임 줄이기 설정이면 반짝임을 멈춰요.']);break;
+      case 'empty':
+        h='<div class="h1">'+S.tab+'</div><div class="card">'+stateBlock({i:'inbox',t:'아직 등록된 수업이 없어요',d:'학원에서 수업에 등록하면 여기에 보여요.'})+'</div>';
+        memo('빈 상태 (L-S2) — 예시',['빈 상태 문구 예시예요. 화면별 문구는 각 기능 명세에서 정의해요(design-system 7.13).','학부모·학생에게는 주 동작 버튼이 없는 "볼 것이 없음" 유형이에요.']);break;
+      case 'error':
+        h=stateBlock({k:'danger',i:'alert',t:'일시적인 문제로 화면을 불러오지 못했어요',d:'잠시 후 다시 시도해 주세요. 문제가 계속되면 원장님에게 알려 주세요.',b:'<button class="btn btn-secondary">'+ic('refresh')+'다시 시도</button>'});
+        memo('에러 — 일시적 (L-S3a)',['5xx·시간 초과. 상단 바와 탭 바 사이에 표시해요.','문의 대상: 모바일 = 원장님 / 웹 = 운영자.']);break;
+      case 'forbidden':
+        h=stateBlock({k:'warning',i:'lock',t:'이 화면을 볼 수 있는 권한이 없어요',d:'학부모만 이용할 수 있는 메뉴예요. 권한이 필요하면 원장님에게 문의해 주세요.',b:'<button class="btn btn-secondary">처음 화면으로</button>'});
+        memo('권한 없음 (L-S4)',['예: 학생이 학원비 알림 링크를 연 경우.','문구는 00-layout 4장 L-S4 "{역할}만 이용할 수 있는 메뉴예요. 권한이 필요하면 원장님에게 문의해 주세요."를 따라요.']);break;
+      case 'sub':
+        h='<div class="ph" style="min-height:420px"><div><b>하위 화면 내용 자리</b></div></div>';
+        memo('하위 화면 (L-M2) — 예: 내 정보',['상단 바: 왼쪽 뒤로가기 44×44 + 가운데 제목 17px 600 + 오른쪽 동작(선택).','하단 탭 바를 숨겨요(흐름 집중). 탭 바는 셸 소유라 숨김·표시를 셸에 알려야 해요(3.5 frontend 검토).','주 버튼은 하단 고정 52(안전 영역 위). [저장]은 예시 버튼이에요.','내 정보 내용은 Phase 1-6.']);break;
+      case 'noti':
+        /* [제목, 본문, 메타, 안읽음, 서비스 알림] — 서비스 알림은 활성 학원과 상관없이 보임 (00-layout 2.7) */
+        var N=S.role==='PARENT'
+          ?[['출석 알림','이도윤 학생이 12월 1일 (월) 중2 수학 A반 수업에 출석했어요.','방금',1],['12월 정기 점검 안내','12월 14일 (일) 오전 2시~4시에 서비스 점검이 있어요.','아카데미 다이어리 · 2시간 전',1,1],['학원비 안내','이서아 학생 12월 학원비 청구서가 도착했어요.','어제',0]]
+          :[['새 퀴즈','중2 수학 A반 수업에 새 퀴즈가 올라왔어요.','10분 전',1],['12월 정기 점검 안내','12월 14일 (일) 오전 2시~4시에 서비스 점검이 있어요.','아카데미 다이어리 · 2시간 전',1,1],['상담 답장','박선생님이 답장했어요.','어제',0]];
+        h='<div class="nlist">'+N.map(function(n,i){return '<div class="nitem'+(n[3]?' unread':'')+'" role="button" tabindex="0" data-n="'+i+'"><span class="ud'+(n[3]?'':' read')+'"></span>'+(n[4]?'<span class="svc" aria-hidden="true">'+ic('bookmark','i16')+'</span>':'')+'<div style="min-width:0;flex:1"><div class="t">'+(n[4]?'<span class="roletag">서비스 알림</span>':'')+n[0]+'</div><div class="d">'+n[1]+'</div><div class="m num">'+n[2]+'</div></div></div>';}).join('')+'</div>';
+        memo('알림함 (3.7)',['상단 바 종 아이콘 → 하위 화면 "알림"(탭 바 숨김), 오른쪽 동작 "모두 읽음".','항목·문구는 가상의 예시예요. 알림 종류·문구는 Phase 1-2.','활성 학원 알림 + 서비스 알림만 보여요(D-Q10). 서비스 알림은 "서비스 알림" 태그 + 서비스 심볼, 메타 줄 "아카데미 다이어리 · {상대 시각}"(2.7).','빈 상태: "새 알림이 없어요" / '+(S.role==='PARENT'?'"출석·학원비·상담 소식이 오면 여기에 알려 드려요."':'"출석·퀴즈·상담 소식이 오면 여기에 알려 드려요."')+' · 로딩: 스켈레톤 5줄 · 에러: L-S3a.']);break;
+    }
+    c.innerHTML=h;
+    c.querySelectorAll('.nitem[data-n]').forEach(function(el){el.onclick=function(){
+      var n=N[+el.getAttribute('data-n')];
+      actMemo(n[4]?['서비스 알림을 누르면 하위 화면(L-M2) 제목 "알림"에서 보낸 곳·보낸 시각·본문 전체를 보여주고 읽음 처리해요(2.7). 연결 화면을 둘지는 Phase 1-2.']
+        :['이 알림을 누르면 관련 화면으로 이동하고 읽음 처리해요. 알림 종류별 연결 화면은 Phase 1-2에서 정의.','프로토타입에는 이동할 화면이 없어 이 메모로만 보여줘요.']);
+    };});
+    // 전체 화면 상태
+    var fs=document.getElementById('fullstate'),f='';
+    var FULLNOTE=['학원 단위로 막힌 상태라 상단 바·탭 바 없이 전체 화면으로 보여줘요. 셸 탭 바도 숨겨요(셸에 알림 — 3.5 브리지 검토).','이 상태에서는 알림함을 볼 수 없고 푸시로만 받아요(1차 허용 — D-Q9). 푸시를 탭해도 이 화면을 그대로 보여줘요.'];
+    if(S.state==='consent'){
+      f=stateBlock({k:'warning',i:'hourglass',t:'보호자 동의를 기다리고 있어요',d:'만 14세 미만은 보호자 동의가 있어야 이용할 수 있어요. 학부모님 앱으로 동의 요청을 보냈어요.',
+        b:'<button class="btn btn-primary">'+ic('refresh')+'새로고침</button><button class="btn btn-tertiary">로그아웃</button>'});
+      memo('보호자 동의 대기 — 학생 (L-S5c)',FULLNOTE.concat(['user.status = PENDING_CONSENT. 위 설명은 같은 가족의 학부모가 이미 가입한 경우예요.','학부모 미가입 시(00-layout 4장 L-S5c): "학부모님이 가족 코드로 가입한 뒤 동의할 수 있어요." — 두 번째 문장 대신 쓸지 덧붙일지는 Phase 1 가입 설계 때 확정(사용자 결정, 2026-12-01).']));
+    }else if(S.state==='noacad'){
+      f=stateBlock({i:'inbox',t:'이용할 수 있는 학원이 없어요',d:'가족 코드가 있다면 학원을 추가할 수 있어요. 원장·강사는 웹에서 이용해 주세요.',
+        b:'<button class="btn btn-primary">'+ic('plus')+'가족 코드로 학원 추가</button><button class="btn btn-tertiary">로그아웃</button>'});
+      memo('이용할 학원 없음 (L-S9)',FULLNOTE.concat(['로그인했지만 모바일에서 쓸 수 있는 ACTIVE 소속(학부모·학생)이 없을 때.']));
+    }else if(S.state==='offlineFull'){
+      f=stateBlock({k:'warning',i:'wifi-off',t:'인터넷에 연결되어 있지 않아요',d:'Wi-Fi나 모바일 데이터를 확인한 뒤 다시 시도해 주세요.',
+        b:'<button class="btn btn-primary">'+ic('refresh')+'다시 시도</button>'});
+      memo('오프라인 — 첫 로딩부터 실패 (L-S7 전체 화면)',['웹 자체를 불러오지 못하면(서버 다운·첫 실행 오프라인) 웹이 그릴 수 없으므로 셸 네이티브 오류 화면이 같은 문구로 표시해요(00-layout 4장 구현 메모).','셸이 웹을 불러오지 못해도 탭 바는 남고, 오류 화면은 탭 바 위 영역에 표시돼요(3.5).']);
+    }
+    fs.innerHTML='<div class="fs-body">'+f+'</div>';
+    // 시트 목록
+    document.getElementById('shList').innerHTML=ACADS[S.role].map(function(a){var sel=a[0]===S.acad;return '<button class="opt'+(sel?' sel':'')+'" data-a="'+a[0]+'">'+(sel?ic('check'):'<span style="width:20px"></span>')+'<span>'+a[0]+'</span><span class="rt roletag">'+a[1]+'</span></button>';}).join('');
+    document.querySelectorAll('#shList .opt').forEach(function(o){o.onclick=function(){
+      var a=o.getAttribute('data-a');closeSheet();if(a===S.acad)return;S.acad=a;S.tab='출석';render();toast(a+'로 전환했어요');};});
+  }
+  function openSheet(){actMemo(['학원 전환 바텀시트(L-M3): 항목 높이 60, 정지·소속 대기 학원은 배지와 함께 선택 불가. 소속이 1개면 ▾를 숨기고 "가족 코드로 학원 추가"만.','전환하면 해당 역할의 첫 탭으로 이동 + 토스트 "{학원}로 전환했어요". 역할이 바뀌면 탭 구성·배지를 셸에 알려야 해요(00-layout 3.3 구현 메모).']);
+    document.getElementById('dim').classList.add('open');document.getElementById('sheet').classList.add('open');document.getElementById('shClose').focus();}
+  function closeSheet(){document.getElementById('dim').classList.remove('open');document.getElementById('sheet').classList.remove('open');}
+  document.getElementById('dim').onclick=closeSheet;document.getElementById('shClose').onclick=closeSheet;
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')closeSheet();});
+  function toast(m){var t=document.getElementById('toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(function(){t.classList.remove('show');},4000);}
+  function syncBtns(){document.querySelectorAll('#gState button').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-v')===S.state);});}
+  function bind(id,fn){document.querySelectorAll('#'+id+' button').forEach(function(b){b.onclick=function(){document.querySelectorAll('#'+id+' button').forEach(function(x){x.classList.toggle('on',x===b);});fn(b.getAttribute('data-v'));render();};});}
+  bind('gRole',function(v){S.role=v;S.tab='출석';});
+  bind('gState',function(v){S.state=v;});
+  bind('gZone',function(v){S.zones=v==='on';});
+  bind('gEnv',function(v){S.env=v;});
+  render();
+})();
+</script>
+</body>
+</html>

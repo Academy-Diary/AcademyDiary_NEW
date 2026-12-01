@@ -37,3 +37,8 @@
 - 2026-11-30: README main 커밋(415ee51). 디자인 결정 5~17 추천안 채택 → designer 수정 중. 누락 4건 결정: 웹 헤더 알림, 승인 결과 재접속 확인, 원장 전체 조회만, 원장 ⊃ 강사
 - 2026-12-01: P1 개발 DB 3307 / P2 운영자 알림 발송 기능 추가(notification.academy_id NULL) / P3 컨테이너 유지 / D1 학생 화면도 '수업' / D2 원장이 강의실 담당 강사 지정 가능 / D3 '학원 승인됨' 화면 확인 여부를 DB에 저장(원장·학원 매핑) / D4 원장 메뉴 구성 승인. PoC는 poc/drizzle 커밋 → QA·agy 리뷰 → PR (main 직접 병합 금지). Drizzle 확정 1~6은 PR 리뷰 후 결정 대기
 - 2026-12-01: 디자인 D5~D10 결정(원장 기본정보만 수정, 담당 변경 가능·퇴사 시 원장 재지정, 전체화면 상태 서비스알림 미표시 허용, 알림 목록은 활성 학원+서비스, 담당 지정 알림 발송, L-S5d 기록 시점 승인) → designer 반영 중
+- 2026-12-01: PoC 정리 후 PR #1 생성 (poc/drizzle → main, 미병합). 보관 브랜치 poc/drizzle-archive(로컬). B1·B2 사용자 확인 대기. 디자인 시스템 ① 승인·D11 대기
+- 2026-12-01: D11(이전 담당에게도 알림) 반영. 디자인 프로토타입 claude.ai 아티팩트 공유: https://claude.ai/artifact/8XMQiitLe9DUFsjMhXcm2r (소스: scratchpad design-share/index.html + docs/designer/prototypes/00-foundation/*.html). ① 설계 승인 대기
+- 2026-12-01: PR #1 Copilot 리뷰 7건 — 3건 사용자 직접 수정(621c8bd·31d8a95·b31ea19), 4건 반영(30899d2, QA 재검사 2회차 🔴0 🟠0), 미해결 스레드 4건 답글. QA M1(drizzle.config catch가 DB_NAME 오류 삼킴)은 정식 구현 첫 PR로 이월(방안: env.ts MissingDatabaseConfigError만 catch)
+- 2026-12-01: 사용자 결정 — B1 허용(e2e가 테스트 DB에 임시·probe 테이블 생성, 시작 시 잔여 probe 정리), B2 허용(DB 접속 정보 없으면 기동 시 오류). 둘 다 현재 코드 동작 그대로라 코드 변경 없음. M1은 정식 구현 첫 PR에서 처리 확정
+- 2026-12-01: 디자인 시스템(Phase 0-4) ① 설계 승인 — design-system.md·screens/00-layout.md 승인됨. 원장 남의 강의실 문구 '기본 정보와 담당 강사만 바꿀 수 있어요', D-Q17(L-S5c) Phase 1 이월. 로컬 poc/drizzle 삭제(원격은 사용자 삭제), poc/drizzle-archive 보관 여부 대기
