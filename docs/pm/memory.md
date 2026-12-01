@@ -42,3 +42,5 @@
 - 2026-12-01: PR #1 Copilot 리뷰 7건 — 3건 사용자 직접 수정(621c8bd·31d8a95·b31ea19), 4건 반영(30899d2, QA 재검사 2회차 🔴0 🟠0), 미해결 스레드 4건 답글. QA M1(drizzle.config catch가 DB_NAME 오류 삼킴)은 정식 구현 첫 PR로 이월(방안: env.ts MissingDatabaseConfigError만 catch)
 - 2026-12-01: 사용자 결정 — B1 허용(e2e가 테스트 DB에 임시·probe 테이블 생성, 시작 시 잔여 probe 정리), B2 허용(DB 접속 정보 없으면 기동 시 오류). 둘 다 현재 코드 동작 그대로라 코드 변경 없음. M1은 정식 구현 첫 PR에서 처리 확정
 - 2026-12-01: 디자인 시스템(Phase 0-4) ① 설계 승인 — design-system.md·screens/00-layout.md 승인됨. 원장 남의 강의실 문구 '기본 정보와 담당 강사만 바꿀 수 있어요', D-Q17(L-S5c) Phase 1 이월. 로컬 poc/drizzle 삭제(원격은 사용자 삭제), poc/drizzle-archive 보관 여부 대기
+- 2026-12-01: 사용자 결정 — 라우터 TanStack Router, Node 24 LTS 상향(브랜치 chore/node-24: .nvmrc 24, engines >=24.11, README). Expo 58·RN 0.88·Nest 모두 Node 24 지원 확인(Expo는 ^22.13 요구라 기존 22.12는 미달이었음). 로컬 Node 24 설치는 sudo 필요 → 사용자 실행 대기
+- 2026-12-01: 사용자 결정(0-1) — fetch 래퍼(axios 미사용), Vitest 4.1.x 유지, packages/ui 신설(토큰 CSS·글꼴부터), Zustand, Zod 스키마 shared 공유 방향(backend 0-3 검토 후 확정), 나머지 조합(TanStack Query·RHF+Zod·Vitest+RTL+MSW+Playwright) 채택. UI 방식(shadcn vs React Aria)은 비교 PoC 후 결정

@@ -35,7 +35,7 @@ pnpm workspace + Turborepo 모노레포입니다.
 
 ### 필요한 것
 
-- Node.js 22 이상 (`.nvmrc`)
+- Node.js 24 LTS 이상 (`.nvmrc`)
 - pnpm — Node에 포함된 corepack으로 활성화
   ```bash
   sudo corepack enable pnpm   # 권한 문제로 실패하면 명령 앞에 corepack을 붙여 사용: corepack pnpm install
