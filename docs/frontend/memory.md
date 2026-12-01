@@ -2,16 +2,41 @@
 
 ## 현재 상태
 - 뼈대만 있음
-  - `apps/web` (:5173), `apps/mobile-web` (:5174): Vite 템플릿 정리, 역할 상수 표시하는 임시 App
+  - `apps/web` (:5173), `apps/mobile-web` (:5174): Vite 템플릿 정리, 역할 상수 표시하는 임시 App. **`test` 스크립트 없음**(0-5에서 추가)
   - `apps/mobile`: Expo 셸 — WebView(EXPO_PUBLIC_WEB_URL), 브리지 핸들러(push/qr/location/secureStore/external), QR 스캔 모달, 푸시 탭 이벤트 전달
   - `apps/mobile-web/src/bridge/client.ts`: `callShell`, `isInShell`
-- UI 라이브러리·라우터·상태관리·데이터 패칭 라이브러리 미선정 (디자이너 설계 후 결정 필요)
+- 0-1 기술 선정 문서: `docs/frontend/decisions/frontend-stack.md` (문서 상태: **승인됨 (2026-12-01)**)
+  - 5.5 UI 비교 PoC(shadcn/ui+Tailwind vs RAC+CSS Modules) 포함. 채택 내용은 아래 결정 사항
+- 다음: 0-5 앱 골격 구현 계획(PM이 정리 → 사용자 ② 승인)
 
 ## 결정 사항 (승인됨)
-- (없음)
+- 2026-12-01 사용자 결정 → `docs/frontend/decisions/frontend-stack.md` **승인됨 (2026-12-01)**, 10장 결정 기록
+  - Q1 TanStack Router / TanStack Query 5 / 자체 fetch 래퍼(axios 없음) / Zustand 5(UI 상태만) / RHF 7 + Zod 4 / Vitest + Testing Library + MSW 3 / Playwright
+  - Q2 모노레포 Node 24 LTS 상향 완료(main 268dd9a, `.nvmrc` 24, engines `>=24.11`). 로컬 node 24.23.0은 사용자 설치(정상)
+  - Q3 Vitest 4.1.x(api와 동일), 5는 나중에 일괄
+  - Q4 `packages/ui` 신설, 처음엔 토큰 CSS·글꼴, 빌드는 tsc + CSS 복사(dist 소비)
+  - Q5 Zustand / Q6 Zod 스키마 shared 공유 방향 동의(backend 0-3 후 확정)
+  - Q7 혼합안 B: RAC + CSS 변수·CSS Modules, shadcn 관례(코드 소유·variant/size·data-slot)만 차용, Lucide, 토스트 직접 구현, optimize-locales-plugin(ko-KR)
 
 ## 미해결 질문
 - 결제 앱 호출 시 Android `intent://` 처리 (결제 기능 때)
+- 0-5 계획에서 사용자에게: `packages/tokens` 분리 여부
+- backend: Q6 확정(zod 런타임 의존성·api 검증), 0-3 토큰 저장 위치·401 코드·에러 형식·페이지네이션, 상태 라벨 상수 위치
+- 0-5 할 일: Node 24로 PoC 재확인(PoC는 22.16에서 실행), jsdom 31(engines `^24.15`) vs 루트 engines `>=24.11` 하한 조정 제안, apps/mobile react-dom 19.3.1 unmet peer 경고(Expo 선택 peer 자동 설치, Expo는 react 19.3.0) 정리, 실기기 실행 절차 README(모바일 웹 서버 먼저, `apps/mobile/.env`에 LAN IP), web·mobile-web test 스크립트
+- 확인 필요: TanStack Router TS6 공식 지원 문구, RAC Sheet 실기기 스와이프, lucide-react-native 셸 사용, vaul 유지 상태(참고용)
+
+## 알게 된 사실 (2026-12-01)
+- (조사 당시) 로컬 Node 22.16.0, `.nvmrc` 22.12 → 이후 Node 24 상향 완료. jsdom 31은 `^24.15.0` 요구
+- Vitest 최신 5.1.2, api는 4.1.12
+- ky 2: `prefixUrl`→`prefix`, 훅 인자가 `{ request, options }` 객체. MSW 3은 `listen` 옵션 타입이 2.x와 다름
+- 레거시 axios: access 토큰 localStorage, 만료를 403으로 판단(새 설계 403=권한 없음), 재발급 단일화 없음
+- 스크래치 PoC(TS 6.0.3 strict + Vite 8.4 + React 19.3.1): 추천 후보 전부 tsc·vite build·vitest 통과
+- UI PoC(2026-12-01): RAC 날짜는 `@react-aria/optimize-locales-plugin`(ko-KR만)로 약 25KB gz 절감, DatePicker/DateField는 `createCalendar` 옵션 없음. RAC Table·Calendar 머리글 thead는 aria-hidden(셀 이름에 요일 포함). jsdom 스텁: RAC Sheet→IntersectionObserver, Radix/vaul→ResizeObserver·matchMedia·pointer capture·scrollIntoView
+- shadcn 4.x: `cn` 패키지 직접 import(토큰 이름은 `cn/config` createCn으로 등록해야 병합 오류 없음), 기본 base는 Base UI, `--base aria` 존재(drawer는 Base UI, date-picker/date-field 없음)
+- 패키지 `tsc` 빌드는 `rewriteRelativeImportExtensions` + CSS 복사로 동작(CSS Modules 포함)
 
 ## 작업 로그
 - 2026-11-30: (PM) 뼈대 구성
+- 2026-12-01: 0-1 프론트 기술 선정 추천 문서 작성(제안). 스크래치 PoC로 TS6·Vite8·React19 호환 확인, 설치·코드 변경 없음
+- 2026-12-01: UI 구현 비교 PoC(shadcn/ui vs RAC, 스크래치 `poc-ui/ws`) → frontend-stack.md 5.5 추가, 추천 유지. 프로젝트 설치·코드 변경 없음
+- 2026-12-01: PM 지시로 frontend-stack.md 확정본 정리(승인됨, 결정 기록 표·미결 절·Node 24 반영). 코드 변경 없음
