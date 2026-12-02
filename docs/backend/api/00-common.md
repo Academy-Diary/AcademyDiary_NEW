@@ -1,6 +1,6 @@
 # 00. 공통 API 규칙 (Phase 0-3)
 
-> 문서 상태: 승인됨 (2026-12-01, 개정 승인 2026-12-02) · 담당: backend · 작성: 2026-12-01
+> 문서 상태: 승인됨 (2026-12-01, 개정 승인 2026-12-03) · 담당: backend · 작성: 2026-12-01
 > 기준: `CLAUDE.md`, `docs/pm/requirements.md`(승인됨), `docs/pm/roadmap.md`(0-3 행), `docs/dba/erd.md`(v1.0), `docs/backend/decisions/orm.md`(Drizzle 확정), `docs/frontend/decisions/frontend-stack.md`(승인됨 — 3.4·6.3·11.2), `docs/designer/design-system.md`(승인됨 — 6.1·6.4·7.15·7.16·9.3), `docs/designer/screens/00-layout.md`(승인됨 — 2.3·3.3·4장)
 > 이 문서는 **모든 기능 명세가 따르는 규칙**만 정한다. 인증 엔드포인트의 요청·응답 세부(필드 목록, 비밀번호 규칙 등)는 Phase 1-1 `docs/backend/api/01-auth.md`에서 확정한다. 여기서는 1-1이 지켜야 할 계약(토큰 형태·저장 위치·오류 코드·화면 분기 방식)을 정한다.
 > 표기: ✅ 확정 규칙 · ☑️ 사용자 결정(2026-12-01, 18장 Q번호) · 🔎 확인 필요(정식 구현 첫 PR에서 실측)
@@ -380,7 +380,7 @@
 - 별도 CSRF 토큰(이중 제출 쿠키)은 쓰지 않는다 — 위 3겹으로 충분하고 프론트 부담만 늘어난다.
 
 ### 7.8 CORS ✅
-- `origin`: 환경변수 `CORS_ORIGINS`(쉼표 구분, 현재 `main.ts` 그대로)의 **정확한 출처 목록**. 와일드카드·요청 출처 반사 금지.
+- `origin`: 환경변수 `CORS_ORIGINS`(쉼표 구분)의 **정확한 출처 목록**. 와일드카드·요청 출처 반사 금지. 기동 시 `AppConfig`(`src/config/app-config.ts`)가 검증·정규화(소문자·기본 포트 생략·중복 제거, http(s)만, 경로·쿼리·#·`@`·포트 0 거부)하고, `configureApp`이 받은 목록을 다시 검증·정규화해 CORS와 CSRF 신뢰 출처(7.7)에 같은 목록을 넘긴다. 비어 있으면 development·test는 `http://localhost:5173`·`http://localhost:5174`, **production은 기동 실패**(0-5 B4).
 - `credentials: true`(웹 refresh 쿠키), 허용 헤더 `Authorization, Content-Type, Idempotency-Key`, 노출 헤더 `X-Request-Id, Retry-After`.
 - 실기기 개발: 모바일 웹이 `http://<LAN IP>:5174`로 열리므로 그 출처를 `CORS_ORIGINS`에 추가해야 한다(`.env.example` 주석 갱신 — 구현 때).
 - 대안(frontend 0-5 판단): Vite 개발 서버 프록시(`/api` → `localhost:3000`)를 쓰면 같은 출처가 되어 CORS·CSRF 신뢰 목록 설정이 필요 없다. 서버 규칙은 어느 쪽이든 동작하게 둔다.
@@ -558,6 +558,7 @@ packages/shared/src/
 | 인증·재설정 메일 발송(1-6) | 이메일·IP | 1시간에 5회 |
 - 응답: 429 `RATE_LIMITED` + `Retry-After`(초). 계정을 영구 잠그지 않는다(남이 일부러 실패시켜 계정을 막는 공격 방지).
 - 실서버에서 프록시 뒤에 두면 `trust proxy` 설정이 필요(IP 판별).
+- 구현 방식(0-5 B4, 계획 편차 ① 사용자 승인 2026-12-03): `ThrottlerModule`에 **수치 없는 `default` throttler** 하나만 등록하고, 전역 가드 없이 제한할 경로에만 `AppThrottlerGuard`를 붙인다. 가드를 붙인 경로는 **`@Throttle({ default: { limit, ttl } })` 필수** — 빠뜨리거나 다른 이름 키만 주면 그 경로 요청이 500(조용히 "제한 없음"이 되지 않게). throttler 6.8.0은 모듈에 등록된 이름의 throttler에만 `@Throttle` 값을 적용하므로 `throttlers: []`로는 경로 제한이 동작하지 않는다. 기본 헤더(`X-RateLimit-*`·`Retry-After-<name>`)는 끄고 `Retry-After`(정수 초)를 직접 붙인다. 로그인 "실패만 세기"·한 경로에 키 2종(아이디·IP)은 1-1 설계에서 정한다.
 
 ---
 
@@ -647,10 +648,11 @@ packages/shared/src/
 ### 18.1 미결 (이월)
 - **Q12 인증 구현 라이브러리 → Phase 1-1 설계로 이월.** 잠정 jose 직접 구현, `@nestjs/authentication`의 사용자 정의 클레임·쿠키 방식 확인 후 확정.
 - 1-1 명세에서 확정: 7.3 응답의 refresh 필드 생략 vs `null`, 7.5 전환 허용 대상(선택 불가 소속을 서버도 막을지), 세션 응답 필드 세부.
-- **🔎 확인 필요 6건 → 정식 구현 첫 PR에서 실측**: Safari의 `http://localhost` Secure 쿠키 수용, 웹뷰의 Web Locks API 지원(frontend), Zod 4.6 issue 코드 이름·`z.iso.time({ precision: -1 })`, Nest CSRF 거부 예외 구분 가능 여부, `@nestjs/authentication` 사용자 정의 클레임(1-1 비교와 함께), hoisted 설치에서 zod 사본 1개 여부.
+- **🔎 확인 필요 6건 → 정식 구현 첫 PR에서 실측**: Safari의 `http://localhost` Secure 쿠키 수용, 웹뷰의 Web Locks API 지원(frontend), Zod 4.6 issue 코드 이름·`z.iso.time({ precision: -1 })`, `@nestjs/authentication` 사용자 정의 클레임(1-1 비교와 함께), hoisted 설치에서 zod 사본 1개 여부.
 - 다른 기기 로그아웃(세션 목록·개별 폐기) 기능 — 이후 검토(Q2 메모).
 - (2026-12-02, QA B1 D-3) 5.3의 `MEMBERSHIP_INACTIVE`(소속 없음·`LEFT`)에 대응하는 7.6 `state` 값이 없다. 프론트가 이 403을 받고 세션을 다시 조회했을 때 어떤 `state`(예: 기본 학원 규칙 7.5로 재선택 또는 `NO_ACADEMY`)가 나오는지 **1-1 명세에서 확정**.
 - (2026-12-02) 🔎 진행: Zod 4.6 issue 코드·`z.iso.time({ precision: -1 })`은 B1 테스트로 확인 완료. zod 사본 1개는 B1에서 1차 확인(frontend의 zod 추가 후 재확인).
+- (2026-12-03) 🔎 종결: Nest CSRF 거부 예외 구분은 B4 e2e로 확인(거부 문구 2종 모두 전역 필터에서 403 `CSRF_REJECTED`) — 위 목록에서 제거.
 
 ## 19. 출처 (2026-12-01 확인)
 - 저장소 설치본: `node_modules/@nestjs/common` 12.6.3 — `pipes/standard-schema-validation.pipe.d.ts`, `decorators/http/route-params.decorator.d.ts`(`Cookies`·`SignedCookies`·schema 옵션), `serializer/standard-schema-serializer.interceptor.d.ts`, `interfaces/http/csrf-protection-options.interface.d.ts`, `interfaces/nest-application.interface.d.ts`(`enableCsrfProtection`, `useSecurityHeaders`), `services/console-logger.service.d.ts`(`json`); `node_modules/@nestjs/core/adapters/http-adapter.d.ts`(`setCookie`·`clearCookie`)
@@ -667,4 +669,5 @@ packages/shared/src/
 | 2026-12-01 | 승인 (Q1~Q12) |
 | 2026-12-02 | **D-1 사용자 결정**: 정수 쿼리·경로 변수는 십진수 숫자열(`^[1-9][0-9]*$`) 또는 양의 안전 정수 number만 허용(3장·9.2). 기존 `z.coerce.number()` 표기 대체 — `0x1F`·`1e2`·공백·`true`·배열이 통과하던 문제 해소 |
 | 2026-12-02 | **0-5 B1 구현 반영**(QA B1 D-2): 5.3에 `CSRF_REJECTED` 행 추가·5.2 CSRF 구분 확정(0-5 계획 Q4), 9.3 커서 형식(base64url 문자, 1~500자), 10장 응답 시점 Zod `precision: 3`·TIME 확인 결과, 12장 `domain/` 파일 배치(`account.ts`·`academy.ts`·`index.ts`). 18.1에 `MEMBERSHIP_INACTIVE` ↔ `state` 대응(1-1 이월) 추가 |
+| 2026-12-03 | **0-5 B4 반영**: 7.8 `CORS_ORIGINS` 검증·정규화 위치(AppConfig + `configureApp` 재검증)와 production 빈 값 기동 실패, 14장 수치 없는 `default` throttler + `@Throttle` 필수(계획 편차 ① 승인), 18.1 🔎 목록에서 CSRF 예외 구분 제거(B4 e2e로 종결) |
 | 2026-12-02 | **사용자 승인 반영 (0-5 B3)**: 5.1 `field: ''`(본문 없음·객체 전체 검사 → 폼 상단 배너)·fieldErrors 최대 50개, 5.2 503에 DB 쿼리 시간 초과(10초)·잠금 대기 초과, 5.3 멱등 키 2개·`AUTH_REFRESH_CONCURRENT` 임시 문구(1-1 인증 설계 때 designer 확정), 5.4 Zod 한국어 기본 문구(`z.locales.ko()`), 5.5 신설(DB 오류 → 응답, `max_statement_time` 10초·적용 범위) |

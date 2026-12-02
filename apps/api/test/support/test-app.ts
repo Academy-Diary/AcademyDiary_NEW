@@ -11,7 +11,9 @@ import {
   Post,
   Query,
   SerializeOptions,
+  UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { Test } from '@nestjs/testing';
 import { CursorQuerySchema, IdParamSchema } from '@academy/shared';
 import { sql } from 'drizzle-orm';
@@ -21,6 +23,7 @@ import { z } from 'zod';
 import { AppModule } from '../../src/app.module.js';
 import { configureApp, initApp } from '../../src/app.setup.js';
 import { AppLogger, type LogFormat } from '../../src/common/logging/app-logger.js';
+import { APP_THROTTLER, AppThrottlerGuard } from '../../src/common/throttling/app-throttler.js';
 import { getRequestContext } from '../../src/common/request-context/request-context.js';
 import type { Database } from '../../src/db/database.js';
 import { InjectDb } from '../../src/db/db.module.js';
@@ -55,6 +58,21 @@ export class TestController {
 
   @Post('no-body')
   noBody() {
+    return { ok: true };
+  }
+
+  /** 요청 제한: 1분에 2회 (3번째부터 429) */
+  @Get('throttled')
+  @UseGuards(AppThrottlerGuard)
+  @Throttle({ [APP_THROTTLER]: { limit: 2, ttl: 60_000 } })
+  throttled() {
+    return { ok: true };
+  }
+
+  /** 가드만 붙이고 수치를 지정하지 않은 경로 — 오류(500)로 드러나야 한다 */
+  @Get('throttled-unconfigured')
+  @UseGuards(AppThrottlerGuard)
+  throttledUnconfigured() {
     return { ok: true };
   }
 
@@ -107,7 +125,7 @@ export class TestController {
   }
 }
 
-/** e2e CORS 허용 출처 (main.ts 기본값과 같은 웹 출처) */
+/** e2e CORS 허용 출처 = CSRF 신뢰 출처 (AppConfig 기본값의 웹 출처) */
 export const TEST_CORS_ORIGIN = 'http://localhost:5173';
 
 export interface TestAppOptions {
@@ -117,7 +135,7 @@ export interface TestAppOptions {
 export async function createTestApp(options: TestAppOptions = {}): Promise<INestApplication<App>> {
   const moduleRef = await Test.createTestingModule({ imports: [AppModule], controllers: [TestController] }).compile();
   const app = moduleRef.createNestApplication<INestApplication<App>>({ logger: new AppLogger(options.logFormat ?? 'json') });
-  configureApp(app, { cors: { origin: [TEST_CORS_ORIGIN], credentials: true } });
+  configureApp(app, { corsOrigins: [TEST_CORS_ORIGIN] });
   await initApp(app);
   return app;
 }

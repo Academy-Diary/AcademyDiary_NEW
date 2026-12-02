@@ -1,7 +1,7 @@
 import { DrizzleQueryError } from 'drizzle-orm';
 
 import { createRequestContext, runWithRequestContext } from '../request-context/request-context.js';
-import { AppLogger, resolveLogFormat } from './app-logger.js';
+import { AppLogger } from './app-logger.js';
 
 function capture(run: () => void): string {
   const chunks: string[] = [];
@@ -17,14 +17,6 @@ function capture(run: () => void): string {
 }
 
 describe('AppLogger', () => {
-  it('resolveLogFormat: json만 JSON', () => {
-    expect(resolveLogFormat('json')).toBe('json');
-    expect(resolveLogFormat(' json ')).toBe('json');
-    expect(resolveLogFormat(undefined)).toBe('text');
-    expect(resolveLogFormat('')).toBe('text');
-    expect(resolveLogFormat('JSON')).toBe('text');
-  });
-
   it('JSON 형식: 요청 안이면 params.requestId가 붙고 한 줄', () => {
     const logger = new AppLogger('json');
     const context = createRequestContext();
