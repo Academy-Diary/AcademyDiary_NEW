@@ -1,0 +1,115 @@
+/* design-system 7.7 배지·태그. 크기는 제품 토큰(웹 22/12px, 모바일 24/13px) */
+.badge,
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--badge-height);
+  font-size: var(--badge-font-size);
+  font-weight: var(--font-weight-semibold);
+  line-height: 1;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+.badge {
+  padding: 0 var(--badge-padding-x);
+  border-radius: var(--radius-full);
+  border: 1px solid transparent;
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.icon > svg {
+  width: 0.8125rem;
+  height: 0.8125rem;
+}
+
+.badge[data-tone='success'] {
+  background: var(--color-status-success-bg);
+  color: var(--color-status-success-fg);
+}
+.badge[data-tone='success'] .icon {
+  color: var(--color-status-success-icon);
+}
+.badge[data-tone='warning'] {
+  background: var(--color-status-warning-bg);
+  color: var(--color-status-warning-fg);
+}
+.badge[data-tone='warning'] .icon {
+  color: var(--color-status-warning-icon);
+}
+.badge[data-tone='danger'] {
+  background: var(--color-status-danger-bg);
+  color: var(--color-status-danger-fg);
+}
+.badge[data-tone='danger'] .icon {
+  color: var(--color-status-danger-icon);
+}
+.badge[data-tone='info'] {
+  background: var(--color-status-info-bg);
+  color: var(--color-status-info-fg);
+}
+.badge[data-tone='info'] .icon {
+  color: var(--color-status-info-icon);
+}
+.badge[data-tone='neutral'] {
+  background: var(--color-status-neutral-bg);
+  color: var(--color-status-neutral-fg);
+}
+.badge[data-tone='neutral'] .icon {
+  color: var(--color-status-neutral-icon);
+}
+.badge[data-tone='outline'] {
+  background: var(--color-bg-surface);
+  border: 1px dashed var(--color-badge-outline-border);
+  color: var(--color-status-neutral-fg);
+}
+.badge[data-tone='brand-outline'] {
+  background: var(--color-bg-surface);
+  /* AI 제안: 실선 — 작성 중(outline, 점선)과 모양으로 구분 (3.3) */
+  border: 1px solid var(--color-badge-brand-outline-border);
+  color: var(--color-badge-brand-outline-fg);
+}
+
+/* 역할·분류 태그: radius-sm, neutral-100 배경 + neutral-700 글자 */
+.tag {
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+}
+.tag[data-variant='neutral'] {
+  background: var(--color-status-neutral-bg);
+  color: var(--color-status-neutral-fg);
+}
+.tag[data-variant='brand'] {
+  background: var(--color-tag-brand-bg);
+  color: var(--color-tag-brand-fg);
+}
+
+/* 숫자 배지: danger-600 배경 흰 글자, 최소 18×18 */
+.count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-full);
+  background: var(--color-count-badge-bg);
+  color: var(--color-text-inverse);
+  font-size: var(--text-micro-size);
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 새 항목 점: 8px danger-600 원 */
+.dot {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: var(--radius-full);
+  background: var(--color-count-badge-bg);
+}

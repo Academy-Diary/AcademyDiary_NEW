@@ -1,0 +1,113 @@
+/*
+ * 00-layout 4장: 가운데 정렬, 아이콘 64 원(의미색 50 배경 + 500 아이콘) → 제목(h2) →
+ * 설명(body-lg, neutral-600) → 버튼(주 1 + 보조 1). 모바일 버튼 폭 100%.
+ * design-system 7.13 빈 상태(compact): 아이콘 48 → 제목(h3) → 설명(body).
+ */
+.root {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--space-3);
+  padding: var(--space-9) var(--space-7);
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  margin-bottom: var(--space-3);
+  border-radius: var(--radius-full);
+}
+
+.icon > svg {
+  width: 2rem;
+  height: 2rem;
+}
+
+.icon[data-tone='neutral'] {
+  background: var(--color-status-neutral-bg);
+  color: var(--color-status-neutral-icon);
+}
+.icon[data-tone='success'] {
+  background: var(--color-status-success-bg);
+  color: var(--color-status-success-icon);
+}
+.icon[data-tone='warning'] {
+  background: var(--color-status-warning-bg);
+  color: var(--color-status-warning-icon);
+}
+.icon[data-tone='danger'] {
+  background: var(--color-status-danger-bg);
+  color: var(--color-status-danger-icon);
+}
+.icon[data-tone='info'] {
+  background: var(--color-status-info-bg);
+  color: var(--color-status-info-icon);
+}
+
+.eyebrow {
+  display: flex;
+  justify-content: center;
+}
+
+.title {
+  font-size: var(--text-h2-size);
+  line-height: var(--text-h2-line);
+  font-weight: var(--text-h2-weight);
+  color: var(--color-text-primary);
+}
+
+.description {
+  max-width: var(--state-screen-description-max-width);
+  font-size: var(--text-body-lg-size);
+  line-height: var(--text-body-lg-line);
+  color: var(--color-text-secondary);
+}
+
+.extra {
+  width: 100%;
+  max-width: var(--state-screen-description-max-width);
+}
+
+.actions {
+  display: flex;
+  flex-direction: var(--state-screen-actions-direction);
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  width: 100%;
+  margin-top: var(--space-4);
+}
+
+.actions > * {
+  width: var(--state-screen-action-width);
+}
+
+.footer {
+  margin-top: var(--space-5);
+}
+
+/* ---------- compact: 7.13 빈 상태·패널 안 ---------- */
+.root[data-size='compact'] {
+  padding: var(--space-9) var(--space-7);
+}
+.root[data-size='compact'] .icon {
+  width: 3rem;
+  height: 3rem;
+}
+.root[data-size='compact'] .icon > svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+.root[data-size='compact'] .title {
+  font-size: var(--text-h3-size);
+  line-height: var(--text-h3-line);
+  font-weight: var(--text-h3-weight);
+}
+.root[data-size='compact'] .description {
+  max-width: var(--empty-state-description-max-width);
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-line);
+}

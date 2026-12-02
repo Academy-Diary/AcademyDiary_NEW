@@ -6,23 +6,30 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "lint": "oxlint",
+    "lint": "oxlint && academy-check-tokens src",
     "preview": "vite preview",
+    "test": "vitest run",
     "typecheck": "tsc -b"
   },
   "dependencies": {
     "@academy/shared": "workspace:*",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "@academy/ui": "workspace:*",
+    "react": "catalog:",
+    "react-dom": "catalog:"
   },
   "devDependencies": {
-    "@types/node": "^24.0.0",
-    "@types/react": "^19.3.0",
-    "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.0",
-    "oxlint": "^1.94.0",
-    "typescript": "~6.0.3",
-    "vite": "^8.4.0"
+    "@testing-library/dom": "catalog:",
+    "@testing-library/jest-dom": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@types/node": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "jsdom": "catalog:",
+    "oxlint": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
   },
   "description": "원장·강사·운영자 웹"
 }

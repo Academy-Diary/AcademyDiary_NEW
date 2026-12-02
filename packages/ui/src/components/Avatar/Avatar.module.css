@@ -1,0 +1,27 @@
+/* design-system 7.17 아바타: 원형 32 / 40, 사진 없으면 첫 글자 + neutral-100 배경 */
+.avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--color-status-neutral-bg);
+  color: var(--color-status-neutral-fg);
+  font-size: var(--text-caption-size);
+  font-weight: var(--font-weight-bold);
+  line-height: 1;
+}
+
+.avatar[data-size='md'] {
+  width: 2.5rem;
+  height: 2.5rem;
+  font-size: var(--text-body-size);
+}
+
+.image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

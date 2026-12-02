@@ -1,0 +1,231 @@
+/*
+ * 공통 디자인 토큰 (웹·모바일 웹 같은 이름·같은 값)
+ * 기준: docs/designer/design-system.md 3장(색)·4.1(글꼴)·5장(간격·반경·그림자·z-index·모션)
+ * 규칙: 컴포넌트는 의미 토큰(--color-*)만 참조한다. 원시 색(--brand-*, --neutral-* …)은 이 파일 안에서만 쓴다.
+ * 제품별로 다른 값(타이포 크기·컴포넌트 크기)은 tokens-web.css / tokens-mobile.css.
+ * 브레이크포인트는 CSS 변수를 미디어쿼리에 쓸 수 없어 src/breakpoints.ts 상수로 둔다(5.6).
+ */
+:root {
+  /* ---------- 3.1 원시 색 ---------- */
+  --brand-50: #eef2fd;
+  --brand-100: #dce4fb;
+  --brand-200: #b9c8f6;
+  --brand-300: #8da5ee;
+  --brand-400: #5f7fe3;
+  --brand-500: #4467da;
+  --brand-600: #3355d1;
+  --brand-700: #2944ae;
+  --brand-800: #223889;
+  --brand-900: #1c2d66;
+
+  --neutral-0: #ffffff;
+  --neutral-50: #f7f8fa;
+  --neutral-100: #f1f3f5;
+  --neutral-200: #e4e7eb;
+  --neutral-300: #cdd2d9;
+  --neutral-400: #a0a8b3;
+  --neutral-500: #7c8592;
+  --neutral-600: #5b6472;
+  --neutral-700: #3e4652;
+  --neutral-800: #262c36;
+  --neutral-900: #161a21;
+
+  --success-50: #ecfdf3;
+  --success-100: #d1fadf;
+  --success-500: #22a55a;
+  --success-600: #15803d;
+  --success-700: #166534;
+
+  --warning-50: #fff8e6;
+  --warning-100: #feefc3;
+  --warning-500: #f2a20c;
+  --warning-600: #b45309;
+  --warning-700: #92400e;
+
+  --danger-50: #fef2f2;
+  --danger-100: #fee2e2;
+  --danger-500: #ef4444;
+  --danger-600: #dc2626;
+  --danger-700: #b91c1c;
+  /* Danger 버튼 pressed (7.1 표의 값 — 원시 색 단계에 없는 값) */
+  --danger-800: #991b1b;
+
+  --info-50: #eff8ff;
+  --info-100: #d6eeff;
+  --info-500: #0ea5e9;
+  --info-600: #0369a1;
+  --info-700: #075985;
+
+  /* ---------- 3.2 의미 토큰 ---------- */
+  --color-bg-page: var(--neutral-50);
+  --color-bg-surface: var(--neutral-0);
+  --color-bg-subtle: var(--neutral-100);
+  --color-bg-selected: var(--brand-50);
+  --color-bg-overlay: rgba(22, 26, 33, 0.48);
+
+  --color-text-primary: var(--neutral-900);
+  --color-text-secondary: var(--neutral-600);
+  --color-text-disabled: var(--neutral-400);
+  --color-text-inverse: var(--neutral-0);
+  --color-text-link: var(--brand-600);
+  --color-text-brand: var(--brand-700);
+
+  --color-border-default: var(--neutral-200);
+  --color-border-input: var(--neutral-500);
+  --color-border-strong: var(--neutral-700);
+  --color-border-focus: var(--brand-600);
+
+  --color-action-primary: var(--brand-600);
+  --color-action-primary-hover: var(--brand-700);
+  --color-action-primary-pressed: var(--brand-800);
+  --color-action-danger: var(--danger-600);
+  --color-action-danger-hover: var(--danger-700);
+
+  --color-status-success-bg: var(--success-50);
+  --color-status-success-fg: var(--success-700);
+  --color-status-success-icon: var(--success-500);
+  --color-status-warning-bg: var(--warning-50);
+  --color-status-warning-fg: var(--warning-700);
+  --color-status-warning-icon: var(--warning-500);
+  --color-status-danger-bg: var(--danger-50);
+  --color-status-danger-fg: var(--danger-700);
+  --color-status-danger-icon: var(--danger-500);
+  --color-status-info-bg: var(--info-50);
+  --color-status-info-fg: var(--info-700);
+  --color-status-info-icon: var(--info-500);
+  --color-status-neutral-bg: var(--neutral-100);
+  --color-status-neutral-fg: var(--neutral-700);
+  --color-status-neutral-icon: var(--neutral-600);
+
+  /*
+   * 컴포넌트 전용 의미 토큰 — design-system 7장 각 컴포넌트 표의 값을 이름으로 묶은 것.
+   * (3.2 표에 없는 조합이라 여기서 이름을 붙임. 값은 7장 그대로)
+   */
+  /* 7장 공통 상태 — disabled */
+  --color-disabled-bg: var(--neutral-100);
+  --color-disabled-border: var(--neutral-300);
+  /* 7.1 버튼 */
+  --color-action-primary-fg: var(--neutral-0);
+  --color-action-danger-pressed: var(--danger-800);
+  --color-action-secondary-bg: var(--neutral-0);
+  --color-action-secondary-hover: var(--neutral-50);
+  --color-action-secondary-pressed: var(--neutral-100);
+  --color-action-secondary-border: var(--neutral-500);
+  --color-action-tertiary-fg: var(--brand-600);
+  --color-action-tertiary-hover: var(--brand-50);
+  --color-action-tertiary-pressed: var(--brand-100);
+  --color-action-danger-outline-fg: var(--danger-600);
+  --color-action-danger-outline-hover: var(--danger-50);
+  --color-action-danger-outline-pressed: var(--danger-100);
+  /* 아이콘 버튼 (웹 헤더 X·알림 등, 프로토타입 .xbtn) */
+  --color-icon-button-fg: var(--neutral-600);
+  --color-icon-button-hover: var(--neutral-100);
+  --color-icon-button-pressed: var(--neutral-200);
+  /* 7.12 토스트 · 7.17 툴팁 */
+  --color-bg-inverse: var(--neutral-800);
+  --color-toast-danger-bg: var(--danger-700);
+  --color-toast-action-fg: var(--brand-200);
+  /* danger 토스트의 동작 버튼 글자 — brand-200은 danger-700 위 대비 미달(3.9:1), 흰색은 6.5:1 (3.3·7.12) */
+  --color-toast-danger-action-fg: var(--neutral-0);
+  /* 7.14 스피너·스켈레톤 */
+  --color-spinner: var(--brand-600);
+  --color-skeleton-base: var(--neutral-100);
+  --color-skeleton-highlight: var(--neutral-200);
+  /* 7.7 배지·태그 */
+  --color-badge-outline-border: var(--neutral-500);
+  --color-badge-brand-outline-fg: var(--brand-700);
+  --color-badge-brand-outline-border: var(--brand-600);
+  --color-tag-brand-bg: var(--brand-50);
+  --color-tag-brand-fg: var(--brand-700);
+  --color-count-badge-bg: var(--danger-600);
+  /* 7.17 메뉴 */
+  --color-menu-item-hover: var(--neutral-100);
+  --color-menu-item-danger-fg: var(--danger-600);
+  /* 7.9 바텀시트 손잡이 */
+  --color-sheet-handle: var(--neutral-300);
+  /*
+   * 진한 배경(토스트 neutral-800·danger-700) 위 글자 버튼의 hover·pressed 배경 — 흰색 반투명.
+   * 7장 공통 상태(hover 한 단계·pressed 두 단계)를 진한 배경에 맞춘 것. 🔎 designer 확인 대상(3.3 미등록)
+   */
+  --color-on-inverse-hover: rgba(255, 255, 255, 0.12);
+  --color-on-inverse-pressed: rgba(255, 255, 255, 0.18);
+
+  /* ---------- 4.1 글꼴 ---------- */
+  /* 가변 글꼴 dynamic subset의 이름 'Pretendard Variable'(4.1) → 로컬 설치 Pretendard → 시스템 글꼴 */
+  --font-family-base:
+    'Pretendard Variable', Pretendard, -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo',
+    'Malgun Gothic', 'Noto Sans KR', 'Segoe UI', Roboto, sans-serif;
+  --font-weight-regular: 400;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  /* ---------- 5.1 간격 (4px 기반, 1rem = 16px) ---------- */
+  --space-0: 0;
+  --space-1: 0.125rem; /* 2 */
+  --space-2: 0.25rem; /* 4 */
+  --space-3: 0.5rem; /* 8 */
+  --space-4: 0.75rem; /* 12 */
+  --space-5: 1rem; /* 16 */
+  --space-6: 1.25rem; /* 20 */
+  --space-7: 1.5rem; /* 24 */
+  --space-8: 2rem; /* 32 */
+  --space-9: 2.5rem; /* 40 */
+  --space-10: 3rem; /* 48 */
+  --space-11: 4rem; /* 64 */
+
+  /* ---------- 5.2 반경 ---------- */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+
+  /* ---------- 5.3 그림자 (떠 있는 층에만) ---------- */
+  --shadow-sm: 0 1px 2px rgba(22, 26, 33, 0.06);
+  --shadow-md: 0 4px 12px rgba(22, 26, 33, 0.1);
+  --shadow-lg: 0 8px 24px rgba(22, 26, 33, 0.14);
+  --shadow-xl: 0 16px 48px rgba(22, 26, 33, 0.2);
+
+  /* ---------- 5.4 z-index ---------- */
+  --z-base: 0;
+  --z-sticky: 100;
+  --z-header: 200;
+  --z-sidenav: 300;
+  --z-dropdown: 1000;
+  --z-overlay: 1100;
+  --z-modal: 1200;
+  --z-toast: 1300;
+  --z-tooltip: 1400;
+  --z-offline: 1500;
+
+  /* ---------- 5.5 모션 ---------- */
+  --duration-fast: 120ms;
+  --duration-base: 200ms;
+  --duration-slow: 300ms;
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+  /* 7.14 스켈레톤 반짝임 주기 */
+  --duration-skeleton: 1.2s;
+
+  /* ---------- 7장 공통 — 포커스 링 ---------- */
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 2px;
+
+  /* ---------- 7.14 스피너 선 굵기 (16 → 2px, 24·32 → 3px) ---------- */
+  --spinner-stroke-sm: 2px;
+  --spinner-stroke: 3px;
+  --duration-spinner: 0.8s;
+  /* 5.5 예외: 움직임 줄이기 설정에서는 멈추지 않고 느리게 */
+  --duration-spinner-reduced: 2s;
+
+  /* ---------- 고정 폭 (7.12 토스트 420, 7.17 툴팁 240, 7.13 설명 340 / 00-layout 4장 480) ---------- */
+  --toast-max-width: 26.25rem;
+  --tooltip-max-width: 15rem;
+  --empty-state-description-max-width: 21.25rem;
+  --state-screen-description-max-width: 30rem;
+
+  /* ---------- 하단 탭 바 라벨 (4.2 예외 — 12px, 00-layout 3.2. 웹 대체 탭 바 전용) ---------- */
+  --tab-bar-label-size: 0.75rem;
+
+  /* ---------- 7.11 배너 닫기·7.15.1 [복사] 같은 인라인 작은 버튼의 보이는 크기 (28) ---------- */
+  --inline-button-size: 1.75rem;
+}

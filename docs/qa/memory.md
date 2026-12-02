@@ -6,7 +6,12 @@
 - 2026-12-01: 재검사 2회차(Copilot 리뷰 반영, HEAD b31ea19 + 미커밋) — 🔴0 🟠0 새 🟡2(M1·M2). N2·N4 해소, N3 재발(PM). **커밋 가능.** 같은 보고서 "재검사 2회차" 절
 - 2026-12-02: 0-5 B1(shared 기반, 미커밋) 검사 — 블로커0 주요0 경미6 참고5, 설계 이슈 3(D-1 coerce 관대함, D-2 00-common 문서 동기화, D-3 MEMBERSHIP_INACTIVE↔state). **통과.** 보고서 `docs/qa/reports/2026-12-02-0-5-b1-shared.md`
 - 2026-12-02: B1 재검사 1회차 — B-1~B-6·D-1(십진수 숫자열 `positiveIntParam`)·agy 반영 확인, 새 🟡 R1-1(`'0'`→INVALID_FORMAT vs 0→OUT_OF_RANGE). **통과.** 같은 보고서 "재검사 1회차" 절
-- B3 검사 때 확인: R1-1 코드 불일치, 같은 칸 중복 fieldErrors(B1 B-2), REQUIRED 판정이 coerce 스키마의 ''/null(→0→too_small)을 원본 값으로 판정하는지
+- 2026-12-02: 0-5 B2(DB 기반, `feat/0-5-b2-db` 미커밋) 검사 — 블로커0 주요2(B2-1 잘못된 URL이면 ERR_INVALID_URL `input`에 비밀번호 원문 로그, B2-2 maxIdle=connectionLimit이라 idleTimeout 무효) 경미3. M1·N5·Q-9 해소, Q-7 부분. **수정 필요.** 보고서 `docs/qa/reports/2026-12-02-0-5-b2-db.md`
+- 2026-12-02: B2 재검사 1회차 — B2-1·B2-2·B2-5·agy 2~7 해소, 새 🟡 R1-1(e2e 주석 타이머 주기) R1-2(connectionLimit≤2면 maxIdle=limit로 유휴 정리 꺼짐) R1-3(.env.example 쿼리 불가 안내) ⚪ R1-4(URL 쿼리 거부 → drizzle-kit generate·check도 실패, 실서버 TLS는 ssl 옵션·dbCredentials 객체 필요). **통과.** 같은 보고서 "재검사 1회차" 절
+- 2026-12-02: 0-5 frontend PR A(worktree agent-a71f3bb0aae8a391c) 검사 — 블로커0 주요2(A-1 brand-outline 배지 점선→설계 실선, A-2 Banner 닫기 28px<모바일 44) 경미9 참고6, 설계 확인 4. **수정 필요.** 보고서 `docs/qa/reports/2026-12-02-0-5-a-ui.md`
+- 2026-12-02: PR A 재검사 1회차 — 13건 모두 확인, **통과** (🟡1 R1-A watch CSS 전체 삭제 후 복사, ⚪6). B-1(test:e2e·Playwright) PM 결정 대기, 설계 확인 Z-1~Z-4(Pretendard Variable 표기, on-inverse 흰색 투명도, 비색상 토큰 이름 등록, 웹뷰 확대 허용). 보고서 같은 파일 "재검사 1회차" 절
+- PR B·C 검사 때 확인: 로딩 라이브 영역(B-3), IconButton 툴팁 기본값(B-6), turbo test:e2e·Playwright 계산 스타일 비교(B-1), 글꼴 CSS 크기 결정(B-8), expo-doctor(react-dom 선언)
+- B3 검사 때 확인: Queue limit 오류 → 503 매핑(B2-4), 쿼리 시간 제한 결정(B2-3), R1-1 코드 불일치, 같은 칸 중복 fieldErrors(B1 B-2), REQUIRED 판정이 coerce 스키마의 ''/null(→0→too_small)을 원본 값으로 판정하는지
 - 미해결로 추적할 것 (정식 구현 첫 PR에서 재검사): Q-1(DrizzleQueryError params 로그, 🟠), N5(main.ts loadLocalEnv가 ESM import 평가 뒤 실행 — 모듈 최상위 env 읽기 금지), Q-7(풀 설정·기동 확인), Q-12(단위 테스트 DB 차단), M1(drizzle.config가 DB_NAME 오류를 삼킴)
 - 설계 이슈 D-2(교차 학원 참조)·D-3(login_id 대소문자)는 Phase 0~1 스키마 제안서에서 결정 여부 확인
 
@@ -26,7 +31,14 @@
 - **zod 4 `.int()` + `.max(MAX_SAFE_INTEGER)` 중복**: issue 2개 → 같은 칸 fieldErrors 중복
 - **shared 스키마의 영문 기본 문구**: `error` 없는 `.max()` 등 → fieldErrors에 영문 노출
 - **테스트 이름과 내용 불일치**: "A·B면 거부" 이름인데 A만 검사
+- **비밀정보 노출은 message·stack만 보지 말 것**: Node `ERR_INVALID_URL`은 `input` 속성에 URL 원문(비밀번호 포함), Nest ExceptionHandler가 inspect로 속성까지 출력. 실제 프로세스 로그를 grep하거나 `util.inspect(error)`로 검사
+- **mysql2 유휴 정리**: 타이머 주기는 고정 1000ms, `maxIdle` 초과분은 idleTimeout과 무관하게 즉시 정리, `maxIdle >= connectionLimit`이면 타이머 자체 없음 (pool.js:50, 321-343)
+- **설정값 테스트 ≠ 동작**: mysql2 `idleTimeout`은 `maxIdle < connectionLimit`일 때만 동작(lib/base/pool.js:50). 풀 옵션은 동작으로 확인
+- **UI 공용 컴포넌트 크기가 제품 토큰을 안 따름**: web·mobile 공용 컴포넌트의 고정 rem 크기 → 모바일 44×44 터치 영역 위반 여부
+- **설계 문서 최신본 위치**: designer 미커밋 변경이 메인 폴더에만 있을 수 있음 → worktree 사본과 diff 후 최신본 기준으로 대조
+- **라이브 영역**: role=status/alert를 내용과 함께 새로 마운트하면 읽히지 않을 수 있음(영역 상시 + 내용 변경이 안전)
 - **문서 상태 표기**: 코드 주석이 "승인됨"을 근거로 드는 문서의 상단 상태가 갱신됐는지
+- 접근성 수정(라이브 영역 지연 등)은 jsdom으로 "영역 먼저" 구조만 확인 가능 → 실제 스크린리더 읽힘은 tester 실기기 시나리오로 넘긴다. 비차단 로드처럼 성능 수정은 크기뿐 아니라 표시 시점·CLS 측정 여부를 확인
 
 ## 검사 방법 메모
 - e2e: Docker MariaDB `127.0.0.1:3307`, 루트 `.env`. `corepack pnpm --filter @academy/api test:e2e`. 실행 전후 `academy_test` 행 수를 `docker exec ... mariadb` 읽기 조회로 비교
@@ -38,6 +50,9 @@
 - shared dist 확인: `apps/api`에서 `node --input-type=module -e "import * as s from '@academy/shared'..."`로 스키마 edge case 실측. zod 로드 여부는 `node:module` `registerHooks` resolve 훅으로 URL 수집(require.cache는 require(esm) 모듈을 안 보여 판단 불가)
 - 번들 트리 셰이킹: `apps/web`에서 `pnpm exec vite build --outDir <스크래치>` 후 `ZodError` grep
 - turbo 캐시 때문에 `pnpm typecheck --force`로 재실행해 기록
+- 기동 실패 실측: `cd apps/api && DATABASE_URL='mysql://u:SECRET@127.0.0.1:<포트|문자>/academy_test' PORT=3999 node dist/main.js 2>&1 | grep SECRET`, 종료 코드 확인(Nest 초기화 실패 = exit 1)
+- drizzle.config 판정: `node --require $(node -e "console.log(require.resolve('tsx/cjs',{paths:['.']}))") -e "require('./drizzle.config.ts')"`를 `env -i NODE_ENV=production ...`으로(.env 로드 건너뜀). drizzle-kit 명령은 실행하지 않아 journal 생성 없음
+- worktree 검사: worktree 폴더에서 `corepack pnpm install --frozen-lockfile`·`build/typecheck/lint/test --force`. React 사본은 `find . -path '*/node_modules/react/package.json'`와 `pnpm why -r react`. 빌드 CSS 크기·글꼴 조각은 `apps/web/dist/assets`에서 gzip·`@font-face` 수 측정
 - 런타임 확인: 루트에서 `PORT=<임의> node apps/api/dist/main.js` → `/health`, SIGTERM. production 분기는 `env -i NODE_ENV=production`
 
 ## 작업 로그
@@ -46,3 +61,7 @@
 - 2026-12-01 재검사 2회차: typecheck·lint·test(61)·test:e2e(11, 2회)·build 통과, 전후 두 DB 0개. 잔여 probe 재현→globalSetup 1개 삭제 실측. N2·N4 해소, N1 대부분 해소, N3 재발(requirements +1줄·designer 미추적). 새 🟡 M1(drizzle.config catch) M2(backend memory 해시 오기). 커밋 가능
 - 2026-12-02 0-5 B1 shared: build·test(52)·typecheck --force(8)·lint --force(5)·루트 test(shared 52, api 61) 통과. ENUM 8종 DBA 8장·DDL 대조 일치, ErrorCode 29 = 5.3 28 + CSRF_REJECTED, domain 진입점 zod 미로드(ESM 훅)·web 번들 zod 없음, 락파일 의도 범위. 경미 B-1~B-6, 설계 이슈 D-1~D-3. 통과
 - 2026-12-02 B1 재검사 1회차: build·typecheck --force(8)·lint --force(5)·test --force(shared 138, api 61) 통과. turbo dry-run으로 shared#test←shared#build 확인. D-1 edge case(16진수·지수·공백·선행0·개행·전각·boolean·배열·null·2^53) 전부 거부, issue 1개. 락파일 +@types/node만. shared lint 없음은 PM 결정으로 남김
+- 2026-12-02 0-5 B2: build·typecheck --force(8)·lint --force(5)·test(shared 138, api 81)·test:e2e(16, 3회) 통과, e2e 전후 두 DB 0개, drizzle/ 없음. 기동 실패 7가지 실측(형식 오류 URL·포트 오타에서 비밀번호 노출). idleTimeout 무효 실측(maxIdle 10→유휴 3 유지, 9→0), 서버 wait_timeout 끊김은 mysql2가 감지(실측). 수정 필요
+- 2026-12-02 B2 재검사 1회차: build·typecheck --force(8)·lint --force(5)·test --force(shared 138, api 121)·test:e2e(22, 3회 연속) 통과, e2e 전후 두 DB 0개, drizzle/ 없음. 기동 실패 12가지 실측(형식 오류·포트·쿼리·#·%ZZ·호스트 공백 등) 비밀번호·호스트 0회, 정상 기동 /health 200. drizzle.config tsx 로드로 쿼리 URL 거부 확인. 통과
+- 2026-12-02 0-5 PR A(ui): install(frozen, 경고0)·build 6·typecheck 10·lint 7·test 8(ui 69) 통과. React 19.3.0 1쌍, lockfile 의도 범위, 토큰 값 design-system 전부 일치·컴포넌트 hex/원시 토큰 0. 웹 CSS 180KB(gzip 62KB, @font-face 276)·woff 276개 dist 포함. check-tokens는 이름 오타만 검출(원시 토큰·hex 미검출) 실측. 수정 필요
+- 2026-12-02 PR A 재검사 1회차: 명령 전부 통과(ui 85). check-tokens에 틀린 CSS(hex·rgb·px·원시 토큰·줄바꿈 var·주석/문자열 무시·제품 짝) 실측 통과. 글꼴 CSS 48KB 분리·woff2 92·dist 3.3MB, 개발 서버 ?url 동작 확인. tsconfig Prettier 경고는 b66c44b부터 있던 것

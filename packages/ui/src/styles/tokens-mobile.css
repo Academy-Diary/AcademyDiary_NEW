@@ -1,0 +1,77 @@
+/*
+ * 모바일 웹(apps/mobile-web — 학부모·학생) 제품별 토큰. tokens.css 다음에 불러온다.
+ * 기준: design-system 4.2(타이포 모바일 열), 7장 각 컴포넌트의 "모바일" 크기, 8장 터치 영역 44 이상.
+ * tokens-web.css와 이름이 같고 값만 다르다(0장).
+ */
+:root {
+  /* ---------- 4.2 타이포 (크기 / 행간 / 굵기) ---------- */
+  --text-display-size: 1.625rem; /* 26 */
+  --text-display-line: 2.125rem; /* 34 */
+  --text-display-weight: 700;
+  --text-h1-size: 1.375rem; /* 22 */
+  --text-h1-line: 1.875rem; /* 30 */
+  --text-h1-weight: 700;
+  --text-h2-size: 1.1875rem; /* 19 */
+  --text-h2-line: 1.625rem; /* 26 */
+  --text-h2-weight: 700;
+  --text-h3-size: 1.0625rem; /* 17 */
+  --text-h3-line: 1.5rem; /* 24 */
+  --text-h3-weight: 600;
+  --text-body-lg-size: 1.0625rem; /* 17 */
+  --text-body-lg-line: 1.625rem; /* 26 */
+  --text-body-lg-weight: 400;
+  --text-body-size: 1rem; /* 16 */
+  --text-body-line: 1.5rem; /* 24 */
+  --text-body-weight: 400;
+  --text-body-sm-size: 0.9375rem; /* 15 */
+  --text-body-sm-line: 1.375rem; /* 22 */
+  --text-body-sm-weight: 400;
+  --text-label-size: 0.9375rem; /* 15 */
+  --text-label-line: 1.375rem; /* 22 */
+  --text-label-weight: 600;
+  --text-caption-size: 0.8125rem; /* 13 */
+  --text-caption-line: 1.125rem; /* 18 */
+  --text-caption-weight: 400;
+  /* text-micro는 모바일에서 "사용 안 함"(4.2, 최소 13px) → 실수로 쓰여도 13px 미만이 되지 않게 caption 크기 */
+  --text-micro-size: 0.8125rem;
+  --text-micro-line: 1.125rem;
+  --text-micro-weight: 600;
+
+  /* ---------- 7.1 버튼 ---------- */
+  /* sm은 모바일 "사용 안 함" → md와 같은 값(터치 영역 44 이상 유지) */
+  --button-height-sm: 3rem;
+  --button-padding-x-sm: 1rem;
+  --button-font-size-sm: 1rem;
+  --button-height-md: 3rem; /* 48 */
+  --button-padding-x-md: 1rem; /* 16 */
+  --button-font-size-md: 1rem; /* 16 */
+  --button-height-lg: 3.25rem; /* 52 — 하단 고정 주 버튼 */
+  --button-padding-x-lg: 1.25rem; /* 20 */
+  --button-font-size-lg: 1.0625rem; /* 17 */
+  --button-icon-size: 1.25rem; /* 20 */
+  /* 아이콘 버튼: 터치 영역 44×44 이상(8장) */
+  --icon-button-size: 2.75rem;
+
+  /* ---------- 7.2 입력 (iOS 자동 확대 방지 16px 이상) ---------- */
+  --input-height: 3rem; /* 48 */
+  --input-font-size: 1rem; /* 16 */
+
+  /* ---------- 7.7 배지·태그 ---------- */
+  --badge-height: 1.5rem; /* 24 */
+  --badge-font-size: 0.8125rem; /* 13 */
+  --badge-padding-x: 0.625rem; /* 10 */
+
+  /* ---------- 7.17 드롭다운 메뉴 항목 (모바일 52) ---------- */
+  --menu-item-height: 3.25rem;
+
+  /* ---------- 8장 보이는 크기와 터치 영역은 따로 — 인라인 작은 버튼(배너 닫기·토스트 동작·요청 ID 복사)의 누르는 영역 ---------- */
+  /* 모바일: 보이는 크기와 별개로 44×44 (8장) */
+  --inline-button-hit-size: 2.75rem;
+
+  /* ---------- 7.12 토스트 (모바일: 웹뷰 하단에서 12 위 — 셸 탭 바 바로 위) ---------- */
+  --toast-offset-bottom: var(--space-4);
+
+  /* ---------- 4장(00-layout) 공통 상태 화면 — 모바일 버튼은 폭 100%, 세로로 쌓고 주 버튼이 위 ---------- */
+  --state-screen-actions-direction: column;
+  --state-screen-action-width: 100%;
+}

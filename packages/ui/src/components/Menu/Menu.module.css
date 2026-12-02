@@ -1,0 +1,81 @@
+/* design-system 7.17 드롭다운 메뉴 + 프로토타입 .menu */
+.popover {
+  z-index: var(--z-dropdown);
+  min-width: var(--trigger-width);
+  max-height: var(--visual-viewport-height);
+  overflow: auto;
+  border: 1px solid var(--color-border-default);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+  box-shadow: var(--shadow-md);
+}
+
+.popover[data-entering] {
+  animation: menu-in var(--duration-base) var(--ease-standard);
+}
+
+.menu {
+  padding: var(--space-2);
+  outline: none;
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--menu-item-height);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-md);
+  color: var(--color-text-primary);
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-line);
+  cursor: pointer;
+  outline: none;
+}
+
+.item[data-focused],
+.item[data-hovered] {
+  background: var(--color-menu-item-hover);
+}
+
+.item[data-focus-visible] {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: calc(var(--focus-ring-width) * -1);
+}
+
+.item[data-selected] {
+  color: var(--color-text-brand);
+  font-weight: var(--font-weight-semibold);
+}
+
+.item[data-danger] {
+  color: var(--color-menu-item-danger-fg);
+}
+
+.item[data-disabled] {
+  color: var(--color-text-disabled);
+  cursor: not-allowed;
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.icon > svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.separator {
+  height: 1px;
+  margin: var(--space-2) 0;
+  border: 0;
+  background: var(--color-border-default);
+}
+
+@keyframes menu-in {
+  from {
+    opacity: 0;
+  }
+}

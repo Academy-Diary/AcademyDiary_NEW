@@ -23,7 +23,7 @@
 | `designer` | UI/UX 설계, 디자인 토큰, HTML 프로토타입 | `docs/designer/` | `docs/designer/` |
 | `dba` | ERD, 스키마·마이그레이션, 로컬 MariaDB | `docs/dba/`, `apps/api/src/db/schema/**`, `apps/api/src/db/seed/**`, `apps/api/drizzle/**`, `apps/api/drizzle.config.ts`, 루트 `docker-compose*.yml` | `docs/dba/` |
 | `backend` | **API 명세 설계** + NestJS 구현, ORM 등 기술 조사·추천 | `apps/api`, `packages/shared` | `docs/backend/` (`api/`, `decisions/`) |
-| `frontend` | 웹 + 모바일 웹 + Expo 셸 구현 | `apps/web`, `apps/mobile-web`, `apps/mobile`, `packages/bridge` | `docs/frontend/` |
+| `frontend` | 웹 + 모바일 웹 + Expo 셸 구현 | `apps/web`, `apps/mobile-web`, `apps/mobile`, `packages/bridge`, `packages/ui`, `packages/app-core` | `docs/frontend/` |
 | `qa` | 코드 검사 (설계 일치·권한·보안·품질). **코드 수정 안 함** | `docs/qa/` | `docs/qa/` (`reports/`) |
 | `tester` | 실행 테스트 (edge case·잘못된 데이터). 테스트 코드만 작성 | 테스트 코드, `docs/tester/` | `docs/tester/` (`scenarios/`, `reports/`) |
 | `research` | 외부 정보(기술·서비스·모델·가격·법규 등) 조사·비교·추천. **결정하지 않음** | `docs/research/` | `docs/research/` |
@@ -64,6 +64,7 @@
 | `apps/mobile` | `@academy/mobile` | 웹뷰 셸 + 네이티브 기능 | Expo SDK 58, react-native-webview |
 | `packages/shared` | `@academy/shared` | 도메인 상수·API 타입·DTO (api/web/mobile-web 공용) | TS, `tsc` ESM 빌드 |
 | `packages/bridge` | `@academy/bridge` | mobile-web ↔ 셸 메시지 타입 | TS, `tsc` ESM 빌드 |
+| `packages/ui` | `@academy/ui` | 공용 UI(토큰 CSS·Pretendard·React Aria 기반 컴포넌트) | TS, `tsc` + CSS 복사 |
 | `docs/` | — | 에이전트별 문서·메모리 (`docs/<역할>/`) | — |
 | `legacy/` | — | 기존 레포 3개 (각자 독립 git, 루트 git에서 무시) | Express/MongoDB, React(JS), Flutter |
 
@@ -87,7 +88,7 @@ pnpm --filter @academy/mobile dev       # Expo (mobile-web 개발 서버가 떠 
 ## 기술적 주의사항
 
 - **TypeScript는 전 워크스페이스 `~6.0.3`으로 고정.** TS 7은 컴파일러 API가 없어 타입 선언 생성 등 도구가 깨진다. 새 패키지 추가 시에도 6을 쓴다.
-- **ESM 전용.** NestJS 12와 `packages/*`는 ESM이다. api와 `packages/*`의 상대 import는 `.js` 확장자를 붙인다 (`./domain/role.js`). `__dirname` 대신 `import.meta.dirname`.
+- **ESM 전용.** NestJS 12와 `packages/*`는 ESM이다. api와 `packages/*`의 상대 import는 `.js` 확장자를 붙인다 (`./domain/role.js`). 예외: React 컴포넌트 패키지(`packages/ui`)와 Vite 앱의 `.tsx`는 `frontend-stack.md` 5.5.4 방식(확장자 `.tsx` 그대로)을 따른다. `__dirname` 대신 `import.meta.dirname`.
 - `packages/*`는 `dist`로 빌드된 결과를 소비한다. turbo의 `dev`/`build`/`typecheck`는 `^build`에 의존하므로 공용 패키지를 먼저 빌드한다. 공용 타입을 바꾼 뒤 앱에서 반영이 안 되면 `pnpm --filter @academy/shared build`.
 - `.npmrc`의 `node-linker=hoisted`는 React Native 호환을 위한 것이므로 유지한다.
 - **Expo**: 패키지 추가는 `pnpm exec expo install <pkg>`로 SDK 호환 버전을 확인한 뒤(`spawn pnpm ENOENT`가 나면 출력된 `pnpm add ...`를 `corepack pnpm add`로 실행). Expo API는 SDK마다 바뀌므로 설치된 `node_modules`의 타입 정의나 버전별 문서를 확인하고 작성한다. RN의 `SafeAreaView`는 deprecated → `react-native-safe-area-context` 사용.
