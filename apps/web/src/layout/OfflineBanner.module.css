@@ -1,0 +1,12 @@
+/* 화면 최상단 고정 (z-offline: 모든 층 위) */
+.fixed {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: var(--z-offline);
+}
+
+.fixed > * {
+  border-radius: 0;
+}

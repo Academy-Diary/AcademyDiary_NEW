@@ -27,6 +27,25 @@
   - ui 테스트 85개
   - QA 재검사 통과 후 R1-A(watch: 바뀐 CSS만 복사·삭제된 원본만 dist에서 제거)·R1-D(mobile-web 테스트 render 래퍼 `src/test/render.tsx` = UiProvider mobile) 반영
 
+- **0-5 PR B 구현 완료 (2026-12-03, worktree `fe-b`, 브랜치 `feat/0-5-b-web`, 미커밋 — qa·tester 대기)**
+  - `packages/app-core` 신설: HTTP 클라이언트(오류 정규화·401 단일 재발급·409 재시도·Web Locks `auth-refresh`·시간 초과 15초·응답 형식 검사), 쿠키/BODY 재발급 방식, 세션 조회·판정 도우미, 쿼리 기본값(5xx·시간 초과 1회 재시도), 온라인 상태, KST 날짜 형식, MSW 시나리오 23개(`./mocks`). 테스트 76
+  - **세션·재발급 Zod 스키마는 app-core `auth/contracts.ts` 임시본** (shared에 없음 → backend가 추가하면 교체)
+  - `packages/ui` 추가: Drawer, RequestId(7.15.1), Pressable(모양 없는 버튼 — 앱이 RAC 직접 의존 안 하게), Menu header/footer, UiProvider에 I18nProvider ko-KR. 테스트 95
+  - `apps/web`: TanStack Router 파일 경로(`src/routes`, `routeTree.gen.ts` 커밋 대상), 시작 흐름(재발급→세션→/login·/status·첫 화면), /status 전체 화면 L-S5a~d·L-S6a~c·L-S9, 학원 골격(L-W1)·운영자 골격(L-W3), 역할 메뉴(`nav/menu-config.ts` 단일 기준), 반응형 240/72/서랍(접힘 기억 `academy-web.nav`), 경로 권한 L-S4, L-S3a/b·L-S7·오프라인 배너, L-D1 준비 중 자리, Vite 프록시, optimize-locales ko-KR
+  - 개발 가짜 API: `pnpm --filter @academy/web dev:mock` (= `vite --mode mock`, 주소 `?mock=<시나리오>`). 운영 빌드는 MSW 코드·`mockServiceWorker.js` 제외 확인
+  - 테스트: web 39(Vitest) + Playwright 스모크 5(`test:e2e`, 1280·768·360·토큰 계산 스타일). 빌드 index JS 501 kB(gzip 158) — 500 kB 경고
+
+- **PR B 리뷰 1회차 반영 (2026-12-03, 같은 worktree, 미커밋 — qa 재검사 대기)** — 입력: QA `docs/qa/reports/2026-12-03-0-5-b-web.md`, agy 리뷰 4건
+  - B-1 레이아웃 경로(`_app`·`/status`·`/admin`)·root 오류 = `FullPageRouteError`(전체 화면 틀 + h1). 메뉴 경로 안 오류는 콘텐츠 영역(`RouteErrorState`)
+  - B-2 재발급 403 → `RefreshRejectedError`(ApiError 아님 → L-S4로 안 감). 시작 때는 `signed-out`(로그인, 배너 없음). **사용 중 배경 재발급 거부 배너는 1-1로 넘김(PM 결정)** — 지금은 L-S3a
+  - B-4·agy#1 `canEnterWebAcademy`(웹 역할 검사)·`isWebRole` 추가, web은 전부 이것 사용 / B-5 본문 읽기 시간 초과 → TimeoutError / B-6·agy#2 토큰 저장소를 감싸 `setAccessToken` 때마다 만료 알림 표시 해제
+  - agy#3 403 학원 상태 세션 재조회 단일화, 실패 시 세션 캐시 삭제 후 경로 재검사(옛 READY로 머물지 않음) / agy#4·N-3 `normalizePath`로 URL·`/auth/*`·재발급 제외 판정 통일
+  - B-7 라우터 `scrollToTopSelectors`에 `.main`(`[data-scroll-container="main"]`) — 라우터가 레이아웃 요소 스크롤을 다음 경로로 복사하던 것이 원인. 헤더 그림자는 경로별 상태
+  - B-9 `resolve(config.root, outDir)` / B-10 shared 상수 사용 / B-11 Prettier(+ `.prettierignore` test-results) / B-12 상태 화면 제목 h1, 서버 403은 세션 역할로 / B-13 `/admin` beforeLoad `assertAdmin` / B-14 라이브 영역 상시(OfflineBanner·Menu `footerLive`·RequestId 실패 영역) / B-15 web 통합·e2e 추가
+  - N-1 `cursorListQueryOptions`(커서 무한 조회 시그니처) 추가. N-2(Web Locks 대기 시간 제한 없음)는 C 단계 실기기 확인 항목, N-4·N-5 수용
+  - 계획 문서에 편차 기록: Q7 mock 모드(`--mode mock`), turbo `test:e2e` = backend B5, 재발급 거부 배너 1-1
+  - 테스트: app-core 85, ui 96, web 50, Playwright 7
+
 ## 결정 사항 (승인됨)
 - 2026-12-02 0-5 계획 ② 승인 (plans/0-5 9.1): Q1 Vite 프록시 / **Q2 jsdom 29.1.1 + 루트 engines >=24.11 유지(사용자 결정, 추천과 다름)** / Q3 "준비 중" 자리 화면 / **Q4 web·mobile-web react·react-dom 19.3.0 정확 고정(catalog)** — 19.3.0 취약점 0건, 19.3.1은 react-server-dom RCE(GHSA-xqc2-xf4c-x3h3) 패치라 SPA 무관, Dependabot 19.3.1 알림은 이 근거로 무시, react-dom 보안 패치가 Expo보다 먼저 나오면 웹 분리 재검토·PM 보고 / Q5 packages/app-core / Q6 셸 포함(출처 검사·callShell 타임아웃) / Q7 개발 MSW / Q8 tokens 분리 안 함 / Q9 user-scalable=no 제거 / catalog는 backend B1이 먼저 만들고 frontend는 항목만 추가
 - 2026-12-01 사용자 결정 → `docs/frontend/decisions/frontend-stack.md` **승인됨 (2026-12-01)**, 10장 결정 기록
@@ -43,13 +62,21 @@
 - backend Q6(zod 공유)는 00-common Q7로 확정됨 → frontend-stack 11.2 확정 표기는 0-5 C 단계에서
 - 확인 필요: TanStack Router TS6 공식 지원 문구, RAC Sheet 실기기 스와이프, lucide-react-native 셸 사용, vaul 유지 상태(참고용)
 
-- **B 단계로 미룸 (PR A 리뷰)**: turbo `test:e2e`(backend B5), Playwright computed style 비교(토큰 실제 적용), I18nProvider ko-KR + optimize-locales-plugin, 요청 ID [복사] 인라인 텍스트 버튼(웹 높이 28·모바일 터치 44, `--inline-button-size`/`--inline-button-hit-size` 토큰 준비됨), 웹 폴백 탭바 라벨(`--tab-bar-label-size` 12px 토큰 준비됨), check-tokens 한계(선택자 스코프·TSX 인라인 style 미검사)
+- **B 단계로 미룸 (PR A 리뷰)** → (2026-12-03 PR B에서 처리: Playwright 계산 스타일·I18nProvider·optimize-locales·요청 ID 복사 버튼. 남은 것: turbo `test:e2e`(backend B5), 폴백 탭바(PR C), check-tokens 한계): turbo `test:e2e`(backend B5), Playwright computed style 비교(토큰 실제 적용), I18nProvider ko-KR + optimize-locales-plugin, 요청 ID [복사] 인라인 텍스트 버튼(웹 높이 28·모바일 터치 44, `--inline-button-size`/`--inline-button-hit-size` 토큰 준비됨), 웹 폴백 탭바 라벨(`--tab-bar-label-size` 12px 토큰 준비됨), check-tokens 한계(선택자 스코프·TSX 인라인 style 미검사)
 - **C 단계로 미룸 (QA R1)**: R1-B 글꼴 표시 시점·CLS 측정, R1-C 스크린리더 실기기 확인(status 영역 지연 채움 동작)
 - (2026-12-02 designer 확인 반영) on-inverse-pressed 18%, `--color-toast-danger-action-fg`(흰색)+밑줄, base.css html에 `touch-action: manipulation`(두 번 탭 확대만 차단)
 - designer 확인 요청: 새 토큰 `--color-on-inverse-hover/pressed`(토스트 동작 버튼), `--inline-button-hit-size`, `--spinner-stroke*`, `--duration-spinner*`, 최대 폭 토큰들. Variable 600 굵기 체감 차이 실화면 확인(자동 검증 불가)
 - (PR A 보고) 확인 요청: apps/mobile에 react-dom 추가 승인, 컴포넌트 전용 의미 토큰 이름(tokens.css 후반부) designer 확인, 글꼴 CSS 64KB gzip 비용, CountBadge·NewDot 추가
 
+- (PR B 질문, 2026-12-03) ① shared에 SessionResponse·RefreshResponse 스키마 추가 요청(backend) ② 상태 화면 아이콘 Lucide 매핑 designer 확인(alert→circle-exclamation-point 등) ③ 웹 학원 전환 목록의 학원 반려(REJECTED) 소속 표시(지금: 선택 불가 + "반려됨") ④ 등원 기록 메뉴 노출 기준(등원 출석 설정 값 API 없음 → 지금 숨김) ⑤ 운영자 아닌 사람의 /admin = 전체 화면 L-S4로 처리 ⑥ api `issue-to-field-error` 2초 성능 테스트가 turbo 병렬 실행에서 실패(단독·순차는 통과) — backend 확인
+
+- (PR B 리뷰, 2026-12-03) **1-1에서 확정(designer)**: D-1 학원 반려 소속 표시(지금 선택 불가 + "반려됨"), D-2 L-S6b [다른 학원 선택] 조건(지금 항상 표시), D-3 [새로고침] 실패 안내(지금 없음), D-4 비운영자 `/admin`(지금 전체 화면 L-S4), D-5 상태 화면·접기 아이콘(지금 임시). D-6 사용 중 재발급 거부 배너도 1-1. B-3 api 성능 테스트는 backend 수정
+- C 단계 실기기 확인 추가: Web Locks 잠금 대기 시간 제한 없음(N-2), 라이브 영역 읽힘(B-14 — VoiceOver·TalkBack)
+
 ## 알게 된 사실 (2026-12-01)
+- (2026-12-03) TanStack Router 스크롤 복원은 window 외 요소도 스크롤 위치를 추적해 다음 경로로 **복사**한다 → 레이아웃 스크롤 영역은 `scrollToTopSelectors`에 넣어야 새 경로에서 맨 위
+- (2026-12-03) MSW 3: `listen`/`start` 옵션은 `onUnhandledFrame`. `msw init`은 대화형 질문으로 멈춤(파일은 생성됨). 루트 .gitignore가 `.env.*`를 무시 → mock 모드는 `--mode mock` + `import.meta.env.MODE`로 판단
+- (2026-12-03) TanStack Router 플러그인 `routeFileIgnorePattern`으로 `*.test.*`·`*.module.*` 제외. vitest는 커밋된 routeTree.gen.ts 사용. Playwright 1.65는 chromium-headless-shell-1255 필요(`playwright install chromium`)
 - (조사 당시) 로컬 Node 22.16.0, `.nvmrc` 22.12 → 이후 Node 24 상향 완료. jsdom 31은 `^24.15.0` 요구
 - Vitest 최신 5.1.2, api는 4.1.12
 - ky 2: `prefixUrl`→`prefix`, 훅 인자가 `{ request, options }` 객체. MSW 3은 `listen` 옵션 타입이 2.x와 다름
@@ -81,3 +108,5 @@
 - 2026-12-02: PR A 리뷰 수정 1~13 반영(Variable 글꼴 비차단 로드·라이선스 동봉, UiProvider, Toast 버그 재현 테스트 후 수정, check-tokens 강화 등). install·build·typecheck·lint·test 통과, 커밋 안 함
 - 2026-12-02: QA R1-A·R1-D 반영(watch 증분 복사, mobile-web 테스트 래퍼). 커밋 안 함
 - 2026-12-02: designer 확인 3건 반영(pressed 18%, danger 토스트 동작 버튼 흰색·밑줄, touch-action). ui 테스트 88개, 커밋 안 함
+- 2026-12-03: 0-5 PR B 구현(app-core·web 골격·ui 추가). typecheck·lint·test 통과(test는 순차 실행 기준, 병렬 시 api 성능 테스트 1건 불안정), Playwright 5건 통과, 커밋 안 함
+- 2026-12-03: PR B 리뷰 1회차 반영(QA B-1·2·4~7·9~15, agy 4건, N-1). typecheck·lint·test(순차) 통과, e2e 7, 빌드 통과, 커밋 안 함

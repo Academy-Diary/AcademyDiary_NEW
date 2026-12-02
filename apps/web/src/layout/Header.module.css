@@ -1,0 +1,96 @@
+/* 00-layout 2.1 헤더: 높이 64, 흰 배경, 아래 1px(스크롤 시 shadow-sm) · 프로토타입 .header .acct */
+.header {
+  /* 왼쪽 여백 = 콘텐츠 좌우 여백 (32 / 24 / 16 — 00-layout 2.1) */
+  --header-padding-left: var(--space-8);
+  position: sticky;
+  top: 0;
+  z-index: var(--z-header);
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-3);
+  height: var(--space-11);
+  padding: 0 var(--space-7) 0 var(--header-padding-left);
+  border-bottom: 1px solid var(--color-border-default);
+  background: var(--color-bg-surface);
+}
+
+@media (max-width: 79.9375rem) {
+  .header {
+    --header-padding-left: var(--space-7);
+  }
+}
+
+@media (max-width: 47.9375rem) {
+  .header {
+    --header-padding-left: var(--space-5);
+  }
+}
+
+.header[data-scrolled] {
+  box-shadow: var(--shadow-sm);
+}
+
+.spacer {
+  flex: 1;
+  min-width: 0;
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  height: var(--space-9);
+  padding: 0 var(--space-3) 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-text-primary);
+  font-size: var(--text-label-size);
+  line-height: var(--text-label-line);
+  font-weight: var(--text-label-weight);
+  cursor: pointer;
+  outline: none;
+}
+
+.account[data-hovered],
+.account[data-pressed] {
+  background: var(--color-menu-item-hover);
+}
+
+.account[data-focus-visible] {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* 좁은 화면에서 이름은 말줄임 (2.4 "헤더의 학원명·이름은 말줄임") */
+.accountName {
+  min-width: 0;
+  max-width: 10rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.accountChevron {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  color: var(--color-text-secondary);
+}
+
+/* 알림 패널: 폭 360, 최대 높이 480, 내부 스크롤 (2.6) */
+.notificationPanel {
+  width: 22.5rem;
+  max-width: calc(100vw - var(--space-7));
+  max-height: 30rem;
+  overflow: auto;
+}

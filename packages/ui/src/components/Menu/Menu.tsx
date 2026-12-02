@@ -23,6 +23,15 @@ export interface MenuProps<T extends object> extends Omit<
   'className' | 'style' | 'render'
 > {
   placement?: AriaPopoverProps['placement'];
+  /** 메뉴 위 제목 줄 (예: 학원 전환 "학원 선택" — 00-layout 2.3). 메뉴 항목이 아니다 */
+  header?: ReactNode;
+  /** 메뉴 아래 안내 줄 (예: 학원 전환 실패 문구 — 2.3). 바뀌면 스크린리더가 읽도록 호출하는 쪽에서 role을 준다 */
+  footer?: ReactNode;
+  /**
+   * 안내 줄을 라이브 영역으로 둔다 — 영역을 메뉴가 열려 있는 동안 늘 두고 내용만 바꾼다
+   * (새로 마운트하면 스크린리더가 놓칠 수 있음, QA B-14). 비어 있으면 자리를 차지하지 않는다
+   */
+  footerLive?: 'alert' | 'status';
   className?: string;
 }
 
@@ -32,6 +41,9 @@ export interface MenuProps<T extends object> extends Omit<
  */
 export function Menu<T extends object>({
   placement = 'bottom end',
+  header,
+  footer,
+  footerLive,
   className,
   ...rest
 }: MenuProps<T>) {
@@ -42,7 +54,22 @@ export function Menu<T extends object>({
       data-slot="menu-popover"
       className={styles.popover}
     >
+      {header ? (
+        <div data-slot="menu-header" className={styles.header} aria-hidden="true">
+          {header}
+        </div>
+      ) : null}
       <AriaMenu {...rest} data-slot="menu" className={cx(styles.menu, className)} />
+      {footer || footerLive ? (
+        <div
+          data-slot="menu-footer"
+          role={footerLive}
+          data-empty={footer ? undefined : true}
+          className={styles.footer}
+        >
+          {footer}
+        </div>
+      ) : null}
     </AriaPopover>
   );
 }

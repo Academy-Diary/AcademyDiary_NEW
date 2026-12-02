@@ -1,0 +1,55 @@
+/*
+ * 00-layout 2.4: 240 폭 오버레이 서랍(딤 포함). z-index는 design-system 5.4 z-sidenav(태블릿 오버레이 시 사이드 내비).
+ * 서랍 안에서 여는 드롭다운(학원 전환, z-dropdown)은 그 위에 뜬다.
+ */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-sidenav);
+  background: var(--color-bg-overlay);
+}
+
+.overlay[data-entering] {
+  animation: drawer-fade var(--duration-slow) var(--ease-standard);
+}
+
+.drawer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  /* 사이드 내비와 같은 240 (00-layout 2.1·2.4) */
+  width: 15rem;
+  max-width: 100%;
+  background: var(--color-bg-surface);
+  box-shadow: var(--shadow-xl);
+  outline: none;
+}
+
+.drawer[data-entering] {
+  animation: drawer-slide var(--duration-slow) var(--ease-standard);
+}
+
+.dialog {
+  height: 100%;
+  outline: none;
+}
+
+@keyframes drawer-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes drawer-slide {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+/* 움직임 줄이기: 이동 애니메이션을 끄고 투명도만 (design-system 5.5) */
+@media (prefers-reduced-motion: reduce) {
+  .drawer[data-entering] {
+    animation: drawer-fade var(--duration-slow) var(--ease-standard);
+  }
+}

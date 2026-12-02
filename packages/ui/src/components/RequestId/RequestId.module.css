@@ -1,0 +1,91 @@
+/*
+ * design-system 7.15.1 요청 ID 표시.
+ * 글자: caption 13 400, tabular-nums, 선택·복사 가능. L-S3a는 secondary 색 가운데, 배너 안은 배너 글자색 왼쪽 정렬.
+ * [복사]: Tertiary 색 인라인 글자 버튼, copy 아이콘 16 + "복사" 13 600, 높이 28(웹 누르는 영역 28 / 모바일 44).
+ */
+.root {
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
+  font-weight: var(--text-caption-weight);
+  user-select: text;
+}
+
+.root[data-placement='screen'] {
+  color: var(--color-text-secondary);
+  text-align: center;
+}
+
+.root[data-placement='banner'] {
+  color: inherit;
+  text-align: left;
+}
+
+.line {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.text,
+.full {
+  font-variant-numeric: tabular-nums;
+}
+
+.copy {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  height: var(--inline-button-size);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-action-tertiary-fg);
+  font: inherit;
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 누르는 영역: 웹 28 / 모바일 44 (8장 — 보이는 크기와 터치 영역은 따로) */
+.copy::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, var(--inline-button-hit-size));
+  height: max(100%, var(--inline-button-hit-size));
+  transform: translate(-50%, -50%);
+}
+
+.copy > svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+@media (hover: hover) {
+  .copy[data-hovered]:not([data-pressed]) {
+    background: var(--color-action-tertiary-hover);
+  }
+}
+
+.copy[data-pressed] {
+  background: var(--color-action-tertiary-pressed);
+}
+
+.copy[data-focus-visible] {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.failed {
+  margin-top: var(--space-2);
+}
+
+.full {
+  display: block;
+  margin-top: var(--space-1);
+  word-break: break-all;
+  user-select: all;
+}

@@ -9,7 +9,7 @@ export {
 export { loadFontStylesheet } from './fonts.ts';
 export { PENDING_DELAY_MS, useDelayedPending } from './hooks/useDelayedPending.ts';
 export { LIVE_TEXT_DELAY_MS, useLiveText } from './hooks/useLiveText.ts';
-export { UiProvider, useUiProduct, type UiProduct } from './provider/UiProvider.tsx';
+export { UI_LOCALE, UiProvider, useUiProduct, type UiProduct } from './provider/UiProvider.tsx';
 
 export { Avatar, avatarInitial, type AvatarProps } from './components/Avatar/Avatar.tsx';
 export {
@@ -30,6 +30,7 @@ export {
   type ButtonSize,
   type ButtonVariant,
 } from './components/Button/Button.tsx';
+export { Drawer, type DrawerProps } from './components/Drawer/Drawer.tsx';
 export { IconButton, type IconButtonProps } from './components/IconButton/IconButton.tsx';
 export {
   Menu,
@@ -40,6 +41,13 @@ export {
   type MenuProps,
 } from './components/Menu/Menu.tsx';
 export { Popover, PopoverTrigger, type PopoverProps } from './components/Popover/Popover.tsx';
+export { Pressable, type PressableProps } from './components/Pressable/Pressable.tsx';
+export {
+  REQUEST_ID_COPIED_MS,
+  REQUEST_ID_VISIBLE_LENGTH,
+  RequestId,
+  type RequestIdProps,
+} from './components/RequestId/RequestId.tsx';
 export { Sheet, SheetTrigger, type SheetProps } from './components/Sheet/Sheet.tsx';
 export {
   Skeleton,
