@@ -10,7 +10,8 @@
   - 루트 `docker-compose.yml`(mariadb:11.8.10), 루트 `.env.example`, 로컬 `.env`(이 PC `MARIADB_PORT=3307`)는 그대로
 - 로컬 DB: 컨테이너 `academy-diary-mariadb-1` 실행 중(127.0.0.1:3307). `academy_dev`·`academy_test` **비어 있음**(테이블 0, compose 초기화와 같은 상태), `academy_poc_scratch` 삭제·권한 회수
 - **Phase 0~1 초기 스키마 제안서 승인됨 (2026-12-02, U1~U13 모두 추천안)** — `docs/dba/changes/2026-12-01-phase1-initial-schema.md` (11.1 결정 기록). 스키마 TS·마이그레이션·DB 변경 아직 없음
-- 다음: backend shared ENUM 6개 + 1-1 인증 설계 승인 → 최신 main 위에서 ① `0000_account_core` generate (같은 PR에 M1 drizzle.config 수정, backend Q-9·M1 env.ts). 이후 ②~⑤는 1-2·1-3·1-4·1-6 승인 때마다
+- **QA M1 해소 (2026-12-02, 브랜치 `feat/0-5-b2-db`, 미커밋)** — `drizzle.config.ts`가 `isMissingDatabaseConfigError`일 때만 빈 URL, 나머지(DB_NAME 형식 등)는 재throw. 연결 콜레이션 판단 주석 추가
+- 다음: backend shared ENUM 6개 + 1-1 인증 설계 승인 → 최신 main 위에서 ① `0000_account_core` generate. 이후 ②~⑤는 1-2·1-3·1-4·1-6 승인 때마다
 - 0-3 공통 API 규칙 `docs/backend/api/00-common.md` 승인됨, main 병합(PR #5)
 
 ## 결정 사항 (승인됨)
@@ -48,6 +49,10 @@
 - (2026-12-01) DB 수준 GRANT는 `DROP DATABASE` 후에도 남는다 → DB 폐기 시 REVOKE 필요
 - (2026-12-02) `utf8mb4_uca1400_ai_ci` 콜레이션 ID 2304 → mysql2 핸드셰이크(1바이트)로 지정 불가, `SET NAMES utf8mb4 COLLATE utf8mb4_uca1400_ai_ci, time_zone = ...` 한 문장 동작. bin에서 `x = LOWER(x)` CHECK가 대소문자를 실제로 구분(ci에선 무의미)
 - (2026-12-02) 이 PC Docker 데몬이 꺼져 있을 수 있음 → `open -a Docker` 후 컨테이너 자동 기동(unless-stopped)
+- (2026-12-02) M1 후 실측: `drizzle-kit check` 정상(exit 0), 접속 정보 없음(NODE_ENV=production+변수 해제)도 check exit 0, migrate는 `url: ''` 오류 exit 1. `DB_NAME=academy-dev`면 check·migrate 모두 env.ts 원문 오류로 exit 1
+- (2026-12-02) **`drizzle-kit check`도 `drizzle/meta/_journal.json`(entries [])을 만든다** (generate뿐 아니라) → 실행 후 지울 것. 마이그레이션 폴더가 없으면 `migrate`는 "applying migrations..." 후 메시지 없이 exit 1, DB 변화 없음(academy_test 테이블 0 유지)
+- (2026-12-02) drizzle 마이그레이터는 대기 마이그레이션이 없어도 `CREATE TABLE IF NOT EXISTS __drizzle_migrations`를 먼저 실행한다(dialect.js) → 저널만 있고 항목 0이면 이력 테이블이 생긴다. globalSetup의 "적용할 것 없으면 건너뜀"이 이를 막는다
+- (2026-12-02) 연결 콜레이션(migrate·globalSetup은 SET NAMES 없음 → `utf8mb4_unicode_ci`): CREATE TABLE의 기본 콜레이션은 DB 기본(uca1400)을 따름, `컬럼 = '리터럴'`은 컬럼 콜레이션 우선(bin 값 vs 리터럴 비교가 대소문자 구분됨 실측). 영향은 리터럴끼리 비교·VIEW/TRIGGER/프로시저(생성 시 연결 콜레이션 저장)뿐 → 현재 조치 불필요, 그런 SQL은 COLLATE 명시
 - (이전 확인) innodb_snapshot_isolation 기본 ON(11.8), #6533은 MySQL 8만, MariaDB LTS 지원 기간
 
 ## 미해결 질문
@@ -59,6 +64,7 @@
 - 청구서 취소 시 보강 미실시 차감을 다음 청구서로 재이월하는지 (변경 제안 A 형태 결정)
 - `DRAFT` 청구서 재생성 시 기존 DRAFT 삭제 vs CANCELED
 - 출석 인증번호 정규화 규칙 (Phase 3, 가족 코드·학원 키는 제안서에서 대문자 정규화로 제안)
+- (낮음) migrate 연결에도 SET NAMES uca1400을 맞출지 — 현재 판단은 불필요. VIEW·TRIGGER를 도입하게 되면 재검토
 - e2e 테스트 DB 격리 방식 (직렬 vs 워커별 DB — 워커별이면 앱 계정 DB 생성 권한 필요)
 
 ## 작업 로그
@@ -68,3 +74,4 @@
 - 2026-12-01: Drizzle 확정 후 PoC 정리. PoC 스키마·마이그레이션·스크립트 삭제(archive 브랜치 보관), drizzle.config를 env.ts로 단일화(check·generate 무변경 확인), 로컬 dev/test DB DROP·재생성(scratch 삭제·권한 회수). api 전체 검사 통과, globalSetup 건너뜀 경로 확인
 - 2026-12-02: Phase 0~1 초기 스키마 제안서 작성(11테이블, 분할 5개, ERD v1.1 변경안 25건, 질문 U1~U13). 로컬 DB는 SELECT·SET 세션 변수로 콜레이션·CHECK 식만 실측(테이블 0 유지)
 - 2026-12-02: U1~U13 결정(모두 추천안) 반영 — 제안서 승인됨·결정 기록 11.1, erd.md v1.1 갱신(공통 규칙·1장·5장·미결·변경 이력)
+- 2026-12-02: QA M1 수정(drizzle.config는 접속 정보 없음 오류만 빈 URL, 나머지 재throw). check·migrate 실측(check도 _journal.json 생성 → 삭제), academy_test 상태 변화 없음. 연결 콜레이션 unicode_ci가 DDL에 영향 없음 판단(세션 SELECT로 확인). 전체 typecheck·lint·test 통과

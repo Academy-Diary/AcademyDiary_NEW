@@ -1,11 +1,11 @@
+// 반드시 첫 import: 다른 모듈이 평가되기 전에 로컬 .env를 읽는다 (load-env.ts 설명, QA N5)
+import './load-env.js';
+
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module.js';
-import { loadLocalEnv } from './db/env.js';
-
-// 로컬 개발: apps/api/.env → 루트 .env (실행 위치 무관, 이미 설정된 값은 유지, production에서는 건너뜀)
-loadLocalEnv();
 
 async function bootstrap() {
+  // DB 접속 확인(SELECT 1)에 실패하면 여기서 앱 생성이 실패하고 프로세스가 종료된다 (DbModule)
   const app = await NestFactory.create(AppModule);
   app.enableCors({
     origin: (process.env.CORS_ORIGINS ?? 'http://localhost:5173,http://localhost:5174').split(','),

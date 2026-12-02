@@ -12,6 +12,7 @@
 - **0-3 공통 API 규칙 승인됨 (2026-12-01)**: `docs/backend/api/00-common.md` — Q1~Q12 모두 추천안으로 결정(18장 결정 기록). 코드 변경 없음
 - **0-5 공통 기반 구현 계획 승인됨 (2026-12-02, ② 계획 승인, Q1~Q11 모두 추천안)**: `docs/backend/plans/0-5-common-infra.md` 10.1 결정 기록. PR B1(shared) → B2(DB: Q-9·Q-7·M1·N5) → B3(HTTP: 접두사·요청 ID·예외 필터 Q-1·검증 파이프·직렬화) → B4(보안·throttler·AppConfig) → B5(test:e2e·Q-12·Q-14·schema 검사)
 - **B1 구현 완료(미커밋, 브랜치 `feat/0-5-b1-shared`)**: 루트 `pnpm-workspace.yaml` 기본 catalog `zod: 4.6.7`(frontend가 react 등 같은 catalog에 추가 예정), shared `zod: catalog:`·`sideEffects: false`·`./domain` 하위 진입점·vitest 테스트(`test/`, src 밖), domain ENUM 6개(account.ts·academy.ts), `api/common`(error-codes·error·datetime·params·pagination·session). build·typecheck·lint·test 통과
+- **B2 구현 완료(미커밋, 브랜치 `feat/0-5-b2-db`, main b66c44b 기준)**: Q-9 `SESSION_SETTINGS_SQL`(`SET NAMES utf8mb4 COLLATE utf8mb4_uca1400_ai_ci, time_zone = ?`, `applySessionTimeZone`→`applySessionSettings`), Q-7 `POOL_DEFAULTS`(connectionLimit 10·maxIdle 2·queueLimit 100·connectTimeout 10s·idleTimeout 60s·keepAlive 10s·multipleStatements false, `buildPoolOptions`) + `verifyConnection`/`connectDatabase`(기동 시 `SELECT 1`, 실패 시 풀 닫고 `DatabaseConnectionError`(errno·code만, cause 없음) → Nest 종료 코드 1), M1 `MissingDatabaseConfigError`·`isMissingDatabaseConfigError`·`DB_CONFIG_MISSING`(env.ts), N5 `src/load-env.ts`(main.ts 첫 import). DBA의 `drizzle.config.ts` M1 수정 대기
 - main `9e45d3f` 기준: DBA Phase 0~1 스키마 제안서 승인(2026-12-02), ERD v1.1. 스키마 TS·마이그레이션은 아직 없음(① account_core는 1-1 설계 승인 후)
 
 ## 결정 사항 (승인됨)
@@ -32,6 +33,8 @@
 - DB 테스트는 `*.e2e-spec.ts`(실제 `academy_test`, 파일 직렬, 만든 행·테이블만 정리, 정리는 try/finally로 app.close 보장). `pnpm test`는 DB 없이
 - 테스트 DB 안전장치: `<이름>_test` + 로컬 호스트만(원격은 `ALLOW_REMOTE_TEST_DB=true`)
 - `DB_NAME`은 `^[A-Za-z0-9_]+$`만 허용(URL path에 그대로 붙음). `DATABASE_URL` 경로는 검사하지 않음
+- 접속 URL: `assertDatabaseUrlFormat`(mysql: 스킴·호스트·포트 1~65535·쿼리 문자열/# 거부) — 형식 오류는 값 없는 Error, `ERR_INVALID_URL`(input에 URL 원문)을 그대로 던지거나 cause로 잇지 않는다. 오류 노출 검사는 `util.inspect(error, {showHidden:true})` 기준
+- mysql2 유휴 정리 타이머는 `maxIdle < connectionLimit`일 때만 켜진다(lib/base/pool.js). 켜지면 idleTimeout 넘게 쉰 연결은 maxIdle 이하여도 닫힌다
 - 테스트 임시 테이블 접두사는 `test/setup/test-database-url.ts` 상수로 공유. information_schema LIKE는 `ESCAPE '!'` 명시(sql_mode 무관) + 정규식으로 재확인 후 DROP
 
 ## 조사에서 알게 된 사실 (2026-11-30 기준)
@@ -60,10 +63,16 @@
 - [ ] B5: shared lint 스크립트(oxlint) 추가
 - [ ] B3 메모: optional 필드에 빈 문자열(`?cursor=`)이 오면 REQUIRED가 아니라 INVALID_FORMAT으로 변환(agy 2)
 - [ ] B1 후속: DBA ENUM 6개 검토, frontend에 export 목록 전달. 🔎 #3(Zod issue·precision -1)·#6(zod 사본 1개, `node_modules/zod` 4.6.7만) B1에서 확인 — frontend zod 추가 후 #6 재확인
-- [ ] 다음: B2(DB 기반) — DBA `drizzle.config.ts` M1 동시 수정 필요
+- [x] B2(DB 기반) 구현 (2026-12-02) — DBA `drizzle.config.ts` M1 수정은 같은 브랜치에서 DBA가
+- [ ] **B3로 넘김(QA B2-3)**: 쿼리 시간 제한 — 세션 설정 SQL에 MariaDB `max_statement_time = ?` 추가 검토, 수치는 사용자 결정(QA 의견 10~30초). mysql2 풀에는 대기열 대기 시간 제한 없음
+- [ ] **B3로 넘김(QA B2-4)**: `Queue limit reached.`·`Pool is closed.`(code 없는 일반 Error) → 예외 필터에서 메시지로 판별해 503 `SERVICE_UNAVAILABLE`, 판별 문구 고정 테스트. 기동 시 `DatabaseConnectionError`에 reason 표시도 검토
+- [x] globalSetup·drizzle-kit migrate 연결 SET NAMES 없음 — DBA 판단: DDL 영향 없음(VIEW·TRIGGER 등은 COLLATE 명시), drizzle.config 주석에 기록
+- [x] 풀 수치 확정(사용자 승인 2026-12-02): connectionLimit 10·queueLimit 100·connectTimeout 10s·maxIdle 2·idleTimeout 60s·keepAlive 10s·multipleStatements false — 바꾸지 않는다. `buildPoolOptions`는 maxIdle < connectionLimit 강제(기본 min(2, limit-1), QA R1-2). mysql2 정리 타이머는 1초 고정 주기
+- [ ] 메모(QA R1-6): 세션 설정 실패 기록(`lastSessionSettingsError` WeakMap)은 풀 수명 동안 남는다 → `verifyConnection`을 헬스 체크 등에 재사용하면 다른 원인도 `SESSION_SETTINGS`로 표시될 수 있으니 기록 초기화·시각 비교 필요
+- [ ] 메모(QA R1-4): 실서버(원격 DB·TLS) 이전 시 URL `?ssl=`는 거부됨 → 앱은 `buildPoolOptions`에 `ssl` 옵션, drizzle-kit은 `dbCredentials`를 URL 대신 host/user/password/database/ssl 객체로(DBA 소유)
 - 참고: `packages/shared/dist/index.cjs`는 11-30자 오래된 산출물(git 무시, exports가 가리키지 않음) — 정리 여부 PM 판단
 - [ ] 1-1 메모: 로그인 "실패" 횟수 제한(per loginId)은 throttler 요청 수 제한과 달라 ThrottlerStorage 직접 사용 등 설계 필요. SessionResponse·정규화/형식 규칙(DBA 12.1-2)은 01-auth 명세에
-- [ ] 정식 구현 첫 작업: QA Q-1(예외 필터에서 DrizzleQueryError params 제거), Q-7(풀 queueLimit·타임아웃, 기동 시 연결 확인), Q-14 — orm.md 부록 C2
+- [ ] 정식 구현 첫 작업: QA Q-1(예외 필터에서 DrizzleQueryError params 제거, B3), Q-14(B5) — orm.md 부록 C2. Q-7은 B2에서 해소
 - [ ] 코딩 규칙 문서화, turbo에 `test:e2e`(DB 필요) 분리, e2e 격리(TRUNCATE) 검토
 - [x] globalSetup "건너뜀" 경로 실제 실행 확인 (drizzle/ 없음 → `적용할 마이그레이션 없음`, 2026-12-01)
 - [ ] DBA 요청: PoC 임시 ENUM 13개를 shared `domain/`으로 이동(backend 작업, DBA 검토)
@@ -83,3 +92,6 @@
 - 2026-12-02: 0-5 계획 승인 반영(10.1 결정 기록, 승인됨). B1 shared 기반 구현 — catalog zod 4.6.7, domain ENUM 6개·`./domain` 진입점(zod 없음, CJS require 확인), api/common, 테스트 52개. `pnpm build && typecheck && lint && test` 통과
 - 2026-12-02: B1 리뷰 반영 — `.max(MAX_SAFE_INTEGER)` 제거(issue 1개), 커서 base64url·500자·한국어 문구(`MAX_CURSOR_LENGTH`), status 400~599, `AcademyStateErrorCode`, `@types/node`, domain 검사 재귀+dist import/require 훅 검사(+대조군), shared `turbo.json`(test가 자기 build에 의존), 00-common 동기화. 테스트 84개, 전체 검증 통과
 - 2026-12-02: D-1 반영 — `positiveIntParam`(params.ts)로 IdParam·page·size 통일, `test/params.spec.ts`, 00-common 3장·9.2·변경 이력 갱신. shared 테스트 138개
+- 2026-12-02: B2 DB 기반 — Q-9 SET NAMES 훅, Q-7 풀 상한·기동 시 SELECT 1(fail fast), M1 `MissingDatabaseConfigError`(drizzle-kit CJS 로더에서 instanceof·code 모두 동작 실측), N5 `load-env.ts`. 단위 81·e2e 16, `pnpm build && typecheck && lint && test && test:e2e` 통과. 실측 중 drizzle-kit check가 만든 `apps/api/drizzle/meta/_journal.json`은 삭제함
+- 2026-12-02: B2 리뷰 반영(QA B2-1·B2-2·B2-5, agy 1~7) — URL·포트 형식 검증(값 없는 오류), maxIdle 2로 유휴 정리 실제 동작(e2e 대조군 포함), 세션 설정 실패 원인을 `DatabaseConnectionError.stage/errno`에 반영, `multipleStatements:false`, URL 쿼리 거부, loadLocalEnv·import 검사·교착 배리어·풀 동작 테스트 보강. 단위 121·e2e 22(3회 연속), 전체 검증 통과
+- 2026-12-02: B2 재검사 1회차 경미 정리 — R1-1 e2e 주석(타이머 1초 고정), R1-2 maxIdle < connectionLimit 강제·테스트 정정, R1-3 `.env.example` URL 형식 안내. R1-4·R1-6 메모
