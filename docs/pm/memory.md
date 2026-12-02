@@ -48,3 +48,4 @@
 - 2026-12-01: 0-3 공통 API 규칙 승인(Q1~Q12 모두 추천안). 후속: designer 7.15 요청 ID·6.4 isOverdue, frontend-stack Q6 확정 표기 → 0-5 때. DBA Phase 0~1 스키마 제안서 진행 중
 - 2026-12-02: PR #5 병합(603db87). Phase 0~1 스키마 제안 U1~U13 추천안 승인. 요구사항에 이메일 6자리 코드·초기화 후 변경 강제·휴대폰 중복 허용·약관/개인정보 동의 버전 기록(U12) 추가, CLAUDE.md에 seed 경로·ERD v1.1. 다음: 0-5 앱 골격 계획
 - 2026-12-02: 0-5 계획 승인(②), B1 shared 구현·QA 통과(재검사 1회), D-1 십진수만 허용. 디자인 0-5 확인 6건 반영. 이월: R1-1 '0' 오류 코드 통일은 B3, shared lint는 B5, Android 뒤로가기 설계는 C 전, MEMBERSHIP_INACTIVE state는 1-1
+- 2026-12-02: DB 풀 수치 사용자 확정 — connectionLimit 10, queueLimit 100, connectTimeout 10s, maxIdle 2, idleTimeout 60s, keepAlive 10s, multipleStatements false. 쿼리 시간 제한은 B3에서 결정

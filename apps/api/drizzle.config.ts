@@ -13,20 +13,32 @@
  * 주의
  * - drizzle-kit 0.31은 이 파일을 tsx의 CJS 로더로 읽는다 → 여기서 `import.meta.dirname`을 직접 쓰지 않는다(undefined).
  * - `out`은 상대 경로만 (절대 경로면 두 번째 generate부터 실패하는 drizzle-kit 버그, PoC 실측).
- * - generate·check는 DB에 접속하지 않는다. DB 접속 정보가 없으면 URL을 비워 두고, migrate 때 drizzle-kit이 오류를 낸다.
+ * - generate·check는 DB에 접속하지 않는다. 접속 정보가 아예 없을 때(`MissingDatabaseConfigError`)만 URL을 비워 두고,
+ *   migrate 때 drizzle-kit이 오류를 낸다. 그 밖의 설정 오류(`DB_NAME` 형식 등)는 삼키지 않고 그대로 던진다(QA M1).
+ *   → `DB_NAME`이 잘못되면 generate·check도 실패한다(설정 오류를 일찍 드러내는 쪽을 택함).
+ * - 연결 콜레이션: drizzle-kit migrate 연결은 `SET NAMES`를 하지 않아 세션 콜레이션이 `utf8mb4_unicode_ci`다.
+ *   DDL은 영향 없음 — 테이블·컬럼 콜레이션은 DB 기본값(uca1400)·명시값을 따르고, CHECK·생성 컬럼·DML의 `컬럼 = '리터럴'`은
+ *   컬럼 콜레이션이 우선한다. 예외: 리터럴끼리 비교하는 식, VIEW·TRIGGER·프로시저(생성 시 연결 콜레이션을 저장) →
+ *   마이그레이션에 넣게 되면 `COLLATE`를 명시한다 (docs/dba/memory.md 2026-12-02 판단).
  */
 import { defineConfig } from 'drizzle-kit';
 
-import { loadLocalEnv, resolveDatabaseUrl } from './src/db/env.js';
+import { isMissingDatabaseConfigError, loadLocalEnv, resolveDatabaseUrl } from './src/db/env.js';
 
 loadLocalEnv();
 
-/** generate·check는 접속 정보가 필요 없으므로, 없을 때 예외 대신 빈 값으로 둔다 */
+/**
+ * generate·check는 접속 정보가 필요 없으므로, 접속 정보가 아예 없을 때만 예외 대신 빈 값으로 둔다.
+ * 다른 설정 오류(`DB_NAME` 형식 등)는 다시 던져 원래 문구가 보이게 한다.
+ */
 function databaseUrlOrEmpty(): string {
   try {
     return resolveDatabaseUrl();
-  } catch {
-    return '';
+  } catch (error) {
+    if (isMissingDatabaseConfigError(error)) {
+      return '';
+    }
+    throw error;
   }
 }
 

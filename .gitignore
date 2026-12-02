@@ -22,3 +22,6 @@ legacy/
 # 조직 프로필 레포 (독립 git 레포)
 .github-private/
 *.tsbuildinfo
+
+# Claude Code 에이전트 worktree (로컬 전용)
+.claude/worktrees/
