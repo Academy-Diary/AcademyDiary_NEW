@@ -4,14 +4,18 @@
  *
  * 순서
  * 0. Zod 기본 오류 문구를 한국어로 (`configureZodLocale`)
- * 1. `app.use()` 미들웨어 — `init()` 때 등록되는 본문 파서보다 **앞**에서 실행된다:
- *    요청 컨텍스트(요청 ID·접근 로그) → `/api` no-store → **CORS**(옵션이 있을 때) → JSON 전용 검사
- *    - CORS는 요청 컨텍스트 **뒤**(사전 요청 응답에도 요청 ID), JSON 전용 검사 **앞**(그 400에도 CORS 헤더가 붙어
- *      브라우저가 본문을 읽을 수 있게, agy 2·QA B3-8). B4에서 CORS 설정을 옮기거나 보안 훅을 더할 때도 이 순서를 지킨다.
+ * 1. 요청 단계 미들웨어 — 모두 `init()` 때 등록되는 본문 파서보다 **앞**에서 실행된다:
+ *    요청 컨텍스트(요청 ID·접근 로그) → `/api` no-store → **보안 훅**(보안 헤더 → CSRF 검사) → **CORS** → JSON 전용 검사
+ *    - 요청 컨텍스트가 맨 앞: CSRF 거부·CORS 사전 요청·JSON 전용 400·404에도 `X-Request-Id`가 붙는다.
+ *    - 보안 훅(`useSecurityHeaders`·`enableCsrfProtection`은 Nest가 한 훅으로 묶어 **처음 호출한 위치**에 `app.use()`로 등록)이
+ *      CORS 앞: 사전 요청(OPTIONS) 응답에도 보안 헤더가 붙는다. CSRF 거부(403)에 CORS 헤더가 없어도 되는 이유 —
+ *      CSRF 신뢰 목록과 CORS 허용 목록이 같으므로, 거부되는 출처는 어차피 CORS 허용 출처가 아니다.
+ *    - CORS가 JSON 전용 검사 앞(agy 2·QA B3-8): 그 400에도 CORS 헤더가 붙어 브라우저가 본문을 읽을 수 있다.
+ *    - CSRF 검사가 JSON 전용 검사 앞: 다른 출처의 폼 위조 요청은 400이 아니라 403 `CSRF_REJECTED`.
  * 2. `/api/v1` 전역 접두사(`/health` 제외, 00-common 2.1)
  * 3. 전역 예외 필터 · 검증 파이프 · 응답 직렬화 인터셉터
- * (B4에서 보안 헤더·CSRF·CORS 목록·throttler가 이 함수에 추가된다)
  * 4. `init()`은 `initApp()`으로 — 접두사 밖 404 처리기를 라우트 뒤에 붙인다
+ * (요청 제한은 전역이 아니라 경로별 `AppThrottlerGuard` — `common/throttling/app-throttler.ts`)
  */
 import { type CorsOptions, type INestApplication, Logger, type LoggerService, StandardSchemaSerializerInterceptor } from '@nestjs/common';
 import { HttpAdapterHost, Reflector } from '@nestjs/core';
@@ -22,26 +26,59 @@ import { noStoreMiddleware } from './common/http/no-store.middleware.js';
 import { requestContextMiddleware } from './common/request-context/request-context.middleware.js';
 import { AppValidationPipe } from './common/validation/validation.pipe.js';
 import { configureZodLocale } from './common/validation/zod-locale.js';
+import { normalizeOriginList, ORIGIN_MESSAGE } from './config/app-config.js';
 
 export const API_PREFIX = 'api/v1';
 /** 접두사 밖에 두는 경로 */
 export const API_PREFIX_EXCLUDE = ['health'];
 
+/** CORS 허용 요청 헤더 (00-common 7.8) */
+export const CORS_ALLOWED_HEADERS: readonly string[] = ['Authorization', 'Content-Type', 'Idempotency-Key'];
+/** CORS 노출 응답 헤더 (00-common 7.8) — 프론트가 요청 ID·재시도 시각을 읽을 수 있게 */
+export const CORS_EXPOSED_HEADERS: readonly string[] = ['X-Request-Id', 'Retry-After'];
+
 export interface ConfigureAppOptions {
   /** 접근 로그를 남길 로거 (기본: `new Logger('Access')` — `app.useLogger()`로 정한 앱 로거로 출력) */
   logger?: Pick<LoggerService, 'log'>;
-  /** CORS 설정 (없으면 CORS를 켜지 않음). 출처 목록 검증은 B4 AppConfig */
-  cors?: CorsOptions;
+  /**
+   * CORS 허용 출처 = CSRF 신뢰 출처 (00-common 7.7·7.8 — 같은 목록). `AppConfig.corsOrigins`(정규화·검증된 정확한 출처)를 넘긴다.
+   * `configureApp`이 다시 검증·정규화(중복 제거)해 CORS·CSRF에 같은 목록을 넘긴다 — 형식이 틀리면 오류(값 없이 위치만).
+   */
+  corsOrigins: readonly string[];
 }
 
-export function configureApp(app: INestApplication, options: ConfigureAppOptions = {}): INestApplication {
+/** CORS 설정 (00-common 7.8): 정확한 출처 목록(와일드카드·출처 반사 없음), 쿠키 허용, 허용·노출 헤더 */
+export function buildCorsOptions(origins: readonly string[]): CorsOptions {
+  return {
+    origin: [...origins],
+    credentials: true,
+    allowedHeaders: [...CORS_ALLOWED_HEADERS],
+    exposedHeaders: [...CORS_EXPOSED_HEADERS],
+  };
+}
+
+/**
+ * `configureApp`에 넘어온 출처 목록을 재검증·정규화한다(agy B4 #4). `loadAppConfig`를 거치지 않은 진입점(테스트 등)이
+ * 정규화 안 된 값을 넘기면 CSRF(Nest가 자체 정규화)와 CORS(정확 비교)가 어긋날 수 있어서다. 오류 메시지에 값은 넣지 않는다.
+ */
+export function resolveCorsOrigins(origins: readonly string[]): string[] {
+  const { origins: normalized, invalidPositions } = normalizeOriginList(origins);
+  if (invalidPositions.length > 0) {
+    throw new Error(`corsOrigins ${invalidPositions.map((position) => `${position}번째`).join(', ')} 항목: ${ORIGIN_MESSAGE}`);
+  }
+  return normalized;
+}
+
+export function configureApp(app: INestApplication, options: ConfigureAppOptions): INestApplication {
+  const corsOrigins = resolveCorsOrigins(options.corsOrigins);
   // Zod 기본 오류 문구 한국어 (스키마가 문구를 지정하지 않은 경우, 사용자 결정 2026-12-02)
   configureZodLocale();
   app.use(requestContextMiddleware(options.logger ?? new Logger('Access')));
   app.use(noStoreMiddleware);
-  if (options.cors) {
-    app.enableCors(options.cors);
-  }
+  // 보안 헤더(helmet 8 기본값, X-Powered-By 제거 — 00-common 7.9) + CSRF(Fetch Metadata — 7.7). 두 기능은 한 훅이며 이 위치에 등록된다
+  app.useSecurityHeaders();
+  app.enableCsrfProtection({ trustedOrigins: [...corsOrigins] });
+  app.enableCors(buildCorsOptions(corsOrigins));
   app.use(jsonOnlyMiddleware);
 
   app.setGlobalPrefix(API_PREFIX, { exclude: API_PREFIX_EXCLUDE });

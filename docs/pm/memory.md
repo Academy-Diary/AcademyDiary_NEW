@@ -51,3 +51,7 @@
 - 2026-12-02: DB 풀 수치 사용자 확정 — connectionLimit 10, queueLimit 100, connectTimeout 10s, maxIdle 2, idleTimeout 60s, keepAlive 10s, multipleStatements false. 쿼리 시간 제한은 B3에서 결정
 - 2026-12-02: PR #8(B2) 병합 5d5210a. 쿼리 시간 제한 10초 결정(적용 범위 backend 확인 중). frontend A QA 통과(재검사 1회), 글꼴 가변 dynamic subset·woff2·비차단 로드, CLAUDE.md에 packages/ui·.tsx 예외
 - 2026-12-02: PR #9(frontend A) 병합 cf4f6bd(사용자 직접). B3 사용자 결정: 1969·1205→503, 임시 문구 3개(1-1 확정), field '' 정의, z.locales.ko 적용. B3 QA 재검사 2회차 통과
+- 2026-12-02: PR #10(B3) 병합 203f8d6. B4 구현(backend). 사용자 승인: 수치 없는 이름 default throttler 등록(@Throttle 없이 가드만 붙이면 500, 경로별 수치는 1-1) → 00-common 14장·계획 4.4에 기록 예정. 나머지 편차(LOG_FORMAT 기동 실패·스킴 http/https·AppConfig DI 미등록)는 추천대로 유지. 앞으로 위임·긴 명령은 herdr 탭에서
+- 2026-12-03: B4 QA 통과(🔴0 🟠0 🟡4 ⚪7) + agy 4건 → backend 수정 중(production CORS 빈 값 기동 실패, 출처 검사 보강, PORT·번호 문구). B5로: 로거 중첩 Error 재귀 정리, @Throttle 메타데이터 검사. 1-1로: 개발 IP 버킷(S-1), 실패만 세기·키 2종(W7), CORP(W2). 프론트 PR B 시작(herdr 워크트리 fe-b, feat/0-5-b-web)
+- 2026-12-03: 1-1 설계 사용자 결정 — 소속 해제는 L-S6d 화면, 원장 본인 대기·반려 학원 전환 가능(selectable), 웹은 CONSENT_PENDING 건너뜀, backend Q4~Q12·designer AU-Q3~Q7 추천안. Q1(비밀번호 변경 1-1 vs 1-6) 미결정. PR #11(B4) 병합 대기. 프론트 PR B 구현 완료 → QA·agy 진행
+- 2026-12-03: 1-1 Q1 결정 — 비밀번호 변경(본인·초기화 후 강제)은 승인된 로드맵대로 1-6. 1-1은 메뉴만 L-D1

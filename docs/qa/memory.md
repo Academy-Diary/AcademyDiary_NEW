@@ -14,6 +14,9 @@
 - 2026-12-02: 0-5 backend B3(HTTP 기반, 메인 폴더 feat/0-5-b3-http) 검사 — 🟠1(B3-1 필수/선택 재검증 O(n²): null 2만 개 100KB 본문 → 130초 이벤트 루프 정지, fieldErrors 상한 없음) 🟡4 ⚪6, 설계 이슈 3(S-1 1969→503, S-2 임시 문구 3개, S-3 root field ''). **수정 필요.** 보고서 `docs/qa/reports/2026-12-02-0-5-b3-http.md`. 이월 Q-1·B2-3·B2-4·R1-1 처리 확인
 - 2026-12-02: B3 재검사 1회차 — 12건 해소 확인(null×20000 130초→24ms, 로거 방어선, no-store 대소문자, CORS 순서 실측). 새 🟡 R1-1: 재검증 캐시(인덱스→*)가 union·refine·튜플 원소별 필수 여부를 섞음(순서 의존) — 상한 50으로 이미 재검증 ≤50회라 캐시 불필요. **통과**(R1-1 수정 권장). 같은 보고서 "재검사 1회차" 절
 - 2026-12-02: B3 재검사 2회차 — R1-1 캐시 제거 확인(4케이스 정상), 1969·1205→503(1205 재시도 대상 아님 — 충돌 없음), 임시 문구·field ''·ko 로캘(입력값 0건 실측)·00-common 5.5 일치. **통과, 재검사 불필요.** 새 ⚪ record 키가 field에 노출, ko 문구 영문 타입명
+- 2026-12-02~03: 0-5 B4(보안 기반, feat/0-5-b4-security 미커밋) 검사 — 🔴0 🟠0 🟡4(Y1 큰 PORT 영문·중복 issue, Y2 CORS 항목 번호가 빈 항목 제외, Y3 @Throttle 누락이 요청 때만 500 → B5 메타데이터 검사, Y4 AppConfig DI 미등록·nodeEnv 미사용) ⚪7, 설계 이슈 S-1(Vite 프록시로 개발 중 IP 제한 한 버킷) S-2(계획 편차 ①~⑤ 승인 기록). **통과.** 보고서 `docs/qa/reports/2026-12-02-0-5-b4-security.md`. B3-8 해소
+- 2026-12-03: B4 재검사 1회차 — Y1·Y2·W3·W6·agy#1·#3·#4 해소(실서버 실측), Y4·편차 ①~⑤ 계획에 기록. 새 ⚪ R1-1(NODE_ENV trim: AppConfig는 trim, env.ts는 정확 비교 → ' production '이면 .env 읽음) R1-2(00-common 상단 상태 표기 미갱신 — PM) R1-3(spec try/catch). **통과, 재검사 불필요.** B5 확인: Y3 @Throttle 메타데이터 검사, agy#2 AppLogger 중첩 Error
+- 1-1 검사 때 확인: throttler 실패만 세기·키 2종(W7), trust proxy를 켜면 XFF 우회 회귀 테스트, AppConfig 주입(Y4), 파일 제공 시 CORP same-origin(W2)
 - (B3에서 확인 완료 — R1-1 통일, 같은 칸 첫 issue만, 원본 값 기준 REQUIRED 판정 동작) 기존 메모: R1-1 코드 불일치, 같은 칸 중복 fieldErrors(B1 B-2), REQUIRED 판정이 coerce 스키마의 ''/null(→0→too_small)을 원본 값으로 판정하는지
 - 미해결로 추적할 것 (정식 구현 첫 PR에서 재검사): Q-1(B3에서 필터 경로 해소, Nest 내부 로그 경로는 B3-2로 추적), N5(main.ts loadLocalEnv가 ESM import 평가 뒤 실행 — 모듈 최상위 env 읽기 금지), Q-7(풀 설정·기동 확인), Q-12(단위 테스트 DB 차단), M1(drizzle.config가 DB_NAME 오류를 삼킴)
 - 설계 이슈 D-2(교차 학원 참조)·D-3(login_id 대소문자)는 Phase 0~1 스키마 제안서에서 결정 여부 확인
@@ -46,6 +49,11 @@
 - 로그 정리를 "예외 필터 한 곳"에 두면 Nest 내부 로그(RouterResponseController 등)가 우회한다 → 로거 단 방어선 여부 확인(B3-2). Express 라우팅은 대소문자 무시 → 경로 문자열 비교 미들웨어는 대문자 경로로 확인(B3-3)
 - 성능 수정에 "캐시·일반화 키"가 들어오면 정확성 회귀(원소별로 다른 결과를 하나로 묶음)를 먼저 의심하고, 상한만으로 이미 경계가 생기는지 확인(B3 R1-1)
 
+- **설정 검증 오류 경로**: 앱 로캘(`configureZodLocale`) 설정 전에 도는 Zod 검증은 `error` 없는 검사가 영문으로 나온다(B4 Y1). 값 대신 번호로 알리는 오류는 번호 기준(필터 전/후)을 확인(B4 Y2)
+- **"실수하면 500" 장치**: 요청 시점에만 드러나는지 → 메타데이터 검사로 기동/테스트 때 잡게 권장(B4 Y3)
+- **같은 환경변수를 두 곳에서 판정**(예: NODE_ENV — AppConfig vs env.ts): trim·대소문자 규칙이 같은지 확인(B4 R1-1)
+- **레이트 리밋 키**: `req.ip`가 프록시(Vite·실서버) 뒤에서 하나로 묶이는지, trust proxy 설정 시 XFF 위조 우회 여부
+
 ## 검사 방법 메모
 - e2e: Docker MariaDB `127.0.0.1:3307`, 루트 `.env`. `corepack pnpm --filter @academy/api test:e2e`. 실행 전후 `academy_test` 행 수를 `docker exec ... mariadb` 읽기 조회로 비교
 - 타입 가설 검증은 스크래치 폴더에 파일 만들고 절대 경로 import로 `tsc` (제품 폴더에 파일 쓰지 않기)
@@ -59,6 +67,8 @@
 - 기동 실패 실측: `cd apps/api && DATABASE_URL='mysql://u:SECRET@127.0.0.1:<포트|문자>/academy_test' PORT=3999 node dist/main.js 2>&1 | grep SECRET`, 종료 코드 확인(Nest 초기화 실패 = exit 1)
 - drizzle.config 판정: `node --require $(node -e "console.log(require.resolve('tsx/cjs',{paths:['.']}))") -e "require('./drizzle.config.ts')"`를 `env -i NODE_ENV=production ...`으로(.env 로드 건너뜀). drizzle-kit 명령은 실행하지 않아 journal 생성 없음
 - worktree 검사: worktree 폴더에서 `corepack pnpm install --frozen-lockfile`·`build/typecheck/lint/test --force`. React 사본은 `find . -path '*/node_modules/react/package.json'`와 `pnpm why -r react`. 빌드 CSS 크기·글꼴 조각은 `apps/web/dist/assets`에서 gzip·`@font-face` 수 측정
+- 보안 경계 실측: 스크래치 `.mjs`에서 `createRequire(apps/api/package.json)`로 Nest 로드, 데코레이터를 함수로 적용(`Get('t')(C.prototype,'t',desc)`) + dist `configureApp`으로 작은 앱을 `listen(0)` → fetch로 CSRF·throttle 우회 시험(DB 불필요)
+- **서버 종료는 PID로**(`pkill -f dist/main.js` 금지 — 다른 에이전트 서버까지 죽일 수 있음). 출력 파일은 /tmp 말고 스크래치에
 - 런타임 확인: 루트에서 `PORT=<임의> node apps/api/dist/main.js` → `/health`, SIGTERM. production 분기는 `env -i NODE_ENV=production`
 
 ## 작업 로그
@@ -74,3 +84,5 @@
 - 2026-12-02 B3: build 5·typecheck 8·lint·test(api 254, shared 141)·e2e 51 통과. dist를 scratchpad 스크립트로 불러 재검증 경계(du·union·default·refine·transform-pipe·preprocess)·O(n²)·no-store 대소문자·스트리밍 중 오류 로그 실측
 - 2026-12-02 B3 재검사 1회차: 명령 전부 통과(e2e 53). 캐시 오판 4종·상한 성능·로거(스트림·nested·stack 인자)·CORS/no-store/CL 실측
 - 2026-12-02 B3 재검사 2회차: 전체 명령 통과(e2e 54). 캐시 회귀 4케이스·ko 로캘 13 issue 입력값 표식 실측
+- 2026-12-02~03 0-5 B4: typecheck --force 10·lint --force 7·test(api 292, shared 141, ui 88)·e2e 68(2회)·build 통과, e2e 전후 두 DB 0개. 설정 오류 7종 값 노출 0·exit 1, CSRF 경계 10종·XFF/대소문자/끝 슬래시 throttle 우회 불가, 실서버 설정 반영 확인. 통과
+- 2026-12-03 B4 재검사 1회차: typecheck --force 10·lint --force 7(오류 0)·test(api 308)·e2e 68(2회)·build 통과, 전후 두 DB 0개. 설정 오류 8종 실서버 실측 SECRET 0회·exit 1, 정규화 출처 CORS/CSRF 정상. 서버 종료는 PID로(SIGTERM 시 exit 143은 Nest 종료 훅의 재신호 — 정상). 통과

@@ -145,12 +145,13 @@ packages/shared/
 
 ```
 apps/api/src/
-  main.ts                  첫 줄 `import './load-env.js'` → bootstrap에서 configureApp(app)
+  main.ts                  첫 줄 `import './load-env.js'` → bootstrap에서 loadAppConfig() → configureApp(app, { corsOrigins })
   load-env.ts              (신규, N5) loadLocalEnv() 호출만
   app.setup.ts             (신규) configureApp(app, config): 접두사·CORS·CSRF·보안 헤더·필터·파이프·인터셉터 — e2e가 같은 함수를 호출해 운영과 같은 구성으로 테스트
   app.module.ts            + CommonModule, ThrottlerModule, 요청 컨텍스트 미들웨어 등록
   config/
-    app-config.ts          (신규) Zod 스키마로 env 파싱 → AppConfig (CORS_ORIGINS, PORT, LOG_FORMAT, NODE_ENV) — ❓Q1
+    app-config.ts          (신규) Zod 스키마로 env 파싱 → AppConfig (CORS_ORIGINS, PORT, LOG_FORMAT, NODE_ENV) — Q1.
+                           DI 등록은 1-1에서 첫 소비자(JWT 비밀키 등)가 생길 때 한다. 그때까지 main.ts만 쓰고 nodeEnv는 검증(+production CORS 필수 판정)만 (편차 ④, 사용자 결정 2026-12-03)
     app-config.spec.ts
   common/
     request-context/
@@ -175,7 +176,7 @@ apps/api/src/
       no-store.middleware.ts     /api/* Cache-Control: no-store
       json-only.middleware.ts    POST/PUT/PATCH/DELETE + 본문 있음 + Content-Type ≠ application/json → 400 BAD_REQUEST (❓Q7)
     throttling/
-      app-throttler.guard.ts     ThrottlerGuard 확장: 표준 Retry-After 헤더 + AppException(RATE_LIMITED)
+      app-throttler.ts           AppThrottlerGuard(ThrottlerGuard 확장: 표준 Retry-After 헤더 + AppException(RATE_LIMITED)) + 모듈 옵션(수치 없는 default throttler)
       *.spec.ts
   db/
     env.ts                 + MissingDatabaseConfigError (M1) — 이름·경로 계약 유지, Node 내장만
@@ -214,7 +215,9 @@ apps/api/test/
 
 - 등록 순서(`configureApp`): `useSecurityHeaders()` → `enableCsrfProtection({ trustedOrigins })` → `enableCors(...)` → `setGlobalPrefix('api/v1', { exclude: ['health'] })` → 필터·파이프·인터셉터. Nest 문서상 보안 훅은 처음 호출된 위치에 등록되므로, 요청 ID 미들웨어보다 먼저 거부되는 요청에도 `X-Request-Id`가 붙는지 🔎 실측(안 붙으면 필터에서 생성).
 - `trustedOrigins`·CORS `origin` = `CORS_ORIGINS` 같은 목록(00-common 7.7·7.8). 시작 시 목록 형식 검증(경로·와일드카드 있으면 기동 실패 — Nest도 검사함).
-- throttler: `ThrottlerModule.forRoot({ throttlers: [], setHeaders: false })` 수준으로 등록만, **전역 가드 없음**(00-common 14장 "전역 기본 제한 두지 않음"). `AppThrottlerGuard`가 `throwThrottlingException`에서 `Retry-After: <초>`를 직접 설정하고 `AppException(RATE_LIMITED)`. 1-1부터 경로에 `@UseGuards(AppThrottlerGuard)` + `@Throttle(...)`.
+- throttler: **수치 없는 `default` throttler 하나**를 등록(`setHeaders: false`), **전역 가드 없음**(00-common 14장 "전역 기본 제한 두지 않음"). `AppThrottlerGuard`가 `throwThrottlingException`에서 `Retry-After: <초>`를 직접 설정하고 `AppException(RATE_LIMITED)`. 1-1부터 경로에 `@UseGuards(AppThrottlerGuard)` + **`@Throttle({ default: { limit, ttl } })` 필수** — 빠뜨리면 그 경로 요청이 500(조용히 제한 없음이 되지 않게). 처음 계획의 `throttlers: []`는 throttler 6.8.0이 모듈에 등록된 이름에만 `@Throttle` 값을 적용해 경로 제한이 동작하지 않으므로 바꿨다(편차 ①, 사용자 승인 2026-12-03).
+- `CORS_ORIGINS`: AppConfig가 검증·정규화(http(s)만, 경로·쿼리·#·`@`·포트 0 거부, 중복 제거), 비면 development·test는 localhost 5173·5174, **production은 기동 실패**. `configureApp`은 받은 목록을 다시 검증·정규화해 CORS·CSRF에 같은 목록을 넘긴다(B4 리뷰 agy #1·#3·#4).
+- B4 계획 편차 사용자 결정(2026-12-03): ① 수치 없는 default throttler — 승인 / ② `resolveLogFormat` 삭제·잘못된 `LOG_FORMAT` 기동 실패 — 유지 / ③ `CORS_ORIGINS` 스킴 http·https만 — 유지 / ④ `AppConfig` DI는 1-1 첫 소비자 때 등록, `nodeEnv`는 그때까지 검증만 / ⑤ `configureApp`의 `{ corsOrigins }` 필수 — 유지
 - `.env.example` 추가: `LOG_FORMAT`(text|json), CORS 주석에 "CSRF 신뢰 목록 겸용, 실기기 LAN IP 출처 추가" — frontend의 Vite 프록시 결정(00-common 17.1-8)에 따라 문구 조정.
 
 ### 4.5 테스트 계획
@@ -233,6 +236,8 @@ apps/api/test/
 | `env.ts` (M1) | 접속 정보 없음 → `MissingDatabaseConfigError`(`code = DB_CONFIG_MISSING`), 잘못된 `DB_NAME` → 다른 `Error` |
 | `database.ts` (Q-9) | SET 문·파라미터, 실패 시 destroy + errno만 로그(기존 테스트 확장) |
 | schema 누락 검사 (B5) | 앱의 모든 컨트롤러 메서드에서 `@Body`·`@Query`·`@Param` 메타데이터에 `schema` 존재 — 없으면 실패. 의도적 예외는 허용 목록 |
+| `@Throttle` 메타데이터 검사 (B5, QA B4 Y3) | `AppThrottlerGuard`가 붙은 모든 컨트롤러 메서드에 `THROTTLER:LIMITdefault`·`THROTTLER:TTLdefault` 존재 — 없으면 실패 |
+| `AppLogger` 중첩 Error (B5, agy B4 #2) | params·plain object·배열 안의 Error도 요약(값·SQL·stack 없음), 순환 참조 안전, `params.error`와 메시지의 Error 요약이 함께 남음 |
 
 **e2e (`pnpm --filter @academy/api test:e2e`, `academy_test`)** — 테스트 전용 컨트롤러를 `createTestApp()`으로 주입(운영 `AppModule`에는 넣지 않음)
 
@@ -261,7 +266,7 @@ apps/api/test/
 | 2 | **B2** `feat/api-db-infra` | `apps/api/src/db/{env,database,db.module}.ts`(+spec), `src/load-env.ts`, `main.ts`, `test/db.e2e-spec.ts` + **DBA: `drizzle.config.ts`** | B1과 병행 가능 | 위 + `test:e2e` 통과, DBA가 M1 확인(10.2 4단계) |
 | 3 | **B3** `feat/api-http-infra` | `apps/api/src/common/{request-context,logging,errors,validation,http}/**`, `app.setup.ts`, `app.module.ts`, `test/support/**`, `test/common-infra.e2e-spec.ts` | B1(ErrorCode) | 위 + 1062 회귀 통과. **QA Q-1 재검사 대상** |
 | 4 | **B4** `feat/api-security-infra` | `apps/api/package.json`(throttler, zod), `src/common/throttling/**`, `src/config/**`, `app.setup.ts`, `.env.example` | B3 | 위 + CSRF·CORS·429 e2e |
-| 5 | **B5** `chore/api-test-rules` | `turbo.json`·루트 `package.json`(`test:e2e` — ❓Q8), `apps/api/package.json`(lint 범위), `vitest.config.ts`(unit-env), schema 검사 spec, `docs/backend/conventions.md` | B3 | 위 + `pnpm test`가 DB 없이 통과(Docker 꺼진 상태에서 확인) |
+| 5 | **B5** `chore/api-test-rules` | `turbo.json`·루트 `package.json`(`test:e2e` — ❓Q8), `apps/api/package.json`(lint 범위), `vitest.config.ts`(unit-env), schema 검사 spec, `docs/backend/conventions.md` + (B4 리뷰 이월) **`AppLogger` 중첩 Error 재귀 정리**(agy B4 #2: params·plain object·배열 안의 Error를 깊이 제한·순환 가드로 `summarizeErrorForLog` 치환, `params.error`가 앞의 오류 요약을 덮어쓰지 않게) · **`@Throttle` 메타데이터 검사**(QA B4 Y3: `AppThrottlerGuard`가 붙은 모든 컨트롤러 메서드에 `default` limit·ttl 메타데이터 존재 — schema 누락 검사와 같은 방식) | B3 | 위 + `pnpm test`가 DB 없이 통과(Docker 꺼진 상태에서 확인) |
 
 - B1은 하루 안에 끝낼 수 있는 크기로 가장 먼저 올린다(frontend 차단 해소 — 8장).
 - 각 PR 뒤 QA 코드 검사 → tester 실행 테스트(CLAUDE.md 흐름). 재검사 대상: Q-1(B3), N5·Q-7·M1(B2), Q-12(B5).
@@ -318,10 +323,10 @@ apps/api/test/
 
 | # | 항목 | 담당 | 처리 | 상태 |
 |---|---|---|---|---|
-| 1 | Safari `http://localhost` Secure 쿠키 수용 | backend 준비 + 사용자 확인 | 쿠키는 1-1에서 처음 쓴다. B4에 테스트 전용 경로(`__test/cookie`, e2e·개발 모드에서만 등록)로 `Secure; HttpOnly; SameSite=Strict` 쿠키를 내려주고, tester가 Safari 확인 시나리오 작성 → 사용자가 Safari에서 확인(자동화 불가). 결과가 "거부"면 1-1에서 `AUTH_COOKIE_SECURE=false` 개발 예외 사용 | 대기 (❓Q11) |
+| 1 | Safari `http://localhost` Secure 쿠키 수용 | backend 준비 + 사용자 확인 | ~~B4에 테스트 전용 쿠키 경로~~ → Q11 결정(B): 1-1 로그인 구현 후 실제 쿠키로 tester 시나리오 → 사용자가 Safari에서 확인(자동화 불가). 결과가 "거부"면 1-1에서 `AUTH_COOKIE_SECURE=false` 개발 예외 사용 | **1-1로 이월 (Q11 결정 2026-12-02)** |
 | 2 | 웹뷰 Web Locks API | **frontend** | 0-5 frontend 계획에서 실측 | backend 해당 없음 |
 | 3 | Zod 4.6 issue 코드·`z.iso.time({ precision: -1 })` | backend | ✔ tarball로 사전 확인(1장). B1 단위 테스트로 고정 | B1에서 종결 |
-| 4 | Nest CSRF 거부 예외 구분 | backend | ✔ 정적 확인: 메시지로만 구분 가능(1장). B4 e2e로 필터 경유 여부 실측 + 메시지 고정 테스트(Nest 업데이트로 문구가 바뀌면 실패해 알림) | B4에서 종결 (❓Q4) |
+| 4 | Nest CSRF 거부 예외 구분 | backend | ✔ 정적 확인: 메시지로만 구분 가능(1장). B4 e2e로 필터 경유 여부 실측 + 메시지 고정 테스트(Nest 업데이트로 문구가 바뀌면 실패해 알림) | **종결 (2026-12-02 B4 실측)**: 보안 훅 거부는 `next(error)`로 전역 필터를 거쳐 403 `CSRF_REJECTED` 평면 본문 + `X-Request-Id`·보안 헤더. 거부 문구 2종 모두 e2e(`test/security.e2e-spec.ts`)로 확인 |
 | 5 | `@nestjs/authentication` 사용자 정의 클레임 | backend | **1-1 `decisions/auth.md`** 비교와 함께 (0-5 범위 밖) | 1-1 |
 | 6 | hoisted 설치에서 zod 사본 1개 | backend | B1 설치 직후 `pnpm why zod`·`find node_modules -path '*/zod/package.json'`. frontend가 web·mobile-web에 추가한 뒤 한 번 더(그 PR에서 frontend가 확인) | B1에서 1차 |
 

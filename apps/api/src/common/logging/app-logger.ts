@@ -12,12 +12,8 @@ import { ConsoleLogger, type LogLevel } from '@nestjs/common';
 import { getRequestContext } from '../request-context/request-context.js';
 import { summarizeErrorForLog } from './sanitize-error.js';
 
+/** 로그 형식. 환경변수 `LOG_FORMAT` 해석·검증은 `config/app-config.ts` */
 export type LogFormat = 'text' | 'json';
-
-/** 환경변수 `LOG_FORMAT` 해석 (`json`만 JSON, 빈 값·그 밖은 text). 기동 시 검증은 B4 AppConfig */
-export function resolveLogFormat(value: string | undefined): LogFormat {
-  return value?.trim() === 'json' ? 'json' : 'text';
-}
 
 export class AppLogger extends ConsoleLogger {
   constructor(format: LogFormat = 'text') {
