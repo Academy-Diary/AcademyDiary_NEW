@@ -11,8 +11,11 @@
 - 2026-12-02: 0-5 frontend PR A(worktree agent-a71f3bb0aae8a391c) 검사 — 블로커0 주요2(A-1 brand-outline 배지 점선→설계 실선, A-2 Banner 닫기 28px<모바일 44) 경미9 참고6, 설계 확인 4. **수정 필요.** 보고서 `docs/qa/reports/2026-12-02-0-5-a-ui.md`
 - 2026-12-02: PR A 재검사 1회차 — 13건 모두 확인, **통과** (🟡1 R1-A watch CSS 전체 삭제 후 복사, ⚪6). B-1(test:e2e·Playwright) PM 결정 대기, 설계 확인 Z-1~Z-4(Pretendard Variable 표기, on-inverse 흰색 투명도, 비색상 토큰 이름 등록, 웹뷰 확대 허용). 보고서 같은 파일 "재검사 1회차" 절
 - PR B·C 검사 때 확인: 로딩 라이브 영역(B-3), IconButton 툴팁 기본값(B-6), turbo test:e2e·Playwright 계산 스타일 비교(B-1), 글꼴 CSS 크기 결정(B-8), expo-doctor(react-dom 선언)
-- B3 검사 때 확인: Queue limit 오류 → 503 매핑(B2-4), 쿼리 시간 제한 결정(B2-3), R1-1 코드 불일치, 같은 칸 중복 fieldErrors(B1 B-2), REQUIRED 판정이 coerce 스키마의 ''/null(→0→too_small)을 원본 값으로 판정하는지
-- 미해결로 추적할 것 (정식 구현 첫 PR에서 재검사): Q-1(DrizzleQueryError params 로그, 🟠), N5(main.ts loadLocalEnv가 ESM import 평가 뒤 실행 — 모듈 최상위 env 읽기 금지), Q-7(풀 설정·기동 확인), Q-12(단위 테스트 DB 차단), M1(drizzle.config가 DB_NAME 오류를 삼킴)
+- 2026-12-02: 0-5 backend B3(HTTP 기반, 메인 폴더 feat/0-5-b3-http) 검사 — 🟠1(B3-1 필수/선택 재검증 O(n²): null 2만 개 100KB 본문 → 130초 이벤트 루프 정지, fieldErrors 상한 없음) 🟡4 ⚪6, 설계 이슈 3(S-1 1969→503, S-2 임시 문구 3개, S-3 root field ''). **수정 필요.** 보고서 `docs/qa/reports/2026-12-02-0-5-b3-http.md`. 이월 Q-1·B2-3·B2-4·R1-1 처리 확인
+- 2026-12-02: B3 재검사 1회차 — 12건 해소 확인(null×20000 130초→24ms, 로거 방어선, no-store 대소문자, CORS 순서 실측). 새 🟡 R1-1: 재검증 캐시(인덱스→*)가 union·refine·튜플 원소별 필수 여부를 섞음(순서 의존) — 상한 50으로 이미 재검증 ≤50회라 캐시 불필요. **통과**(R1-1 수정 권장). 같은 보고서 "재검사 1회차" 절
+- 2026-12-02: B3 재검사 2회차 — R1-1 캐시 제거 확인(4케이스 정상), 1969·1205→503(1205 재시도 대상 아님 — 충돌 없음), 임시 문구·field ''·ko 로캘(입력값 0건 실측)·00-common 5.5 일치. **통과, 재검사 불필요.** 새 ⚪ record 키가 field에 노출, ko 문구 영문 타입명
+- (B3에서 확인 완료 — R1-1 통일, 같은 칸 첫 issue만, 원본 값 기준 REQUIRED 판정 동작) 기존 메모: R1-1 코드 불일치, 같은 칸 중복 fieldErrors(B1 B-2), REQUIRED 판정이 coerce 스키마의 ''/null(→0→too_small)을 원본 값으로 판정하는지
+- 미해결로 추적할 것 (정식 구현 첫 PR에서 재검사): Q-1(B3에서 필터 경로 해소, Nest 내부 로그 경로는 B3-2로 추적), N5(main.ts loadLocalEnv가 ESM import 평가 뒤 실행 — 모듈 최상위 env 읽기 금지), Q-7(풀 설정·기동 확인), Q-12(단위 테스트 DB 차단), M1(drizzle.config가 DB_NAME 오류를 삼킴)
 - 설계 이슈 D-2(교차 학원 참조)·D-3(login_id 대소문자)는 Phase 0~1 스키마 제안서에서 결정 여부 확인
 
 ## 반복되는 문제 유형 (검사 시 우선 확인)
@@ -39,6 +42,9 @@
 - **라이브 영역**: role=status/alert를 내용과 함께 새로 마운트하면 읽히지 않을 수 있음(영역 상시 + 내용 변경이 안전)
 - **문서 상태 표기**: 코드 주석이 "승인됨"을 근거로 드는 문서의 상단 상태가 갱신됐는지
 - 접근성 수정(라이브 영역 지연 등)은 jsdom으로 "영역 먼저" 구조만 확인 가능 → 실제 스크린리더 읽힘은 tester 실기기 시나리오로 넘긴다. 비차단 로드처럼 성능 수정은 크기뿐 아니라 표시 시점·CLS 측정 여부를 확인
+- 라이브러리 기능을 "다시 구현"한 곳은 부모가 가진 보호 장치(예: Nest 파이프 maxErrorMessagesLength)가 빠졌는지 확인 — 입력 크기에 비례하는 반복 작업은 실측(B3-1)
+- 로그 정리를 "예외 필터 한 곳"에 두면 Nest 내부 로그(RouterResponseController 등)가 우회한다 → 로거 단 방어선 여부 확인(B3-2). Express 라우팅은 대소문자 무시 → 경로 문자열 비교 미들웨어는 대문자 경로로 확인(B3-3)
+- 성능 수정에 "캐시·일반화 키"가 들어오면 정확성 회귀(원소별로 다른 결과를 하나로 묶음)를 먼저 의심하고, 상한만으로 이미 경계가 생기는지 확인(B3 R1-1)
 
 ## 검사 방법 메모
 - e2e: Docker MariaDB `127.0.0.1:3307`, 루트 `.env`. `corepack pnpm --filter @academy/api test:e2e`. 실행 전후 `academy_test` 행 수를 `docker exec ... mariadb` 읽기 조회로 비교
@@ -65,3 +71,6 @@
 - 2026-12-02 B2 재검사 1회차: build·typecheck --force(8)·lint --force(5)·test --force(shared 138, api 121)·test:e2e(22, 3회 연속) 통과, e2e 전후 두 DB 0개, drizzle/ 없음. 기동 실패 12가지 실측(형식 오류·포트·쿼리·#·%ZZ·호스트 공백 등) 비밀번호·호스트 0회, 정상 기동 /health 200. drizzle.config tsx 로드로 쿼리 URL 거부 확인. 통과
 - 2026-12-02 0-5 PR A(ui): install(frozen, 경고0)·build 6·typecheck 10·lint 7·test 8(ui 69) 통과. React 19.3.0 1쌍, lockfile 의도 범위, 토큰 값 design-system 전부 일치·컴포넌트 hex/원시 토큰 0. 웹 CSS 180KB(gzip 62KB, @font-face 276)·woff 276개 dist 포함. check-tokens는 이름 오타만 검출(원시 토큰·hex 미검출) 실측. 수정 필요
 - 2026-12-02 PR A 재검사 1회차: 명령 전부 통과(ui 85). check-tokens에 틀린 CSS(hex·rgb·px·원시 토큰·줄바꿈 var·주석/문자열 무시·제품 짝) 실측 통과. 글꼴 CSS 48KB 분리·woff2 92·dist 3.3MB, 개발 서버 ?url 동작 확인. tsconfig Prettier 경고는 b66c44b부터 있던 것
+- 2026-12-02 B3: build 5·typecheck 8·lint·test(api 254, shared 141)·e2e 51 통과. dist를 scratchpad 스크립트로 불러 재검증 경계(du·union·default·refine·transform-pipe·preprocess)·O(n²)·no-store 대소문자·스트리밍 중 오류 로그 실측
+- 2026-12-02 B3 재검사 1회차: 명령 전부 통과(e2e 53). 캐시 오판 4종·상한 성능·로거(스트림·nested·stack 인자)·CORS/no-store/CL 실측
+- 2026-12-02 B3 재검사 2회차: 전체 명령 통과(e2e 54). 캐시 회귀 4케이스·ko 로캘 13 issue 입력값 표식 실측

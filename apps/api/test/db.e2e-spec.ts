@@ -10,7 +10,7 @@ import { inspect } from 'node:util';
 import { type INestApplication, Logger } from '@nestjs/common';
 import { getDrizzleToken } from '@nestjs/drizzle';
 import { Test } from '@nestjs/testing';
-import { DrizzleQueryError, sql } from 'drizzle-orm';
+import { DrizzleQueryError, sql, TransactionRollbackError } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/mysql2';
 import { migrate } from 'drizzle-orm/mysql2/migrator';
 import mysql from 'mysql2/promise';
@@ -25,6 +25,7 @@ import {
   type Database,
   DatabaseConnectionError,
   SESSION_COLLATION,
+  SESSION_MAX_STATEMENT_TIME_SECONDS,
 } from '../src/db/database.js';
 import { getDbErrno, runInTransaction } from '../src/db/transaction.js';
 import { countAppliedMigrations } from './setup/global-setup.js';
@@ -105,6 +106,65 @@ describe('DB 연결 기반 (실제 테스트 DB)', () => {
         literal: 'utf8mb4_uca1400_ai_ci', // 문자열 리터럴도 DB 기준 콜레이션을 따른다
         dbCollation: SESSION_COLLATION, // DB 기본 콜레이션과 같다
       });
+    });
+
+    it('세션 max_statement_time이 10초다 (QA B2-3 사용자 결정, 서버 전역 값과 무관)', async () => {
+      const [rows] = (await db.execute(
+        sql`SELECT @@session.max_statement_time AS session`,
+      )) as unknown as Rows<{ session: number | string }>;
+      expect(Number(rows[0]!.session)).toBe(SESSION_MAX_STATEMENT_TIME_SECONDS);
+    });
+
+    it('max_statement_time은 SELECT만이 아니라 UPDATE·잠금 대기에도 적용되고(1969), 트랜잭션은 그 문장만 실패한다', async () => {
+      // probe 이름 규칙을 지켜야 강제 종료로 남아도 globalSetup이 지운다 (시각을 달리해 교착 probe와 구분)
+      const table = deadlockProbeTableName(process.pid, Date.now() + 1);
+      const pool = createPool(inject('testDatabaseUrl'), { connectionLimit: 2, maxStatementTimeSeconds: 0.5 });
+      const holder = await db.$client.getConnection(); // 앱 풀(10초) 연결로 행 잠금을 잡는다
+      try {
+        await db.execute(sql`CREATE TABLE ${sql.identifier(table)} (id INT PRIMARY KEY, v INT NOT NULL)`);
+        await db.execute(sql`INSERT INTO ${sql.identifier(table)} VALUES (1, 0)`);
+        const short = createDatabase(pool);
+        const errnoOf = async (run: () => Promise<unknown>) => {
+          try {
+            await run();
+            return 'ok';
+          } catch (error) {
+            return getDbErrno(error);
+          }
+        };
+        expect(await errnoOf(() => short.execute(sql`SELECT SLEEP(2)`))).toBe(1969);
+        expect(await errnoOf(() => short.execute(sql`UPDATE ${sql.identifier(table)} SET v = SLEEP(2) WHERE id = 1`))).toBe(1969);
+        // 다른 연결이 행을 잠근 동안의 UPDATE: innodb_lock_wait_timeout(1205)보다 먼저 1969
+        await holder.query('START TRANSACTION');
+        await holder.query(`SELECT * FROM \`${table}\` WHERE id = 1 FOR UPDATE`);
+        expect(await errnoOf(() => short.execute(sql`UPDATE ${sql.identifier(table)} SET v = 9 WHERE id = 1`))).toBe(1969);
+        await holder.query('ROLLBACK');
+        // 트랜잭션 안: 시간 초과 문장만 실패하고, 트랜잭션은 열린 채 앞 문장 결과가 보인다
+        let observed: { timedOut: unknown; n: number; open: number } | undefined;
+        await short
+          .transaction(async (tx) => {
+            await tx.execute(sql`INSERT INTO ${sql.identifier(table)} VALUES (2, 0)`);
+            const timedOut = await errnoOf(() => tx.execute(sql`SELECT SLEEP(2)`));
+            const [rows] = (await tx.execute(
+              sql`SELECT COUNT(*) AS n, @@in_transaction AS open FROM ${sql.identifier(table)} WHERE id = 2`,
+            )) as unknown as Rows<{ n: number; open: number }>;
+            observed = { timedOut, n: Number(rows[0]!.n), open: Number(rows[0]!.open) };
+            tx.rollback(); // 확인만 하고 되돌린다 (TransactionRollbackError로 끝남)
+          })
+          .catch((error: unknown) => {
+            if (!(error instanceof TransactionRollbackError)) throw error;
+          });
+        expect(observed).toEqual({ timedOut: 1969, n: 1, open: 1 });
+        const [after] = (await db.execute(
+          sql`SELECT COUNT(*) AS n FROM ${sql.identifier(table)} WHERE id = 2`,
+        )) as unknown as Rows<{ n: number }>;
+        expect(Number(after[0]!.n)).toBe(0); // 롤백됨
+      } finally {
+        await holder.query('ROLLBACK').catch(() => undefined);
+        holder.release();
+        await db.execute(sql`DROP TABLE IF EXISTS ${sql.identifier(table)}`);
+        await pool.end();
+      }
     });
 
     it('한글·이모지(4바이트)가 연결을 거쳐 그대로 왕복한다', async () => {

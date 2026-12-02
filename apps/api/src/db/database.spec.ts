@@ -11,6 +11,7 @@ import {
   createPool,
   DatabaseConnectionError,
   POOL_DEFAULTS,
+  SESSION_MAX_STATEMENT_TIME_SECONDS,
   SESSION_SETTINGS_SQL,
   type SessionConnection,
   verifyConnection,
@@ -20,6 +21,10 @@ import {
 const UNREACHABLE_URL = 'mysql://u:secret-pw@127.0.0.1:1/none_test';
 
 describe('createDatabase', () => {
+  it.each([-1, 31_536_001, Number.NaN])('maxStatementTimeSeconds 범위 밖(%d) → 풀을 만들지 않고 TypeError', (value) => {
+    expect(() => createPool('mysql://u:p@127.0.0.1:1/none_test', { maxStatementTimeSeconds: value })).toThrow(TypeError);
+  });
+
   it('풀을 클라이언트로 쓰는 Drizzle 인스턴스를 만든다 (mode 오인식 버그 회귀 방지)', async () => {
     // 풀은 첫 쿼리 전까지 접속하지 않으므로 DB 없이 확인 가능
     const pool = createPool('mysql://u:p@127.0.0.1:1/none_test');
@@ -197,13 +202,19 @@ describe('applySessionSettings (Q-9)', () => {
     vi.restoreAllMocks();
   });
 
-  it('SET NAMES utf8mb4 COLLATE utf8mb4_uca1400_ai_ci + time_zone(파라미터)을 한 문장으로 실행하고, 성공하면 연결을 유지한다', () => {
-    expect(SESSION_SETTINGS_SQL).toBe('SET NAMES utf8mb4 COLLATE utf8mb4_uca1400_ai_ci, time_zone = ?');
+  const settings = (timeZone: string) => ({ timeZone, maxStatementTimeSeconds: SESSION_MAX_STATEMENT_TIME_SECONDS });
+
+  it('SET NAMES utf8mb4 COLLATE utf8mb4_uca1400_ai_ci + time_zone·max_statement_time(파라미터)을 한 문장으로 실행하고, 성공하면 연결을 유지한다', () => {
+    expect(SESSION_SETTINGS_SQL).toBe(
+      'SET NAMES utf8mb4 COLLATE utf8mb4_uca1400_ai_ci, time_zone = ?, max_statement_time = ?',
+    );
+    // QA B2-3 사용자 결정: 10초
+    expect(SESSION_MAX_STATEMENT_TIME_SECONDS).toBe(10);
     const errorLog = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const { connection, query, destroy } = fakeConnection(null);
-    applySessionSettings(connection, '+00:00');
+    applySessionSettings(connection, settings('+00:00'));
     expect(query).toHaveBeenCalledTimes(1);
-    expect(query).toHaveBeenCalledWith(SESSION_SETTINGS_SQL, ['+00:00'], expect.any(Function));
+    expect(query).toHaveBeenCalledWith(SESSION_SETTINGS_SQL, ['+00:00', 10], expect.any(Function));
     expect(destroy).not.toHaveBeenCalled();
     expect(errorLog).not.toHaveBeenCalled();
   });
@@ -215,7 +226,7 @@ describe('applySessionSettings (Q-9)', () => {
       code: 'ER_UNKNOWN_TIME_ZONE',
     });
     const { connection, destroy } = fakeConnection(err);
-    applySessionSettings(connection, 'secret-value');
+    applySessionSettings(connection, settings('secret-value'));
     expect(destroy).toHaveBeenCalledTimes(1);
     expect(errorLog).toHaveBeenCalledTimes(1);
     const message = String(errorLog.mock.calls[0]![0]);
@@ -232,10 +243,10 @@ describe('applySessionSettings (Q-9)', () => {
     });
     const { connection } = fakeConnection(err);
     const onError = vi.fn();
-    applySessionSettings(connection, 'secret-value', onError);
+    applySessionSettings(connection, settings('secret-value'), onError);
     expect(onError).toHaveBeenCalledExactlyOnceWith({ errno: 1298, code: 'ER_UNKNOWN_TIME_ZONE' });
     const ok = fakeConnection(null);
-    applySessionSettings(ok.connection, '+00:00', onError);
+    applySessionSettings(ok.connection, settings('+00:00'), onError);
     expect(onError).toHaveBeenCalledTimes(1);
   });
 });

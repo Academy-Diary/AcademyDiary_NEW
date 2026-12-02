@@ -48,12 +48,27 @@ describe('positiveIntParam / IdParamSchema', () => {
     const code = (input: unknown) => IdParamSchema.safeParse(input).error?.issues[0]?.code;
     expect(code('0x1F')).toBe('invalid_format');
     expect(code('')).toBe('invalid_format');
+    expect(code('-0')).toBe('invalid_format');
+    expect(code('+1')).toBe('invalid_format');
+    expect(code('01')).toBe('invalid_format');
     expect(code(true)).toBe('invalid_type');
     expect(code(null)).toBe('invalid_type');
     expect(code(1.5)).toBe('invalid_type');
     expect(code(0)).toBe('too_small');
     expect(code('9007199254740992')).toBe('too_big');
     expect(code(2 ** 53)).toBe('too_big');
+  });
+
+  // B1 이월 R1-1: 같은 값이 문자열(쿼리)·number(validateSearch) 어느 쪽으로 와도 같은 코드
+  it.each([
+    ['0', 0],
+    ['-1', -1],
+    ['-25', -25],
+  ] as const)('0 이하는 문자열 %j·number %d 모두 too_small', (asString, asNumber) => {
+    const code = (input: unknown) => IdParamSchema.safeParse(input).error?.issues[0]?.code;
+    expect(code(asString)).toBe('too_small');
+    expect(code(asNumber)).toBe('too_small');
+    expect(code(asString)).toBe(code(asNumber));
   });
 
   it('max 옵션', () => {
