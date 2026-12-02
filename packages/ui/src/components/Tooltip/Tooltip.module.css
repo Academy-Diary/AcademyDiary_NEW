@@ -1,0 +1,36 @@
+/* design-system 7.17 툴팁: neutral-800 배경, 흰 글자 13px */
+.tooltip {
+  z-index: var(--z-tooltip);
+  max-width: var(--tooltip-max-width);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-inverse);
+  color: var(--color-text-inverse);
+  font-size: var(--text-caption-size);
+  line-height: var(--text-caption-line);
+}
+
+.tooltip[data-entering] {
+  animation: tooltip-in var(--duration-fast) var(--ease-standard);
+}
+
+.arrow svg {
+  display: block;
+  fill: var(--color-bg-inverse);
+}
+
+.tooltip[data-placement='bottom'] .arrow svg {
+  transform: rotate(180deg);
+}
+.tooltip[data-placement='left'] .arrow svg {
+  transform: rotate(-90deg);
+}
+.tooltip[data-placement='right'] .arrow svg {
+  transform: rotate(90deg);
+}
+
+@keyframes tooltip-in {
+  from {
+    opacity: 0;
+  }
+}

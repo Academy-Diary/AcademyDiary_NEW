@@ -1,0 +1,105 @@
+/*
+ * design-system 7.9 바텀시트: 폭 100%, 최대 높이 90%, 위 모서리 radius-xl, shadow-xl, z-modal.
+ * 열고 닫는 움직임(스크롤 기반 스와이프)은 React Aria Sheet가 인라인 스타일로 처리한다.
+ */
+.overlay {
+  z-index: var(--z-modal);
+}
+
+.backdrop {
+  background: var(--color-bg-overlay);
+}
+
+.sheet {
+  width: 100%;
+  max-height: 90dvh;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0;
+  background: var(--color-bg-surface);
+  box-shadow: var(--shadow-xl);
+}
+
+.content {
+  display: flex;
+  flex-direction: column;
+  max-height: 90dvh;
+  padding-top: var(--space-3);
+  outline: none;
+}
+
+.handle {
+  flex: none;
+  width: 2.25rem;
+  height: 0.25rem;
+  margin: 0 auto var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--color-sheet-handle);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3) var(--space-3) var(--space-6);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-h2-size);
+  line-height: var(--text-h2-line);
+  font-weight: var(--text-h2-weight);
+}
+
+.close {
+  display: grid;
+  place-items: center;
+  flex: none;
+  /* 닫기(X) 44×44 (7.9) */
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-icon-button-fg);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.close > svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.close[data-pressed] {
+  background: var(--color-icon-button-pressed);
+}
+
+.close[data-focus-visible] {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* 펼쳐진 상태에서만 본문 스크롤 (부분 노출 상태에서 끌면 시트가 움직이게) */
+.body {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  /* 하단 안전 영역은 시트의 맨 아래 요소 한 곳에만 (7.9) — 하단 버튼이 없으면 본문 아래 */
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.content[data-has-footer] .body {
+  padding-bottom: 0;
+}
+
+.sheet[data-expanded] .body {
+  overflow: auto;
+}
+
+.footer {
+  flex: none;
+  padding: var(--space-4) var(--space-6) calc(var(--space-4) + env(safe-area-inset-bottom));
+  background: var(--color-bg-surface);
+  box-shadow: var(--shadow-lg);
+}

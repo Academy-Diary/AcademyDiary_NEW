@@ -1,0 +1,149 @@
+/* design-system 7.1 버튼 + 7장 공통 상태(hover·pressed·focus-visible·disabled·loading) */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  min-height: var(--button-height-md);
+  padding: 0 var(--button-padding-x-md);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font-family: inherit;
+  font-size: var(--button-font-size-md);
+  font-weight: var(--font-weight-semibold);
+  line-height: var(--text-label-line);
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-color var(--duration-fast) var(--ease-standard),
+    border-color var(--duration-fast) var(--ease-standard);
+}
+
+.button[data-size='sm'] {
+  min-height: var(--button-height-sm);
+  padding: 0 var(--button-padding-x-sm);
+  font-size: var(--button-font-size-sm);
+}
+
+.button[data-size='lg'] {
+  min-height: var(--button-height-lg);
+  padding: 0 var(--button-padding-x-lg);
+  font-size: var(--button-font-size-lg);
+}
+
+.button[data-full-width] {
+  width: 100%;
+}
+
+.button[data-focus-visible] {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.button[data-pending] {
+  cursor: progress;
+}
+
+/* loading 가능한 버튼: 기본 / 진행 두 내용을 같은 칸에 겹친다 (7.1 폭 고정) */
+.layers {
+  display: inline-grid;
+  max-width: 100%;
+}
+
+.layer {
+  grid-area: 1 / 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+.layer:not([data-active]) {
+  visibility: hidden;
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+}
+
+.icon > svg {
+  width: var(--button-icon-size);
+  height: var(--button-icon-size);
+}
+
+/* ---------- 변형 ---------- */
+.button[data-variant='primary'] {
+  background: var(--color-action-primary);
+  color: var(--color-action-primary-fg);
+}
+.button[data-variant='primary'][data-pressed] {
+  background: var(--color-action-primary-pressed);
+}
+
+.button[data-variant='secondary'] {
+  background: var(--color-action-secondary-bg);
+  border-color: var(--color-action-secondary-border);
+  color: var(--color-text-primary);
+}
+.button[data-variant='secondary'][data-pressed] {
+  background: var(--color-action-secondary-pressed);
+}
+
+.button[data-variant='tertiary'] {
+  background: transparent;
+  color: var(--color-action-tertiary-fg);
+}
+.button[data-variant='tertiary'][data-pressed] {
+  background: var(--color-action-tertiary-pressed);
+}
+
+.button[data-variant='danger'] {
+  background: var(--color-action-danger);
+  color: var(--color-action-primary-fg);
+}
+.button[data-variant='danger'][data-pressed] {
+  background: var(--color-action-danger-pressed);
+}
+
+.button[data-variant='danger-outline'] {
+  background: var(--color-action-secondary-bg);
+  border-color: var(--color-action-danger-outline-fg);
+  color: var(--color-action-danger-outline-fg);
+}
+.button[data-variant='danger-outline'][data-pressed] {
+  background: var(--color-action-danger-outline-pressed);
+}
+
+/* hover는 마우스가 있는 기기(웹)에서만 — 모바일은 터치 후 hover가 남는 문제 (7장 공통 상태) */
+@media (hover: hover) {
+  .button[data-variant='primary'][data-hovered]:not([data-pressed]) {
+    background: var(--color-action-primary-hover);
+  }
+  .button[data-variant='secondary'][data-hovered]:not([data-pressed]) {
+    background: var(--color-action-secondary-hover);
+  }
+  .button[data-variant='tertiary'][data-hovered]:not([data-pressed]) {
+    background: var(--color-action-tertiary-hover);
+  }
+  .button[data-variant='danger'][data-hovered]:not([data-pressed]) {
+    background: var(--color-action-danger-hover);
+  }
+  .button[data-variant='danger-outline'][data-hovered]:not([data-pressed]) {
+    background: var(--color-action-danger-outline-hover);
+  }
+}
+
+/* ---------- disabled (모든 변형 공통) ---------- */
+.button[data-disabled] {
+  background: var(--color-disabled-bg);
+  border-color: var(--color-disabled-border);
+  color: var(--color-text-disabled);
+  cursor: not-allowed;
+}
+.button[data-variant='tertiary'][data-disabled] {
+  background: transparent;
+  border-color: transparent;
+}

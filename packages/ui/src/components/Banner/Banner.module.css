@@ -1,0 +1,107 @@
+/* design-system 7.11: 의미색 50 배경 + 왼쪽 아이콘(500) + 글자(700) + 선택적 동작, radius-lg */
+.banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-lg);
+  font-size: var(--text-body-sm-size);
+  line-height: var(--text-body-sm-line);
+}
+
+.banner[data-tone='info'] {
+  background: var(--color-status-info-bg);
+  color: var(--color-status-info-fg);
+  --banner-icon: var(--color-status-info-icon);
+}
+.banner[data-tone='success'] {
+  background: var(--color-status-success-bg);
+  color: var(--color-status-success-fg);
+  --banner-icon: var(--color-status-success-icon);
+}
+.banner[data-tone='warning'] {
+  background: var(--color-status-warning-bg);
+  color: var(--color-status-warning-fg);
+  --banner-icon: var(--color-status-warning-icon);
+}
+.banner[data-tone='danger'] {
+  background: var(--color-status-danger-bg);
+  color: var(--color-status-danger-fg);
+  --banner-icon: var(--color-status-danger-icon);
+}
+
+.icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--banner-icon);
+}
+
+.icon > svg {
+  width: 1.25rem;
+  height: 1.25rem;
+}
+
+.body {
+  flex: 1;
+  min-width: 0;
+}
+
+.details {
+  margin-top: var(--space-2);
+}
+
+.action {
+  flex: none;
+  margin-left: auto;
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+}
+
+.dismiss {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex: none;
+  /* 보이는 크기 28 (7.11) — 배너 높이를 키우지 않게 위아래로 겹쳐 둔다 */
+  width: var(--inline-button-size);
+  height: var(--inline-button-size);
+  margin: calc(var(--space-2) * -1) calc(var(--space-3) * -1) calc(var(--space-2) * -1) 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 누르는 영역: 웹 28, 모바일 44 (8장 — 보이는 크기와 터치 영역은 따로) */
+.dismiss::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, var(--inline-button-hit-size));
+  height: max(100%, var(--inline-button-hit-size));
+  transform: translate(-50%, -50%);
+}
+
+.dismiss > svg {
+  width: 1rem;
+  height: 1rem;
+}
+
+.dismiss[data-pressed] {
+  background: var(--color-icon-button-pressed);
+}
+
+@media (hover: hover) {
+  .dismiss[data-hovered]:not([data-pressed]) {
+    background: var(--color-icon-button-hover);
+  }
+}
+
+.dismiss[data-focus-visible] {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: var(--focus-ring-offset);
+}

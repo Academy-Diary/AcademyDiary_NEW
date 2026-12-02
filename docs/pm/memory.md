@@ -49,3 +49,4 @@
 - 2026-12-02: PR #5 병합(603db87). Phase 0~1 스키마 제안 U1~U13 추천안 승인. 요구사항에 이메일 6자리 코드·초기화 후 변경 강제·휴대폰 중복 허용·약관/개인정보 동의 버전 기록(U12) 추가, CLAUDE.md에 seed 경로·ERD v1.1. 다음: 0-5 앱 골격 계획
 - 2026-12-02: 0-5 계획 승인(②), B1 shared 구현·QA 통과(재검사 1회), D-1 십진수만 허용. 디자인 0-5 확인 6건 반영. 이월: R1-1 '0' 오류 코드 통일은 B3, shared lint는 B5, Android 뒤로가기 설계는 C 전, MEMBERSHIP_INACTIVE state는 1-1
 - 2026-12-02: DB 풀 수치 사용자 확정 — connectionLimit 10, queueLimit 100, connectTimeout 10s, maxIdle 2, idleTimeout 60s, keepAlive 10s, multipleStatements false. 쿼리 시간 제한은 B3에서 결정
+- 2026-12-02: PR #8(B2) 병합 5d5210a. 쿼리 시간 제한 10초 결정(적용 범위 backend 확인 중). frontend A QA 통과(재검사 1회), 글꼴 가변 dynamic subset·woff2·비차단 로드, CLAUDE.md에 packages/ui·.tsx 예외

@@ -1,0 +1,112 @@
+/*
+ * design-system 7.12: neutral-800 배경, 흰 글자, radius-md, shadow-lg, 최대 2줄, 동작 1개.
+ * 위치: 아래 가운데. 하단 여백은 제품 토큰 --toast-offset-bottom(웹 24 / 모바일 12).
+ * 셸 밖 모바일 웹(대체 탭 바)처럼 위치가 달라지면 앱이 이 변수를 덮어쓴다.
+ */
+.region {
+  position: fixed;
+  left: 50%;
+  bottom: var(--toast-offset-bottom);
+  z-index: var(--z-toast);
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: calc(100vw - var(--space-6) * 2);
+  pointer-events: none;
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: var(--space-5);
+  max-width: var(--toast-max-width);
+  padding: var(--space-4) var(--space-5);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-inverse);
+  color: var(--color-text-inverse);
+  box-shadow: var(--shadow-lg);
+  font-size: var(--text-body-sm-size);
+  line-height: var(--text-body-sm-line);
+  pointer-events: auto;
+  animation: toast-in var(--duration-base) var(--ease-standard);
+}
+
+.toast[data-tone='danger'] {
+  background: var(--color-toast-danger-bg);
+}
+
+.message {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+.action {
+  position: relative;
+  flex: none;
+  margin-left: auto;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--color-toast-action-fg);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 누르는 영역: 웹은 보이는 크기, 모바일 44×44 이상 (8장) */
+.action::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: max(100%, var(--inline-button-hit-size));
+  height: max(100%, var(--inline-button-hit-size));
+  transform: translate(-50%, -50%);
+}
+
+.action[data-pressed] {
+  background: var(--color-on-inverse-pressed);
+}
+
+@media (hover: hover) {
+  .action[data-hovered]:not([data-pressed]) {
+    background: var(--color-on-inverse-hover);
+  }
+}
+
+/* danger 토스트: 흰 글자 + 밑줄로 동작임을 표시 (brand-200은 danger-700 위 대비 미달 — 3.3·7.12) */
+.toast[data-tone='danger'] .action {
+  color: var(--color-toast-danger-action-fg);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.action[data-focus-visible] {
+  /* 진한 배경 위에서는 흰색 외곽선 (8장) */
+  outline: var(--focus-ring-width) solid var(--color-text-inverse);
+  outline-offset: var(--focus-ring-offset);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--space-3));
+  }
+}
+
+/* 5.5: 이동은 끄고 투명도 변화만 */
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation-name: toast-fade;
+  }
+}
+
+@keyframes toast-fade {
+  from {
+    opacity: 0;
+  }
+}

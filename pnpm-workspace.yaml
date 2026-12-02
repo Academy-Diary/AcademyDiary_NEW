@@ -1,11 +1,35 @@
 packages:
-  - "apps/*"
-  - "packages/*"
+  - 'apps/*'
+  - 'packages/*'
 
 # 워크스페이스 전체에서 버전을 하나로 맞출 의존성 (각 package.json에서 "catalog:"로 참조)
 # - zod: shared 검증 스키마를 api·web·mobile-web이 같은 사본으로 쓰기 위해 (docs/backend/api/00-common.md 11.2, Q7)
+# - 프론트(web·mobile-web·packages/ui): 두 곳 이상이 같이 쓰는 외부 패키지 (docs/frontend/plans/0-5-app-skeleton.md 2.3)
+#   - apps/mobile(Expo)은 제외: expo install·expo-doctor가 package.json의 버전 문자열을 직접 읽는다
 catalog:
   zod: 4.6.7
+  # React는 Expo SDK 58이 고정한 버전과 정확히 같게 둔다 → hoisted 설치에서 React 사본 1개 (0-5 Q4 결정)
+  # Expo SDK를 올릴 때 node_modules/expo/bundledNativeModules.json 값으로 함께 올린다.
+  # 19.3.1은 react-server-dom-* 보안 패치(GHSA-xqc2-xf4c-x3h3)라 SPA와 무관 → 업데이트 알림은 무시 (plans 9.1)
+  react: 19.3.0
+  react-dom: 19.3.0
+  '@types/react': ^19.3.3
+  '@types/react-dom': ^19.3.0
+  '@types/node': ^24.19.4
+  # TypeScript 7은 컴파일러 API가 없어 도구가 깨진다 → 6 고정 (CLAUDE.md)
+  typescript: ~6.0.3
+  vite: ^8.4.0
+  '@vitejs/plugin-react': ^6.3.0
+  oxlint: ^1.96.0
+  # 테스트: vitest는 api와 같은 4.1.x (frontend-stack Q3). jsdom 30 이상은 node ^24.15 요구 → 29.1.1 (0-5 Q2 결정)
+  vitest: ~4.1.12
+  jsdom: 29.1.1
+  '@testing-library/react': ^16.3.3
+  '@testing-library/dom': ^10.4.2
+  '@testing-library/user-event': ^14.6.13
+  # jest-dom 8은 peer vitest >=5 → vitest 4.1에서는 7.0.1
+  '@testing-library/jest-dom': ^7.0.1
+  lucide-react: ^1.85.0
 
 # 설치 스크립트 실행을 허용할 의존성
 onlyBuiltDependencies:

@@ -1,0 +1,9 @@
+/*
+ * Pretendard 가변 글꼴 dynamic subset (design-system 4.1 — 자체 호스팅, 외부 CDN 없음)
+ * - 한 벌(글자 범위별 92조각)이 쓰는 굵기 400·600·700을 모두 그린다. woff2만 들어 있다(woff 폴백 없음).
+ * - font-display: swap — 글꼴이 오기 전에는 시스템 글꼴로 먼저 보인다.
+ * - 이 파일은 앱 CSS와 합치지 말고 렌더를 막지 않게 따로 불러온다:
+ *   앱에서 `import fontsHref from '@academy/ui/fonts.css?url'` 후 `loadFontStylesheet(fontsHref)`.
+ * 라이선스: SIL Open Font License 1.1 — 전문은 @academy/ui의 LICENSE-Pretendard.txt (앱 빌드 결과에도 복사)
+ */
+@import 'pretendard/dist/web/variable/pretendardvariable-dynamic-subset.css';

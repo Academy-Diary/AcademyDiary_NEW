@@ -1,0 +1,86 @@
+/*
+ * 기본 CSS — tokens.css + tokens-web.css(또는 tokens-mobile.css) 다음에 불러온다.
+ * 기준: design-system 4.1(글꼴·keep-all·tabular-nums), 5.5(reduced-motion), 7장 공통 상태(focus-visible), 8장
+ */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  /* 글자 크기는 브라우저·OS 설정을 따른다(루트 font-size를 고정하지 않음, 4.2 🔧 rem) */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+  /* 두 번 탭 확대만 막는다(버튼 연타 오동작 방지). 두 손가락 확대·스크롤은 그대로 (8장, 사용자 결정 Q9).
+     touch-action은 조상 값과 겹쳐 적용되므로 루트 한 곳에 두면 페이지 전체에 걸린다 */
+  touch-action: manipulation;
+}
+
+body {
+  margin: 0;
+  font-family: var(--font-family-base);
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-line);
+  font-weight: var(--text-body-weight);
+  color: var(--color-text-primary);
+  background: var(--color-bg-page);
+  /* 한글은 어절 단위 줄바꿈 (4.1) */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6,
+p {
+  margin: 0;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+a {
+  color: var(--color-text-link);
+}
+
+/* 키보드 포커스에서만 2px 외곽선 + 2px 간격. 절대 제거하지 않는다 (7장 공통 상태, 8장) */
+:focus-visible {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* 표·금액·시간·점수 숫자 자리 맞춤 (4.1) */
+.u-tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* 화면에는 보이지 않고 스크린리더만 읽는 글자 */
+.u-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* 5.5: 움직임 줄이기 설정이면 부드러운 스크롤을 끈다(컴포넌트별 이동 애니메이션은 각 CSS에서 끔) */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

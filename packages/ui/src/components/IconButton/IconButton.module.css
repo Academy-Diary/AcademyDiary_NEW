@@ -1,0 +1,54 @@
+/* 아이콘 버튼: 웹 40×40 / 모바일 44×44 (--icon-button-size), 아이콘 24 */
+.button {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: var(--icon-button-size);
+  height: var(--icon-button-size);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--color-icon-button-fg);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color var(--duration-fast) var(--ease-standard);
+}
+
+.icon {
+  display: inline-flex;
+}
+
+.icon > svg {
+  width: 1.5rem;
+  height: 1.5rem;
+}
+
+.badge {
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  display: inline-flex;
+  pointer-events: none;
+}
+
+.button[data-pressed] {
+  background: var(--color-icon-button-pressed);
+}
+
+@media (hover: hover) {
+  .button[data-hovered]:not([data-pressed]) {
+    background: var(--color-icon-button-hover);
+  }
+}
+
+.button[data-focus-visible] {
+  outline: var(--focus-ring-width) solid var(--color-border-focus);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.button[data-disabled] {
+  color: var(--color-text-disabled);
+  cursor: not-allowed;
+}
