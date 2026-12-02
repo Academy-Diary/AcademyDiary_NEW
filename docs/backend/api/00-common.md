@@ -1,6 +1,6 @@
 # 00. 공통 API 규칙 (Phase 0-3)
 
-> 문서 상태: 승인됨 (2026-12-01) · 담당: backend · 작성: 2026-12-01
+> 문서 상태: 승인됨 (2026-12-01, 개정 승인 2026-12-02) · 담당: backend · 작성: 2026-12-01
 > 기준: `CLAUDE.md`, `docs/pm/requirements.md`(승인됨), `docs/pm/roadmap.md`(0-3 행), `docs/dba/erd.md`(v1.0), `docs/backend/decisions/orm.md`(Drizzle 확정), `docs/frontend/decisions/frontend-stack.md`(승인됨 — 3.4·6.3·11.2), `docs/designer/design-system.md`(승인됨 — 6.1·6.4·7.15·7.16·9.3), `docs/designer/screens/00-layout.md`(승인됨 — 2.3·3.3·4장)
 > 이 문서는 **모든 기능 명세가 따르는 규칙**만 정한다. 인증 엔드포인트의 요청·응답 세부(필드 목록, 비밀번호 규칙 등)는 Phase 1-1 `docs/backend/api/01-auth.md`에서 확정한다. 여기서는 1-1이 지켜야 할 계약(토큰 형태·저장 위치·오류 코드·화면 분기 방식)을 정한다.
 > 표기: ✅ 확정 규칙 · ☑️ 사용자 결정(2026-12-01, 18장 Q번호) · 🔎 확인 필요(정식 구현 첫 PR에서 실측)
@@ -148,7 +148,7 @@
 | `code` | **화면 분기·처리의 유일한 기준.** UPPER_SNAKE, `@academy/shared`의 `ErrorCode` 상수에 등록된 값만 |
 | `message` | 한국어 해요체 **기본 문구**(design-system 9.3). 프론트는 `code`별 문구가 있으면 그것을, 없으면 이 값을 보여준다. 기술 용어·SQL·스택·입력값을 절대 넣지 않는다 |
 | `requestId` | 15장. 모든 에러에 포함 |
-| `fieldErrors` | 입력 칸에 붙일 에러가 있을 때만. `field`는 요청 본문 기준 **점 경로**(배열은 인덱스). `code`는 5.4 필드 코드 |
+| `fieldErrors` | 입력 칸에 붙일 에러가 있을 때만. `field`는 요청 본문 기준 **점 경로**(배열은 인덱스). `code`는 5.4 필드 코드. 경로 변수·단일 쿼리 키는 그 이름. **본문이 없거나 객체가 아닐 때, 객체 전체에 걸린 검사(refine)일 때는 `field: ''`** — 프론트는 특정 칸이 아니라 **폼 상단 배너**로 표시한다(사용자 승인 2026-12-02). 한 칸에 1개, 최대 50개 |
 | (추가 정보) | 필요한 기능만 `details` 객체를 명세에 정의(예: 재시도 가능 시각). 기본은 없음 |
 
 - 비교: RFC 9457 Problem Details(`type`·`title`·`detail`·`instance` + 확장 필드)도 검토했다. 표준이지만 `type` URI를 실제로 운용할 계획이 없고, 프론트가 쓰는 건 `code`·`fieldErrors`·`requestId`뿐이라 더 단순한 평면 형식으로 결정했다(Q5).
@@ -167,7 +167,7 @@
 | 429 | 요청 제한 | `RATE_LIMITED` (+ `Retry-After` 헤더, 초) | 폼 에러 "잠시 후 다시 시도해 주세요" |
 | 500 | 처리하지 못한 서버 오류 | `INTERNAL_ERROR` | **L-S3a** / 동작 실패 배너 |
 | 502 | 외부 서비스 실패(AI·토스·Expo Push 응답 오류) | `UPSTREAM_ERROR` | L-S3a 문구 |
-| 503 | DB 연결 불가·점검 | `SERVICE_UNAVAILABLE` | L-S3a |
+| 503 | DB 연결 불가·점검, **DB 쿼리 시간 초과(10초)**·잠금 대기 초과 (5.5) | `SERVICE_UNAVAILABLE` | L-S3a |
 
 - **다른 학원 리소스는 403이 아니라 404**: 존재 여부를 알려주지 않는다(ID 추측 방지). 같은 학원 안에서 권한만 없는 경우에만 403.
 - 422는 쓰지 않는다(400 = 형식, 409 = 상태·규칙으로 충분).
@@ -187,7 +187,7 @@
 | `AUTH_INVALID_CREDENTIALS` | 401 | 로그인 실패 (아이디·비밀번호 중 무엇이 틀렸는지 구분하지 않음, 탈퇴 계정 포함) | 아이디 또는 비밀번호가 맞지 않아요. 다시 확인해 주세요. |
 | `AUTH_REFRESH_INVALID` | 401 | refresh 없음·모름·만료 | 로그인이 만료됐어요. 다시 로그인해 주세요. |
 | `AUTH_REFRESH_REUSED` | 401 | 이미 쓴 refresh 재사용(유예 시간 밖) → 세션 전체 폐기 | 로그인이 만료됐어요. 다시 로그인해 주세요. |
-| `AUTH_REFRESH_CONCURRENT` | 409 | 유예 시간 안의 동시 재발급(7.4) — 프론트는 잠깐 뒤 재발급 1회 재시도 | (표시 안 함) |
+| `AUTH_REFRESH_CONCURRENT` | 409 | 유예 시간 안의 동시 재발급(7.4) — 프론트는 잠깐 뒤 재발급 1회 재시도 | 잠시 후 다시 시도해 주세요. (임시 — 화면에 표시하지 않음, 1-1 인증 설계 때 designer 확정) |
 | `FORBIDDEN` | 403 | 역할상 권한 없음 → L-S4 | 이 화면을 볼 수 있는 권한이 없어요. |
 | `CSRF_REJECTED` | 403 | 다른 출처의 상태 변경 요청 거부(7.7, Nest 내장 CSRF 보호) → 동작 실패 배너(전체 화면 아님). 2026-12-02 추가(0-5 계획 Q4) | 요청을 처리하지 못했어요. 페이지를 새로고침한 뒤 다시 시도해 주세요. |
 | `ACADEMY_NOT_SELECTED` | 403 | 토큰에 활성 학원 없음 | 이용할 학원을 선택해 주세요. |
@@ -200,8 +200,8 @@
 | `CONSENT_PENDING` | 403 | `user.status = PENDING_CONSENT` → L-S5c | 보호자 동의를 기다리고 있어요. |
 | `NOT_FOUND` | 404 | | 찾을 수 없는 항목이에요. |
 | `STATE_CONFLICT` | 409 | 일반 상태 충돌(기능 코드가 따로 없을 때) | 이미 처리되었거나 상태가 바뀌었어요. 새로고침 후 다시 시도해 주세요. |
-| `IDEMPOTENCY_KEY_REUSED` | 409 | 13장 | |
-| `IDEMPOTENCY_IN_PROGRESS` | 409 | 13장 | |
+| `IDEMPOTENCY_KEY_REUSED` | 409 | 13장 | 이미 처리되었거나 상태가 바뀌었어요. 새로고침 후 다시 시도해 주세요. (임시, 1-1 인증 설계 때 designer 확정) |
+| `IDEMPOTENCY_IN_PROGRESS` | 409 | 13장 | 요청을 처리하고 있어요. 잠시 후 다시 시도해 주세요. (임시, 1-1 인증 설계 때 designer 확정) |
 | `PAYLOAD_TOO_LARGE` | 413 | | 파일이 너무 커요. |
 | `RATE_LIMITED` | 429 | | 요청이 많아 잠시 막혔어요. 잠시 후 다시 시도해 주세요. |
 | `INTERNAL_ERROR` | 500 | | 일시적인 문제로 처리하지 못했어요. 잠시 후 다시 시도해 주세요. |
@@ -223,6 +223,18 @@
 | `INVALID` | 그 밖 | |
 
 - 변환은 api의 `exceptionFactory`(11.3) 한 곳에서 한다. Zod issue 코드 이름은 🔎 구현 때 Zod 4.6 타입으로 다시 확인.
+- 스키마가 문구를 지정하지 않은 issue는 Zod **한국어 기본 문구**(`z.config(z.locales.ko())`, api `configureApp`에서 호출 — shared는 호출하지 않음)로 나간다. 기본 문구에는 입력값이 들어가지 않는다(사용자 승인 2026-12-02).
+
+### 5.5 DB 오류 → 응답 · 쿼리 시간 제한 (사용자 승인 2026-12-02, 0-5 B3)
+| DB 상황 | 응답 |
+|---|---|
+| 연결 불가(접속 거부·시간 초과·끊김, 연결 수 초과 1040·1203, 서버 종료 1053·연결 끊김 1927, 풀 대기열 초과·풀 종료) | 503 `SERVICE_UNAVAILABLE` |
+| **쿼리 시간 초과** errno 1969(`max_statement_time` 10초) · **잠금 대기 초과** errno 1205 | 503 `SERVICE_UNAVAILABLE` |
+| 서비스가 처리하지 않은 그 밖 DB 오류(1062 중복 등) | 500 `INTERNAL_ERROR` |
+
+- **쿼리 시간 제한**: 앱 연결마다 `SET … max_statement_time = 10`(초). MariaDB에서는 SELECT만이 아니라 **모든 문장**(INSERT·UPDATE·DELETE·DDL, 행·메타데이터 잠금 대기 포함)에 적용되고, **저장 프로시저 안의 문장만 제외**된다. 트랜잭션은 시간을 넘긴 그 문장만 실패한다(앱은 롤백). (MySQL의 `max_execution_time`이 SELECT 전용)
+- **적용 범위는 앱 풀 연결만**: 세션 변수라 마이그레이션(drizzle-kit)·테스트 준비·DBA 수동 작업 연결에는 적용되지 않는다. 한 문장만 더 오래 걸려야 하면 `SET STATEMENT max_statement_time = N FOR <문장>`.
+- 로그에는 errno·code·sqlState만 남긴다(15.3).
 
 ---
 
@@ -655,3 +667,4 @@ packages/shared/src/
 | 2026-12-01 | 승인 (Q1~Q12) |
 | 2026-12-02 | **D-1 사용자 결정**: 정수 쿼리·경로 변수는 십진수 숫자열(`^[1-9][0-9]*$`) 또는 양의 안전 정수 number만 허용(3장·9.2). 기존 `z.coerce.number()` 표기 대체 — `0x1F`·`1e2`·공백·`true`·배열이 통과하던 문제 해소 |
 | 2026-12-02 | **0-5 B1 구현 반영**(QA B1 D-2): 5.3에 `CSRF_REJECTED` 행 추가·5.2 CSRF 구분 확정(0-5 계획 Q4), 9.3 커서 형식(base64url 문자, 1~500자), 10장 응답 시점 Zod `precision: 3`·TIME 확인 결과, 12장 `domain/` 파일 배치(`account.ts`·`academy.ts`·`index.ts`). 18.1에 `MEMBERSHIP_INACTIVE` ↔ `state` 대응(1-1 이월) 추가 |
+| 2026-12-02 | **사용자 승인 반영 (0-5 B3)**: 5.1 `field: ''`(본문 없음·객체 전체 검사 → 폼 상단 배너)·fieldErrors 최대 50개, 5.2 503에 DB 쿼리 시간 초과(10초)·잠금 대기 초과, 5.3 멱등 키 2개·`AUTH_REFRESH_CONCURRENT` 임시 문구(1-1 인증 설계 때 designer 확정), 5.4 Zod 한국어 기본 문구(`z.locales.ko()`), 5.5 신설(DB 오류 → 응답, `max_statement_time` 10초·적용 범위) |

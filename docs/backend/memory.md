@@ -13,6 +13,7 @@
 - **0-5 공통 기반 구현 계획 승인됨 (2026-12-02, ② 계획 승인, Q1~Q11 모두 추천안)**: `docs/backend/plans/0-5-common-infra.md` 10.1 결정 기록. PR B1(shared) → B2(DB: Q-9·Q-7·M1·N5) → B3(HTTP: 접두사·요청 ID·예외 필터 Q-1·검증 파이프·직렬화) → B4(보안·throttler·AppConfig) → B5(test:e2e·Q-12·Q-14·schema 검사)
 - **B1 구현 완료(미커밋, 브랜치 `feat/0-5-b1-shared`)**: 루트 `pnpm-workspace.yaml` 기본 catalog `zod: 4.6.7`(frontend가 react 등 같은 catalog에 추가 예정), shared `zod: catalog:`·`sideEffects: false`·`./domain` 하위 진입점·vitest 테스트(`test/`, src 밖), domain ENUM 6개(account.ts·academy.ts), `api/common`(error-codes·error·datetime·params·pagination·session). build·typecheck·lint·test 통과
 - **B2 구현 완료(미커밋, 브랜치 `feat/0-5-b2-db`, main b66c44b 기준)**: Q-9 `SESSION_SETTINGS_SQL`(`SET NAMES utf8mb4 COLLATE utf8mb4_uca1400_ai_ci, time_zone = ?`, `applySessionTimeZone`→`applySessionSettings`), Q-7 `POOL_DEFAULTS`(connectionLimit 10·maxIdle 2·queueLimit 100·connectTimeout 10s·idleTimeout 60s·keepAlive 10s·multipleStatements false, `buildPoolOptions`) + `verifyConnection`/`connectDatabase`(기동 시 `SELECT 1`, 실패 시 풀 닫고 `DatabaseConnectionError`(errno·code만, cause 없음) → Nest 종료 코드 1), M1 `MissingDatabaseConfigError`·`isMissingDatabaseConfigError`·`DB_CONFIG_MISSING`(env.ts), N5 `src/load-env.ts`(main.ts 첫 import). DBA의 `drizzle.config.ts` M1 수정 대기
+- **B3 구현 완료(미커밋, 브랜치 `feat/0-5-b3-http`, main 5d5210a 기준)**: `src/app.setup.ts`(`configureApp`: app.use 요청 컨텍스트→no-store→JSON 전용 검사, `/api/v1` 접두사(health 제외), 전역 `AllExceptionsFilter`·`AppValidationPipe`·`StandardSchemaSerializerInterceptor` / `initApp`: init 뒤 접두사 밖 404 평면 처리기), `src/common/{request-context,logging,errors,validation,http}/**`, `main.ts`(AppLogger·configureApp·initApp, CORS는 configureApp 뒤 — B4에서 이동), `db/database.ts` 세션 SET에 `max_statement_time = 10`, shared `positiveIntParam` R1-1(`'0'`·`'-1'` 문자열도 too_small), api `zod: catalog:` 추가(테스트 컨트롤러·spec용). e2e `test/support/test-app.ts`(createTestApp·captureOutput·TestController), `test/common-infra.e2e-spec.ts`. 단위 254·shared 141·e2e 51 통과
 - main `9e45d3f` 기준: DBA Phase 0~1 스키마 제안서 승인(2026-12-02), ERD v1.1. 스키마 TS·마이그레이션은 아직 없음(① account_core는 1-1 설계 승인 후)
 
 ## 결정 사항 (승인됨)
@@ -38,6 +39,8 @@
 - 테스트 임시 테이블 접두사는 `test/setup/test-database-url.ts` 상수로 공유. information_schema LIKE는 `ESCAPE '!'` 명시(sql_mode 무관) + 정규식으로 재확인 후 DROP
 
 ## 조사에서 알게 된 사실 (2026-11-30 기준)
+- (2026-12-02 B3 실측) **MariaDB `max_statement_time`은 SELECT만이 아니라 모든 문장**(INSERT…SELECT·UPDATE·DELETE·ALTER 메타데이터 잠금 대기·행 잠금 대기)에 적용, 저장 프로시저 안 문장만 제외(공식 문서). errno 1969, sqlState 70100, mysql2에 code 이름 없음. 트랜잭션은 그 문장만 실패하고 열린 채 남음. `DO SLEEP(n)`은 오류 없이 중단. 세션 변수라 migrate·globalSetup 연결은 영향 없음. "SELECT만"은 MySQL `max_execution_time`
+- (2026-12-02 B3 실측) Express body-parser 오류는 Nest 12 ExpressAdapter `mapException`이 HttpException(cause=원본)으로 바꿔 전역 필터에 온다. `app.use()`는 init 전 호출 시 본문 파서보다 앞. 접두사 밖 없는 경로는 Nest 404 처리가 없어 Express HTML 404 → init 뒤 처리기 필요. Nest 접두사 404 라우터의 route.path는 `*path`. ALS는 본문 파싱 뒤 핸들러까지 유지됨(Node 24). `DrizzleQueryError`는 name이 'Error'(생성자 이름으로 판별)
 - (2026-12-01) 설치된 Nest 12.6.3: `StandardSchemaValidationPipe`(@Body/@Query/@Param `{schema}`, 전역 등록 시 schema 있는 파라미터만), `StandardSchemaSerializerInterceptor`, 쿠키 내장(`@Cookies`, `httpAdapter.setCookie` — maxAge **초**, cookie-parser 불필요), `app.enableCsrfProtection({trustedOrigins})`(Fetch Metadata, CORS 출처 자동 신뢰 안 함 → same-site 교차 출처도 trustedOrigins 필요), `app.useSecurityHeaders()`, ConsoleLogger `json`. 요청 ID 기능은 없음
 - (2026-12-02) zod 4.6.7 tarball: issue 코드 11종 확인(00-common 5.4와 일치), `z.iso.time({precision:-1})` = HH:mm만, **Standard Schema validate는 옵션을 안 받고 issue에서 `input`을 제거** → REQUIRED 판정은 파이프가 원본 값을 path로 조회해야 함
 - (2026-12-02) Nest CSRF 거부 = `ForbiddenException` + 메시지 2종(전용 클래스 없음). 직렬화 실패 = 일반 Error('Serialization failed: …'). schema는 ROUTE_ARGS_METADATA에 저장
@@ -61,18 +64,21 @@
 - [x] D-1 = A(2026-12-02): `positiveIntParam` 헬퍼(십진수 숫자열 `^[1-9][0-9]*$` / 양의 안전 정수 number만, issue 1개, 형식 invalid_format·타입 invalid_type·범위 too_small/too_big). B3: 빈 문자열·null은 원본 값 기준 REQUIRED
 - [ ] N-3(연도 1000 미만 통과, MariaDB DATE 하한 1000-01-01): 기능별 범위 검증으로 처리(1-4 생년월일 등)
 - [ ] B5: shared lint 스크립트(oxlint) 추가
-- [ ] B3 메모: optional 필드에 빈 문자열(`?cursor=`)이 오면 REQUIRED가 아니라 INVALID_FORMAT으로 변환(agy 2)
+- [x] B3: optional 필드 빈 문자열 → INVALID_FORMAT (칸을 지운 입력으로 재검증해 필수/선택 판정)
 - [ ] B1 후속: DBA ENUM 6개 검토, frontend에 export 목록 전달. 🔎 #3(Zod issue·precision -1)·#6(zod 사본 1개, `node_modules/zod` 4.6.7만) B1에서 확인 — frontend zod 추가 후 #6 재확인
 - [x] B2(DB 기반) 구현 (2026-12-02) — DBA `drizzle.config.ts` M1 수정은 같은 브랜치에서 DBA가
-- [ ] **B3로 넘김(QA B2-3)**: 쿼리 시간 제한 — 세션 설정 SQL에 MariaDB `max_statement_time = ?` 추가 검토, 수치는 사용자 결정(QA 의견 10~30초). mysql2 풀에는 대기열 대기 시간 제한 없음
-- [ ] **B3로 넘김(QA B2-4)**: `Queue limit reached.`·`Pool is closed.`(code 없는 일반 Error) → 예외 필터에서 메시지로 판별해 503 `SERVICE_UNAVAILABLE`, 판별 문구 고정 테스트. 기동 시 `DatabaseConnectionError`에 reason 표시도 검토
+- [x] B3(QA B2-3): `max_statement_time = 10`(사용자 결정) 세션 SET에 추가, 1969 → 503 `SERVICE_UNAVAILABLE`(PM 확인 요청). mysql2 풀에는 대기열 대기 시간 제한 없음(그대로)
+- [x] B3(QA B2-4): 풀 문구 3종(`Queue limit reached.`·`Pool is closed.`·`Can't add new command when connection is in closed state`) → 503, mysql2 소스 문구 고정 테스트. (`DatabaseConnectionError` reason 표시는 미착수)
+- [x] B3 사용자 결정(2026-12-02, 모두 추천안): 1969·1205 → 503, 임시 문구 3개(1-1 인증 설계 때 designer 확정), 본문 없음·객체 전체 검사 field `''`(폼 상단 배너), api `configureApp`에서 `z.config(z.locales.ko())`, api zod 의존성 B3에 둠. 00-common 5.1~5.5·변경 이력 반영
+- [ ] B4 메모: CORS는 B3 리뷰 반영으로 이미 `configureApp({ cors })` 안(요청 컨텍스트·no-store 뒤, JSON 전용 검사 앞) — 보안 훅·AppConfig 추가 시 이 순서 유지. `X-Powered-By`는 useSecurityHeaders로 제거, CSRF 판별은 필터에 이미 있음(e2e 실측만). `CORS_ORIGINS` 빈 값·공백 trim은 AppConfig에서
+- [ ] B5 conventions 메모(B3 리뷰): ① 요청 스키마에서 경로를 바꾸는 transform·pipe 금지, refine·transform 부작용(DB 조회 등) 금지(필수/선택 재검증으로 최대 50회 더 실행됨) ② `strictObject`를 쓰면 `unrecognized_keys` 문구 지정(기본 문구에 입력 키 이름) ③ shared 스키마 `error`에 입력값을 쓰는 함수형 문구 금지(직렬화 실패 메시지가 로그에 남음) ④ api `zod`를 dependencies로 둘지(지금은 spec·test만 import, 1-1부터 src 사용 예정) ⑤ 로그 params에 Error를 중첩해 넣지 않는다(AppLogger는 메시지·params 최상위 Error만 요약 — QA R1-C), 오류는 `summarizeErrorForLog()`를 거쳐 넣는다
 - [x] globalSetup·drizzle-kit migrate 연결 SET NAMES 없음 — DBA 판단: DDL 영향 없음(VIEW·TRIGGER 등은 COLLATE 명시), drizzle.config 주석에 기록
 - [x] 풀 수치 확정(사용자 승인 2026-12-02): connectionLimit 10·queueLimit 100·connectTimeout 10s·maxIdle 2·idleTimeout 60s·keepAlive 10s·multipleStatements false — 바꾸지 않는다. `buildPoolOptions`는 maxIdle < connectionLimit 강제(기본 min(2, limit-1), QA R1-2). mysql2 정리 타이머는 1초 고정 주기
 - [ ] 메모(QA R1-6): 세션 설정 실패 기록(`lastSessionSettingsError` WeakMap)은 풀 수명 동안 남는다 → `verifyConnection`을 헬스 체크 등에 재사용하면 다른 원인도 `SESSION_SETTINGS`로 표시될 수 있으니 기록 초기화·시각 비교 필요
 - [ ] 메모(QA R1-4): 실서버(원격 DB·TLS) 이전 시 URL `?ssl=`는 거부됨 → 앱은 `buildPoolOptions`에 `ssl` 옵션, drizzle-kit은 `dbCredentials`를 URL 대신 host/user/password/database/ssl 객체로(DBA 소유)
 - 참고: `packages/shared/dist/index.cjs`는 11-30자 오래된 산출물(git 무시, exports가 가리키지 않음) — 정리 여부 PM 판단
 - [ ] 1-1 메모: 로그인 "실패" 횟수 제한(per loginId)은 throttler 요청 수 제한과 달라 ThrottlerStorage 직접 사용 등 설계 필요. SessionResponse·정규화/형식 규칙(DBA 12.1-2)은 01-auth 명세에
-- [ ] 정식 구현 첫 작업: QA Q-1(예외 필터에서 DrizzleQueryError params 제거, B3), Q-14(B5) — orm.md 부록 C2. Q-7은 B2에서 해소
+- [x] QA Q-1(B3): 예외 필터 + `summarizeErrorForLog`, 1062 회귀 e2e(로그 전체 검사). Q-14는 B5
 - [ ] 코딩 규칙 문서화, turbo에 `test:e2e`(DB 필요) 분리, e2e 격리(TRUNCATE) 검토
 - [x] globalSetup "건너뜀" 경로 실제 실행 확인 (drizzle/ 없음 → `적용할 마이그레이션 없음`, 2026-12-01)
 - [ ] DBA 요청: PoC 임시 ENUM 13개를 shared `domain/`으로 이동(backend 작업, DBA 검토)
@@ -95,3 +101,7 @@
 - 2026-12-02: B2 DB 기반 — Q-9 SET NAMES 훅, Q-7 풀 상한·기동 시 SELECT 1(fail fast), M1 `MissingDatabaseConfigError`(drizzle-kit CJS 로더에서 instanceof·code 모두 동작 실측), N5 `load-env.ts`. 단위 81·e2e 16, `pnpm build && typecheck && lint && test && test:e2e` 통과. 실측 중 drizzle-kit check가 만든 `apps/api/drizzle/meta/_journal.json`은 삭제함
 - 2026-12-02: B2 리뷰 반영(QA B2-1·B2-2·B2-5, agy 1~7) — URL·포트 형식 검증(값 없는 오류), maxIdle 2로 유휴 정리 실제 동작(e2e 대조군 포함), 세션 설정 실패 원인을 `DatabaseConnectionError.stage/errno`에 반영, `multipleStatements:false`, URL 쿼리 거부, loadLocalEnv·import 검사·교착 배리어·풀 동작 테스트 보강. 단위 121·e2e 22(3회 연속), 전체 검증 통과
 - 2026-12-02: B2 재검사 1회차 경미 정리 — R1-1 e2e 주석(타이머 1초 고정), R1-2 maxIdle < connectionLimit 강제·테스트 정정, R1-3 `.env.example` URL 형식 안내. R1-4·R1-6 메모
+- 2026-12-02: B3 HTTP 기반 — 접두사·요청 ID(ALS)·접근 로그(route 패턴)·평면 예외 필터(Q-1 로그 정리, 503 판별)·검증 파이프(REQUIRED/선택 빈 문자열/중복 칸)·직렬화·no-store·JSON 전용 400, max_statement_time 10초(적용 범위 실측: 모든 문장), R1-1 통일. 전체 검증 통과(단위 254·shared 141·e2e 51)
+- 2026-12-02: B3 리뷰 반영(QA B3-1~4·9·11, agy 1~7) — fieldErrors 상한 50(재검증 최대 50회)·재검증 예외는 필수, DB 태그에서 HttpException 제외·코드 형식 판별, AggregateError 순회, AppLogger의 Error 요약·스택 정리, no-store 대소문자 무시, Content-Length 0 판정, 접근 로그 aborted, valueAtPath 자체 속성, 스택 머리 제거, 1053·1927 → 503, CORS를 JSON 전용 검사 앞으로. 단위 269·e2e 53 통과
+- 2026-12-02: B3 재검사 R1-1 — 재검증 캐시(인덱스 `*` 묶음) 제거(원소별 필수 여부가 다른 배열에서 순서 따라 오판), 실제 칸마다 판정. QA 실측 4케이스 회귀 테스트, R1-C는 B5 conventions 메모
+- 2026-12-02: B3 사용자 결정 반영 — 1205도 503, `configureZodLocale()`(configureApp), 00-common 5.1·5.2·5.3·5.4·5.5(신설: DB 오류 → 응답, max_statement_time 적용 범위)·변경 이력

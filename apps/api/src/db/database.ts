@@ -3,8 +3,9 @@
  *
  * 규칙 (docs/dba/changes/2026-11-30-orm-review.md 조건 C1~C7, docs/dba/changes/2026-11-30-poc-drizzle.md §8)
  * - 접속 정보(URL)는 `env.ts`의 `resolveDatabaseUrl()`로 만든다 (환경변수 규칙은 env.ts 한 곳).
- * - 세션 설정: 새 연결마다 `SET NAMES utf8mb4 COLLATE utf8mb4_uca1400_ai_ci, time_zone = '+00:00'`
- *   (서버 설정에 의존하지 않음. DATETIME = UTC, 연결 콜레이션 = DB 기본 콜레이션 — DBA 제안서 10.1 Q-9).
+ * - 세션 설정: 새 연결마다 `SET NAMES utf8mb4 COLLATE utf8mb4_uca1400_ai_ci, time_zone = '+00:00', max_statement_time = 10`
+ *   (서버 설정에 의존하지 않음. DATETIME = UTC, 연결 콜레이션 = DB 기본 콜레이션 — DBA 제안서 10.1 Q-9,
+ *   문장 실행 시간 상한 10초 — QA B2-3, 사용자 결정 2026-12-02).
  *   실패하면 연결을 버리고 errno·code만 로그로 남긴다(쿼리 파라미터·접속 정보는 로그에 넣지 않는다).
  * - 풀: 대기열 상한·접속 타임아웃·유휴 연결 정리·keep-alive·다중 문장 금지를 명시한다(QA Q-7, B2-2).
  *   URL 쿼리 문자열은 거부한다(드라이버 옵션을 바꿀 수 없게, `assertDatabaseUrlFormat`).
@@ -41,7 +42,29 @@ export const SESSION_COLLATION = 'utf8mb4_uca1400_ai_ci';
  * 새 연결마다 실행하는 세션 설정 SQL. 문자 집합·콜레이션은 고정 상수(식별자라 파라미터로 넘길 수 없음),
  * 시간대만 파라미터로 넘긴다. 한 문장으로 보내 왕복을 늘리지 않는다.
  */
-export const SESSION_SETTINGS_SQL = `SET NAMES ${SESSION_CHARSET} COLLATE ${SESSION_COLLATION}, time_zone = ?`;
+export const SESSION_SETTINGS_SQL = `SET NAMES ${SESSION_CHARSET} COLLATE ${SESSION_COLLATION}, time_zone = ?, max_statement_time = ?`;
+
+/**
+ * 문장 하나의 실행 시간 상한(초) — QA B2-3, 사용자 결정 10초(2026-12-02). 이 풀(앱 연결)에만 적용된다.
+ *
+ * MariaDB `max_statement_time` 적용 범위 (MariaDB 11.8.10 실측 2026-12-02 + 공식 문서 "Server System Variables"·"Aborting Statements"):
+ * - **SELECT만이 아니라 모든 문장**: SELECT·INSERT(…SELECT)·UPDATE·DELETE·DDL(ALTER의 메타데이터 잠금 대기 포함)이 모두 1초 설정에서
+ *   errno 1969(ER_STATEMENT_TIMEOUT, SQLSTATE 70100)로 중단됐다. **행 잠금 대기도 포함** → `innodb_lock_wait_timeout`(기본 50초)보다
+ *   먼저 1969가 난다(1205 대신). 저장 프로시저 안의 문장은 제외(문서). (SELECT만 제한하는 것은 MySQL의 `max_execution_time`)
+ * - 트랜잭션: **그 문장만** 중단되고 트랜잭션은 열린 채 남는다(이전 문장 결과 유지, `@@in_transaction` = 1).
+ *   `runInTransaction`은 오류를 다시 던지므로 Drizzle이 ROLLBACK한다. 1969는 재시도 대상이 아니다.
+ * - 세션 변수라 이 풀의 연결에만 적용 → drizzle-kit migrate·e2e globalSetup(별도 연결, SET 없음)·DBA 수동 작업은 영향 없음.
+ *   개별 문장에서 늘려야 하면 `SET STATEMENT max_statement_time = N FOR <문장>`(실측: 0으로 무제한 동작 확인).
+ * - 응답: 예외 필터가 1969를 503 `SERVICE_UNAVAILABLE`로 바꾼다(common/errors/db-error.ts).
+ */
+export const SESSION_MAX_STATEMENT_TIME_SECONDS = 10;
+
+/** 새 연결마다 적용하는 세션 값 */
+export interface SessionSettings {
+  timeZone: string;
+  /** 초 단위, 0 = 제한 없음 (MariaDB 범위 0~31536000) */
+  maxStatementTimeSeconds: number;
+}
 
 /**
  * 풀 기본값 (QA Q-7·B2-2). 구성원 100명 이하 학원, API 프로세스 1개 기준.
@@ -77,6 +100,8 @@ export interface CreatePoolOptions {
   idleTimeout?: number;
   /** 테스트에서 연결 훅 동작을 확인할 때만 바꾼다 */
   timeZone?: string;
+  /** 테스트에서 시간 초과 동작을 확인할 때만 바꾼다 (기본 10초) */
+  maxStatementTimeSeconds?: number;
 }
 
 /** 풀 수치 옵션은 양의 정수만 (0은 mysql2에서 "무제한"·"없음"이 되므로 거부) */
@@ -92,7 +117,10 @@ function positiveInt(name: string, value: number): number {
  * URL 형식은 `assertDatabaseUrlFormat`으로 검사한다: 쿼리 문자열이 없으므로 URL이 아래 옵션을 덮어쓰지 못한다.
  * 형식 오류는 URL을 담지 않은 오류로 던진다(mysql2가 `new URL()`의 `ERR_INVALID_URL`(input에 원문)을 던지기 전에).
  */
-export function buildPoolOptions(url: string, options: Omit<CreatePoolOptions, 'timeZone'> = {}): mysql.PoolOptions {
+export function buildPoolOptions(
+  url: string,
+  options: Omit<CreatePoolOptions, 'timeZone' | 'maxStatementTimeSeconds'> = {},
+): mysql.PoolOptions {
   assertDatabaseUrlFormat(url);
   const connectionLimit = positiveInt('connectionLimit', options.connectionLimit ?? POOL_DEFAULTS.connectionLimit);
   // mysql2는 maxIdle < connectionLimit일 때만 유휴 정리 타이머를 켠다 → 항상 이 조건을 지킨다(QA R1-2).
@@ -126,8 +154,12 @@ export interface ErrorTags {
 const lastSessionSettingsError = new WeakMap<object, ErrorTags>();
 
 export function createPool(url: string, options: CreatePoolOptions = {}): mysql.Pool {
-  const timeZone = options.timeZone ?? SESSION_TIME_ZONE;
-  const poolOptions = buildPoolOptions(url, options);
+  const { timeZone = SESSION_TIME_ZONE, maxStatementTimeSeconds = SESSION_MAX_STATEMENT_TIME_SECONDS, ...poolTuning } = options;
+  if (typeof maxStatementTimeSeconds !== 'number' || !(maxStatementTimeSeconds >= 0 && maxStatementTimeSeconds <= 31_536_000)) {
+    throw new TypeError('maxStatementTimeSeconds는 0~31536000 사이의 숫자여야 합니다');
+  }
+  const settings: SessionSettings = { timeZone, maxStatementTimeSeconds };
+  const poolOptions = buildPoolOptions(url, poolTuning);
   let pool: mysql.Pool;
   try {
     pool = mysql.createPool(poolOptions);
@@ -139,7 +171,7 @@ export function createPool(url: string, options: CreatePoolOptions = {}): mysql.
   // 실제로는 콜백형 core 연결을 넘긴다(lib/base/pool.js) → core API로 호출한다.
   // 연결을 넘겨주기 전에 동기로 실행되므로 이 SET이 그 연결의 첫 명령으로 큐에 들어간다.
   pool.on('connection', (connection) => {
-    applySessionSettings(connection as unknown as SessionConnection, timeZone, (tags) => {
+    applySessionSettings(connection as unknown as SessionConnection, settings, (tags) => {
       lastSessionSettingsError.set(pool, tags);
     });
   });
@@ -167,10 +199,11 @@ function errorTags(err: unknown): ErrorTags {
  */
 export function applySessionSettings(
   connection: SessionConnection,
-  timeZone: string,
+  settings: SessionSettings,
   onError?: (tags: ErrorTags) => void,
 ): void {
-  connection.query(SESSION_SETTINGS_SQL, [timeZone], (err: (Error & { errno?: number; code?: string }) | null) => {
+  const params = [settings.timeZone, settings.maxStatementTimeSeconds];
+  connection.query(SESSION_SETTINGS_SQL, params, (err: (Error & { errno?: number; code?: string }) | null) => {
     if (err) {
       const tags = errorTags(err);
       logger.error(
@@ -197,7 +230,7 @@ export class DatabaseConnectionError extends Error {
     readonly code: string | undefined,
     readonly stage: DatabaseConnectionStage = 'CONNECT',
   ) {
-    const what = stage === 'SESSION_SETTINGS' ? '세션 설정(SET NAMES·time_zone)' : '접속 확인(SELECT 1)';
+    const what = stage === 'SESSION_SETTINGS' ? '세션 설정(SET NAMES·time_zone·max_statement_time)' : '접속 확인(SELECT 1)';
     super(
       `DB ${what}에 실패했습니다 (errno=${errno ?? 'unknown'}, code=${code ?? 'unknown'}). ` +
         (stage === 'SESSION_SETTINGS'

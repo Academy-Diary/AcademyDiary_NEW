@@ -50,3 +50,4 @@
 - 2026-12-02: 0-5 계획 승인(②), B1 shared 구현·QA 통과(재검사 1회), D-1 십진수만 허용. 디자인 0-5 확인 6건 반영. 이월: R1-1 '0' 오류 코드 통일은 B3, shared lint는 B5, Android 뒤로가기 설계는 C 전, MEMBERSHIP_INACTIVE state는 1-1
 - 2026-12-02: DB 풀 수치 사용자 확정 — connectionLimit 10, queueLimit 100, connectTimeout 10s, maxIdle 2, idleTimeout 60s, keepAlive 10s, multipleStatements false. 쿼리 시간 제한은 B3에서 결정
 - 2026-12-02: PR #8(B2) 병합 5d5210a. 쿼리 시간 제한 10초 결정(적용 범위 backend 확인 중). frontend A QA 통과(재검사 1회), 글꼴 가변 dynamic subset·woff2·비차단 로드, CLAUDE.md에 packages/ui·.tsx 예외
+- 2026-12-02: PR #9(frontend A) 병합 cf4f6bd(사용자 직접). B3 사용자 결정: 1969·1205→503, 임시 문구 3개(1-1 확정), field '' 정의, z.locales.ko 적용. B3 QA 재검사 2회차 통과
