@@ -112,3 +112,4 @@
 - 2026-12-02: B3 사용자 결정 반영 — 1205도 503, `configureZodLocale()`(configureApp), 00-common 5.1·5.2·5.3·5.4·5.5(신설: DB 오류 → 응답, max_statement_time 적용 범위)·변경 이력
 - 2026-12-02: B4 보안 기반 — AppConfig(Zod), 보안 헤더·CSRF(trustedOrigins=CORS 목록)·CORS 허용/노출 헤더, throttler(경로별 가드, 수치 없는 기본 throttler), e2e 14건. 실측: 보안 훅 거부는 전역 필터 경유(CSRF 🔎 종결, 계획 9장 #4 갱신), cors 패키지는 비허용 출처에도 Allow-Credentials·Expose-Headers를 붙임(Allow-Origin 없음 → 무해)
 - 2026-12-03: B4 리뷰 반영(agy #1·#3·#4, QA Y1·Y2·W3) — production CORS 필수, 출처 `@`·포트 0 거부, configureApp 재검증, PORT 자릿수 제한, 오류 위치 번호. 문서: 00-common 7.8·14·18.1·20, 계획 4.2·4.4·4.5·5(B5)·9 #1. agy #2·Y3은 B5, S-1·W7·W2는 1-1로. 단위 308·e2e 68 통과
+- 2026-12-03: QA 0-5 B-web B-3 — issue-to-field-error.spec의 벽시계 기준(2초) 성능 테스트를 작업량 기준(재검증 횟수 = 50 정확히·issue 읽기 ≤ MAX_ISSUES_SCANNED, 계수 래퍼·Proxy)으로 교체 + 같은 칸 2만 issue 케이스 추가. 상한 제거 변이 2종 모두 실패 확인. 병렬 pnpm test 3회 연속 통과(단위 309), e2e 68

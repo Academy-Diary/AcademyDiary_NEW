@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import {
   MAX_FIELD_ERRORS,
+  MAX_ISSUES_SCANNED,
   fieldCodeOfIssue,
   fieldName,
   issuesToFieldErrors,
@@ -117,19 +118,66 @@ describe('issuesToFieldErrors', () => {
 });
 
 describe('상한·재검증 재사용 (QA B3-1)', () => {
-  it('[null × 20000](약 100KB) — 2초 안, fieldErrors ≤ 50, 재검증 50회 이하', async () => {
+  /**
+   * 큰 입력의 성능 회귀(O(n²))를 벽시계 대신 **일의 양**으로 검사한다 — 병렬 `pnpm test`의 CPU 경쟁에 흔들리지 않게(QA 0-5 B-web B-3).
+   * 비용 = (읽은 issue 수) + (재검증 횟수 × 입력 크기). 상한이 지켜지면 입력이 커져도 입력 크기 × 50 이하다.
+   * - 재검증(`validate`) 호출 ≤ MAX_FIELD_ERRORS: 상한이 깨지면 [null × 20000]에서 20000회 = O(n²)
+   * - issues 원소 읽기 ≤ MAX_ISSUES_SCANNED: 중복 칸 건너뛰기가 전체 issue를 돌면 상한이 없다
+   */
+  function countingIssues(issues: readonly StandardIssue[]) {
+    let reads = 0;
+    const proxy = new Proxy(issues as StandardIssue[], {
+      get(target, key, receiver) {
+        if (typeof key === 'string' && /^\d+$/.test(key)) reads += 1;
+        return Reflect.get(target, key, receiver);
+      },
+    });
+    return { proxy, reads: () => reads };
+  }
+
+  /**
+   * 재검증 횟수를 세는 스키마 래퍼. `vi.spyOn`은 결과(issue 2만 개짜리)를 모두 보관해 회귀 시 메모리가 터지므로 쓰지 않는다.
+   * 상한을 넘으면 즉시 던져(변환기는 "필수"로 처리) 회귀가 있어도 테스트가 빨리 끝나고 횟수 검사로 실패한다.
+   */
+  function countingSchema(schema: StandardSchema) {
+    let calls = 0;
+    const counted: StandardSchema = {
+      '~standard': {
+        ...schema['~standard'],
+        validate: (value: unknown) => {
+          calls += 1;
+          if (calls > MAX_FIELD_ERRORS) throw new Error('재검증 상한 초과');
+          return schema['~standard'].validate(value);
+        },
+      },
+    };
+    return { schema: counted, calls: () => calls };
+  }
+
+  it('[null × 20000](약 100KB) — fieldErrors 50개, 재검증 정확히 50회, issue 읽기 상한 (시간 대신 작업량)', async () => {
     const Tags = z.object({ tags: z.array(z.string()) });
-    const validate = vi.spyOn(Tags['~standard'], 'validate');
     const input = { tags: Array.from({ length: 20_000 }, () => null) };
     const result = await Tags['~standard'].validate(input);
-    validate.mockClear();
-    const started = performance.now();
-    const errors = await issuesToFieldErrors(result.issues!, { schema: Tags, input });
-    const elapsed = performance.now() - started;
-    expect(elapsed).toBeLessThan(2_000);
+    expect(result.issues).toHaveLength(20_000);
+    const schema = countingSchema(Tags);
+    const issues = countingIssues(result.issues!);
+    const errors = await issuesToFieldErrors(issues.proxy, { schema: schema.schema, input });
     expect(errors).toHaveLength(MAX_FIELD_ERRORS);
     expect(errors[0]).toMatchObject({ field: 'tags.0', code: 'REQUIRED' });
-    expect(validate.mock.calls.length).toBeLessThanOrEqual(MAX_FIELD_ERRORS);
+    // 칸마다 한 번(새 칸을 넣을 때만) — 50을 넘으면 입력 크기에 비례해 늘어난 것
+    expect(schema.calls()).toBe(MAX_FIELD_ERRORS);
+    expect(issues.reads()).toBeLessThanOrEqual(MAX_ISSUES_SCANNED);
+  });
+
+  it('같은 칸 issue 20000개 — 읽기는 MAX_ISSUES_SCANNED에서 멈추고 재검증은 1회', async () => {
+    const Name = z.object({ name: z.string() });
+    const one = (await Name['~standard'].validate({ name: null })).issues![0]!;
+    const schema = countingSchema(Name);
+    const issues = countingIssues(Array.from({ length: 20_000 }, () => one));
+    const errors = await issuesToFieldErrors(issues.proxy, { schema: schema.schema, input: { name: null } });
+    expect(errors).toEqual([expect.objectContaining({ field: 'name', code: 'REQUIRED' })]);
+    expect(schema.calls()).toBe(1);
+    expect(issues.reads()).toBeLessThanOrEqual(MAX_ISSUES_SCANNED);
   });
 
   it('서로 다른 칸이 많아도 fieldErrors는 50개까지', async () => {
