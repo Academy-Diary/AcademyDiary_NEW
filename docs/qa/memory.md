@@ -10,6 +10,9 @@
 - 2026-12-02: B2 재검사 1회차 — B2-1·B2-2·B2-5·agy 2~7 해소, 새 🟡 R1-1(e2e 주석 타이머 주기) R1-2(connectionLimit≤2면 maxIdle=limit로 유휴 정리 꺼짐) R1-3(.env.example 쿼리 불가 안내) ⚪ R1-4(URL 쿼리 거부 → drizzle-kit generate·check도 실패, 실서버 TLS는 ssl 옵션·dbCredentials 객체 필요). **통과.** 같은 보고서 "재검사 1회차" 절
 - 2026-12-02: 0-5 frontend PR A(worktree agent-a71f3bb0aae8a391c) 검사 — 블로커0 주요2(A-1 brand-outline 배지 점선→설계 실선, A-2 Banner 닫기 28px<모바일 44) 경미9 참고6, 설계 확인 4. **수정 필요.** 보고서 `docs/qa/reports/2026-12-02-0-5-a-ui.md`
 - 2026-12-02: PR A 재검사 1회차 — 13건 모두 확인, **통과** (🟡1 R1-A watch CSS 전체 삭제 후 복사, ⚪6). B-1(test:e2e·Playwright) PM 결정 대기, 설계 확인 Z-1~Z-4(Pretendard Variable 표기, on-inverse 흰색 투명도, 비색상 토큰 이름 등록, 웹뷰 확대 허용). 보고서 같은 파일 "재검사 1회차" 절
+- 2026-12-03: 0-5 frontend PR B(worktree fe-b, `feat/0-5-b-web` 미커밋) 검사 — 🔴0 🟠3(B-1 시작 단계 오류가 `_app` defaultErrorComponent로 전체 화면 틀·main·h1 없이 표시, B-2 재발급 403 CSRF가 7.15.2와 다름(시작=로그인 화면이어야 함 → L-S3a/L-S4), B-3 api 2초 성능 테스트가 병렬 `pnpm test` 3회 중 2회 실패) 🟡11 ⚪6, 설계 이슈 6(D-1 학원 반려 소속 표시, D-2 L-S6b 다른 학원 선택 조건, D-3 새로고침 실패 안내, D-4 비운영자 /admin, D-5 상태 아이콘, D-6 사용 중 CSRF 배너 범위). **수정 필요.** 보고서 `docs/qa/reports/2026-12-03-0-5-b-web.md`
+- 2026-12-03: PR B 재검사 1회차 — B-1·B-2·B-4~B-15·agy 4건 해소 확인(탐침 P1~P12 재실행, 빌드 MSW 0건). B-3은 PR #11 `8254ab7`(병합 후 병렬 `pnpm test` 확인 필요). 새 ⚪ R1-1 web tsconfig Prettier, R1-2 사용 중 재발급 403 뒤 옛 토큰 남아 다시 시도 반복(1-1), R1-3 재조회 실패 시 세션 요청 4회, R1-4 승인 계획 문서에 구현 기록 추가(turbo "PM 결정" 확인 필요). **통과.** 같은 보고서 "재검사 1회차" 절
+- PR C·1-1 때 확인: B-3 병합 후 병렬 test, R1-2(사용 중 재발급 거부 배너·토큰 정리), D-1~D-5 designer 확정 반영, B-14 실기기 읽힘, N-2 Web Locks 대기
 - PR B·C 검사 때 확인: 로딩 라이브 영역(B-3), IconButton 툴팁 기본값(B-6), turbo test:e2e·Playwright 계산 스타일 비교(B-1), 글꼴 CSS 크기 결정(B-8), expo-doctor(react-dom 선언)
 - 2026-12-02: 0-5 backend B3(HTTP 기반, 메인 폴더 feat/0-5-b3-http) 검사 — 🟠1(B3-1 필수/선택 재검증 O(n²): null 2만 개 100KB 본문 → 130초 이벤트 루프 정지, fieldErrors 상한 없음) 🟡4 ⚪6, 설계 이슈 3(S-1 1969→503, S-2 임시 문구 3개, S-3 root field ''). **수정 필요.** 보고서 `docs/qa/reports/2026-12-02-0-5-b3-http.md`. 이월 Q-1·B2-3·B2-4·R1-1 처리 확인
 - 2026-12-02: B3 재검사 1회차 — 12건 해소 확인(null×20000 130초→24ms, 로거 방어선, no-store 대소문자, CORS 순서 실측). 새 🟡 R1-1: 재검증 캐시(인덱스→*)가 union·refine·튜플 원소별 필수 여부를 섞음(순서 의존) — 상한 50으로 이미 재검증 ≤50회라 캐시 불필요. **통과**(R1-1 수정 권장). 같은 보고서 "재검사 1회차" 절
@@ -22,6 +25,13 @@
 - 설계 이슈 D-2(교차 학원 참조)·D-3(login_id 대소문자)는 Phase 0~1 스키마 제안서에서 결정 여부 확인
 
 ## 반복되는 문제 유형 (검사 시 우선 확인)
+- **TanStack Router 오류 위치**: 레이아웃 경로(`_app` 등) `beforeLoad` 오류는 root `errorComponent`가 아니라 그 경로의 오류 컴포넌트(`defaultErrorComponent`)가 그린다 → "시작 단계 전체 화면" 의도가 빠지기 쉽다. 시작 오류 시나리오를 브라우저로 열어 틀·main·h1 확인
+- **리다이렉트 쌍방 조건**: A→B, B→A 리다이렉트 조건이 서로 여집합인지(잘못된 데이터에서 "Too many redirects")
+- **스크롤 컨테이너가 window가 아닐 때**: 라우터 scrollRestoration·스크롤 그림자가 안쪽 컨테이너를 놓침
+- **fetch 시간 초과 신호가 본문 읽기에도 걸림**: 본문 읽기 실패를 NetworkError로만 바꾸면 시간 초과가 오분류
+- **`path.join(dir, outDir)`**: outDir이 절대 경로면 잘못 이어 붙음 → `resolve`
+- **벽시계 기준 성능 테스트**: turbo 병렬 실행에서 불안정 — 작업 수가 늘면 다른 패키지 테스트가 깨질 수 있음. 기본 병렬과 `--concurrency=1`을 모두 여러 번 실행
+- 승인 문서의 하위 절(예: design-system 7.15.2 CSRF)이 계획서에 언급되지 않아 구현에서 빠지는지 — 계획서만이 아니라 디자인 문서 "0-5 확인 반영" 항목 전체를 대조
 - **DB 오류 로그의 개인정보**: Drizzle `DrizzleQueryError` 메시지에 `params` 값이 들어간다. 전역 예외 필터가 params를 제거하는지 매번 확인
 - **트랜잭션 헬퍼 우회/중첩**: 직접 `db.transaction` 호출, `runInTransaction(tx, ...)` 중첩, 콜백 안 외부 부수효과(푸시 등)
 - **학원 경계**: FK만으로는 다른 학원 소속 참조를 막지 못함 → 서비스에서 academy_id 일치 검증하는지 확인 (설계 이슈 D-2 결정 대기)
@@ -55,6 +65,9 @@
 - **레이트 리밋 키**: `req.ip`가 프록시(Vite·실서버) 뒤에서 하나로 묶이는지, trust proxy 설정 시 XFF 위조 우회 여부
 
 ## 검사 방법 메모
+- **web 탐침 테스트(제품 폴더 밖)**: scratchpad에 `node_modules` → 저장소 루트 심볼릭 링크, vitest 설정을 scratchpad에 두고 `root`=scratchpad, `server.fs.allow`=[저장소, scratchpad], `setupFiles`=`apps/web/src/test/setup.ts`. 제품 파일 import는 절대 경로, `@academy/app-core/mocks`는 `packages/app-core/dist/mocks/index.js` 절대 경로(스크래치에서 workspace 이름 해석 안 됨). `--silent=false --reporter=verbose`로 console 확인. node 환경 탐침은 setupFiles 없는 별도 설정(web setup이 window 사용)
+- **브라우저 실측**: `apps/web`에서 `pnpm exec vite --mode mock --port 5191 --strictPort`(백그라운드) → `node <scratch>/x.mjs`에서 `<repo>/node_modules/playwright/index.mjs`의 chromium. 끝나면 `pkill -f "vite --mode mock --port 5191"`
+- Node 24는 `navigator.locks`가 있어 Web Locks 탭 간 직렬화를 실제 잠금으로 단위 검증 가능(가짜 fetch에 공유 쿠키 변수로 회전·409 흉내)
 - e2e: Docker MariaDB `127.0.0.1:3307`, 루트 `.env`. `corepack pnpm --filter @academy/api test:e2e`. 실행 전후 `academy_test` 행 수를 `docker exec ... mariadb` 읽기 조회로 비교
 - 타입 가설 검증은 스크래치 폴더에 파일 만들고 절대 경로 import로 `tsc` (제품 폴더에 파일 쓰지 않기)
 - 테스트 DB 안전장치(`_test` 접미사 + 로컬 호스트): mysql2 3.24.6 parseUrl은 host·port·database·user·password를 쿼리 파라미터로 덮어쓰지 않음 → URL 쿼리 우회 불가 확인됨
@@ -86,3 +99,5 @@
 - 2026-12-02 B3 재검사 2회차: 전체 명령 통과(e2e 54). 캐시 회귀 4케이스·ko 로캘 13 issue 입력값 표식 실측
 - 2026-12-02~03 0-5 B4: typecheck --force 10·lint --force 7·test(api 292, shared 141, ui 88)·e2e 68(2회)·build 통과, e2e 전후 두 DB 0개. 설정 오류 7종 값 노출 0·exit 1, CSRF 경계 10종·XFF/대소문자/끝 슬래시 throttle 우회 불가, 실서버 설정 반영 확인. 통과
 - 2026-12-03 B4 재검사 1회차: typecheck --force 10·lint --force 7(오류 0)·test(api 308)·e2e 68(2회)·build 통과, 전후 두 DB 0개. 설정 오류 8종 실서버 실측 SECRET 0회·exit 1, 정규화 출처 CORS/CSRF 정상. 서버 종료는 PID로(SIGTERM 시 exit 143은 Nest 종료 훅의 재신호 — 정상). 통과
+- 2026-12-03 0-5 PR B: install(frozen)·build 7·typecheck 12·lint 9(mobile-web 기존 경고 1)·test 순차 10/10(app-core 76, web 39, ui 95, api 275, shared 141, mobile-web 2)·병렬 3회 중 2회 api 실패·e2e 5/5. 탐침 P1~P10(리다이렉트 반복·사용 중 만료·403 학원 상태·Web Locks 탭 2개·본문 시간 초과·CSRF 403·제목 수준), 스크린샷 7장, 스크롤 실측. 기본 dist MSW 0건, 절대 outDir은 워커 잔존. 수정 필요
+- 2026-12-03 PR B 재검사 1회차: build 7·typecheck 12·lint 9·test 순차 10/10(app-core 85, web 50, ui 96)·e2e 7/7·vite build(기본·절대 outDir 워커 0). 기존 탐침 재사용 + P11(403 + 재조회 5xx)·P12(사용 중 재발급 403). 통과

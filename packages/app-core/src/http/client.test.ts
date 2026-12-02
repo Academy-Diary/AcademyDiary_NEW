@@ -1,0 +1,691 @@
+// HTTP 래퍼·재발급 단일화 (0-5 계획 8.1 app-core 단위 테스트 목록)
+import { http, HttpResponse, delay } from 'msw';
+import { setupServer } from 'msw/node';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
+
+import { SessionSchema } from '../auth/contracts.js';
+import { bodyTransport, cookieTransport, type RefreshTokenStorage } from '../auth/transport.js';
+import { webSessions } from '../mocks/fixtures/session.js';
+import { createApiClient, type ApiClientConfig } from './client.js';
+import {
+  ApiError,
+  NetworkError,
+  RefreshRejectedError,
+  TimeoutError,
+  displayRequestId,
+  isForbiddenError,
+} from './errors.js';
+import { createLockRunner, noLockRunner, type LockRunner } from './web-locks.js';
+
+const BASE = 'http://api.test/api/v1';
+const server = setupServer();
+
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
+afterEach(() => server.resetHandlers());
+afterAll(() => server.close());
+
+function errorBody(status: number, code: string, requestId = 'req-1') {
+  return HttpResponse.json(
+    { status, code, message: `서버 문구 ${code}`, requestId },
+    { status, headers: { 'X-Request-Id': requestId } },
+  );
+}
+
+function client(overrides: Partial<ApiClientConfig> = {}) {
+  return createApiClient({
+    baseUrl: BASE,
+    transport: cookieTransport,
+    locks: noLockRunner,
+    concurrentRetryDelayMs: 10,
+    ...overrides,
+  });
+}
+
+/** 재발급 성공 핸들러 — 호출 수를 센다. 발급하는 access 토큰은 `token-<n>` */
+function refreshOk(
+  counter: { count: number; bodies: unknown[] },
+  extra: Record<string, unknown> = {},
+) {
+  return http.post(`${BASE}/auth/refresh`, async ({ request }) => {
+    counter.count += 1;
+    counter.bodies.push(await request.json().catch(() => null));
+    return HttpResponse.json({
+      accessToken: `token-${counter.count}`,
+      accessTokenExpiresAt: '2026-12-03T01:15:00.000Z',
+      ...extra,
+    });
+  });
+}
+
+describe('401 재발급 단일화', () => {
+  it('동시 요청 3개가 401 → 재발급은 1번, 원요청은 각각 1번만 다시 보낸다', async () => {
+    const refresh = { count: 0, bodies: [] as unknown[] };
+    const hits: Record<string, number> = {};
+    server.use(
+      refreshOk(refresh),
+      http.get(`${BASE}/items/:id`, ({ request, params }) => {
+        const id = String(params.id);
+        hits[id] = (hits[id] ?? 0) + 1;
+        if (request.headers.get('Authorization') !== 'Bearer token-1') {
+          return errorBody(401, 'AUTH_TOKEN_EXPIRED');
+        }
+        return HttpResponse.json({ id });
+      }),
+    );
+    const api = client();
+    api.tokens.setAccessToken('expired-token');
+
+    const results = await Promise.all(['a', 'b', 'c'].map((id) => api.get(`/items/${id}`)));
+
+    expect(results).toEqual([{ id: 'a' }, { id: 'b' }, { id: 'c' }]);
+    expect(refresh.count).toBe(1);
+    expect(hits).toEqual({ a: 2, b: 2, c: 2 });
+  });
+
+  it('재발급 본문에 현재 활성 학원 ID를 넣는다 (00-common 2.4)', async () => {
+    const refresh = { count: 0, bodies: [] as unknown[] };
+    server.use(refreshOk(refresh));
+    const api = client({ getActiveAcademyId: () => 3 });
+    await api.start();
+    expect(refresh.bodies[0]).toEqual({ academyId: 3 });
+  });
+
+  it('활성 학원을 모르면 academyId 없이 빈 객체를 JSON으로 보낸다 (CSRF — Content-Type json)', async () => {
+    let contentType: string | null = null;
+    server.use(
+      http.post(`${BASE}/auth/refresh`, async ({ request }) => {
+        contentType = request.headers.get('Content-Type');
+        expect(await request.json()).toEqual({});
+        return HttpResponse.json({
+          accessToken: 't',
+          accessTokenExpiresAt: '2026-12-03T01:15:00.000Z',
+        });
+      }),
+    );
+    await client().start();
+    expect(contentType).toBe('application/json');
+  });
+
+  it('/auth/* 요청만 credentials: include (refresh 쿠키)', async () => {
+    const seen: RequestCredentials[] = [];
+    const fetchSpy: typeof fetch = async (input, init) => {
+      seen.push(init?.credentials ?? 'same-origin');
+      return globalThis.fetch(input, init);
+    };
+    server.use(
+      refreshOk({ count: 0, bodies: [] }),
+      http.get(`${BASE}/items`, () => HttpResponse.json({ ok: true })),
+    );
+    const api = client({ fetch: fetchSpy });
+    await api.start();
+    await api.get('/items');
+    expect(seen).toEqual(['include', 'same-origin']);
+  });
+
+  it('재발급이 401 → 토큰을 지우고 onSessionExpired를 한 번만 부른다 (사용 중 → 배너)', async () => {
+    const onSessionExpired = vi.fn();
+    let refreshCount = 0;
+    server.use(
+      http.post(`${BASE}/auth/refresh`, () => {
+        refreshCount += 1;
+        // 첫 재발급(시작)은 성공, 두 번째(사용 중)는 만료
+        return refreshCount === 1
+          ? HttpResponse.json({
+              accessToken: 'token-1',
+              accessTokenExpiresAt: '2026-12-03T01:15:00.000Z',
+            })
+          : errorBody(401, 'AUTH_REFRESH_INVALID');
+      }),
+      http.get(`${BASE}/items/:id`, () => errorBody(401, 'AUTH_TOKEN_EXPIRED')),
+    );
+    const api = client({ onSessionExpired });
+    await api.start();
+
+    const results = await Promise.allSettled([api.get('/items/1'), api.get('/items/2')]);
+
+    expect(results.every((r) => r.status === 'rejected')).toBe(true);
+    const reason = (results[0] as PromiseRejectedResult).reason as ApiError;
+    expect(reason).toBeInstanceOf(ApiError);
+    expect(reason.status).toBe(401);
+    expect(api.tokens.getAccessToken()).toBeNull();
+    expect(refreshCount).toBe(2);
+    expect(onSessionExpired).toHaveBeenCalledTimes(1);
+    expect(onSessionExpired).toHaveBeenCalledWith({ showExpiredBanner: true });
+  });
+
+  it('이 페이지에서 로그인한 적이 없으면 배너 없이 로그인 화면으로 (showExpiredBanner: false)', async () => {
+    const onSessionExpired = vi.fn();
+    server.use(
+      http.post(`${BASE}/auth/refresh`, () => errorBody(401, 'AUTH_REFRESH_INVALID')),
+      http.get(`${BASE}/items`, () => errorBody(401, 'AUTH_REQUIRED')),
+    );
+    await expect(client({ onSessionExpired }).get('/items')).rejects.toBeInstanceOf(ApiError);
+    expect(onSessionExpired).toHaveBeenCalledWith({ showExpiredBanner: false });
+  });
+
+  it('재발급 409 AUTH_REFRESH_CONCURRENT → 잠깐 뒤 1번 더 시도해 성공한다', async () => {
+    let attempts = 0;
+    server.use(
+      http.post(`${BASE}/auth/refresh`, () => {
+        attempts += 1;
+        return attempts === 1
+          ? errorBody(409, 'AUTH_REFRESH_CONCURRENT')
+          : HttpResponse.json({
+              accessToken: 'token-2',
+              accessTokenExpiresAt: '2026-12-03T01:15:00.000Z',
+            });
+      }),
+    );
+    const api = client({ concurrentRetryDelayMs: 50 });
+    const started = Date.now();
+    await expect(api.start()).resolves.toEqual({ status: 'signed-in' });
+    expect(attempts).toBe(2);
+    expect(Date.now() - started).toBeGreaterThanOrEqual(45);
+    expect(api.tokens.getAccessToken()).toBe('token-2');
+  });
+
+  it('재발급 409가 두 번이면 더 시도하지 않고 오류를 던진다 (무한 반복 없음)', async () => {
+    let attempts = 0;
+    server.use(
+      http.post(`${BASE}/auth/refresh`, () => {
+        attempts += 1;
+        return errorBody(409, 'AUTH_REFRESH_CONCURRENT');
+      }),
+    );
+    await expect(client().start()).rejects.toMatchObject({ code: 'AUTH_REFRESH_CONCURRENT' });
+    expect(attempts).toBe(2);
+  });
+
+  it('재발급 후 다시 보낸 요청도 401 → 또 재발급하지 않고 로그인 만료로 끝낸다', async () => {
+    const refresh = { count: 0, bodies: [] as unknown[] };
+    const onSessionExpired = vi.fn();
+    let hits = 0;
+    server.use(
+      refreshOk(refresh),
+      http.get(`${BASE}/items`, () => {
+        hits += 1;
+        return errorBody(401, 'AUTH_SESSION_REVOKED');
+      }),
+    );
+    const api = client({ onSessionExpired });
+    api.tokens.setAccessToken('old');
+    await expect(api.get('/items')).rejects.toMatchObject({
+      status: 401,
+      code: 'AUTH_SESSION_REVOKED',
+    });
+    expect(refresh.count).toBe(1);
+    expect(hits).toBe(2);
+    expect(onSessionExpired).toHaveBeenCalledTimes(1);
+    expect(api.tokens.getAccessToken()).toBeNull();
+  });
+
+  it('/auth/login·refresh·logout의 401은 재발급하지 않는다', async () => {
+    const refresh = { count: 0, bodies: [] as unknown[] };
+    server.use(
+      refreshOk(refresh),
+      http.post(`${BASE}/auth/login`, () => errorBody(401, 'AUTH_INVALID_CREDENTIALS')),
+    );
+    await expect(client().post('/auth/login', { loginId: 'a' })).rejects.toMatchObject({
+      code: 'AUTH_INVALID_CREDENTIALS',
+    });
+    expect(refresh.count).toBe(0);
+  });
+
+  it('재발급 중 네트워크 오류는 로그인 만료가 아니다 (L-S7 — 토큰·세션 유지 처리 안 함)', async () => {
+    const onSessionExpired = vi.fn();
+    server.use(
+      http.post(`${BASE}/auth/refresh`, () => HttpResponse.error()),
+      http.get(`${BASE}/items`, () => errorBody(401, 'AUTH_TOKEN_EXPIRED')),
+    );
+    const api = client({ onSessionExpired });
+    api.tokens.setAccessToken('old');
+    await expect(api.get('/items')).rejects.toBeInstanceOf(NetworkError);
+    expect(onSessionExpired).not.toHaveBeenCalled();
+  });
+
+  it('재발급은 Web Locks 실행기 안에서 "auth-refresh" 이름으로 돈다 (탭 사이 직렬화)', async () => {
+    const names: string[] = [];
+    const locks: LockRunner = {
+      run: (name, task) => {
+        names.push(name);
+        return task();
+      },
+    };
+    server.use(refreshOk({ count: 0, bodies: [] }));
+    await client({ locks }).start();
+    expect(names).toEqual(['auth-refresh']);
+  });
+});
+
+describe('앱 시작 (start)', () => {
+  it('웹(COOKIE) 시작 재발급 401 → 로그인 화면, 배너 없음 (쿠키 만료·처음 방문 구분 불가)', async () => {
+    server.use(http.post(`${BASE}/auth/refresh`, () => errorBody(401, 'AUTH_REFRESH_INVALID')));
+    await expect(client().start()).resolves.toEqual({
+      status: 'signed-out',
+      showExpiredBanner: false,
+    });
+  });
+
+  it('메모리 토큰이 있으면 재발급하지 않는다', async () => {
+    const api = client();
+    api.tokens.setAccessToken('t');
+    await expect(api.start()).resolves.toEqual({ status: 'signed-in' });
+  });
+
+  it('시작 재발급 5xx는 throw (L-S3a — 로그인 만료 아님)', async () => {
+    server.use(http.post(`${BASE}/auth/refresh`, () => errorBody(500, 'INTERNAL_ERROR')));
+    await expect(client().start()).rejects.toMatchObject({ status: 500, code: 'INTERNAL_ERROR' });
+  });
+});
+
+describe('셸 BODY 전송 (secureStore)', () => {
+  function memoryStorage(initial: string | null) {
+    const log: string[] = [];
+    let value = initial;
+    const storage: RefreshTokenStorage = {
+      get: async () => {
+        log.push('get');
+        return value;
+      },
+      set: async (token) => {
+        log.push(`set:${token}`);
+        value = token;
+      },
+      delete: async () => {
+        log.push('delete');
+        value = null;
+      },
+    };
+    return { storage, log, current: () => value };
+  }
+
+  it('저장된 refresh를 본문으로 보내고, 응답의 새 refresh를 access 토큰보다 먼저 저장한다', async () => {
+    const { storage, log, current } = memoryStorage('stored-1');
+    let sentBody: unknown = null;
+    server.use(
+      http.post(`${BASE}/auth/refresh`, async ({ request }) => {
+        sentBody = await request.json();
+        log.push('server');
+        return HttpResponse.json({
+          accessToken: 'access-new',
+          accessTokenExpiresAt: '2026-12-03T01:15:00.000Z',
+          refreshToken: 'stored-2',
+          refreshTokenExpiresAt: '2027-02-01T00:00:00.000Z',
+        });
+      }),
+    );
+    const api = client({ transport: bodyTransport(storage) });
+    const setAccess = vi.spyOn(api.tokens, 'setAccessToken');
+    setAccess.mockImplementation((token) => {
+      log.push(`access:${token}`);
+    });
+
+    await api.start();
+
+    expect(sentBody).toEqual({ refreshToken: 'stored-1' });
+    expect(log).toEqual(['get', 'server', 'set:stored-2', 'access:access-new']);
+    expect(current()).toBe('stored-2');
+  });
+
+  it('저장된 refresh가 있었는데 401 → 저장소를 비우고 배너를 보인다', async () => {
+    const { storage, current } = memoryStorage('stored-old');
+    server.use(http.post(`${BASE}/auth/refresh`, () => errorBody(401, 'AUTH_REFRESH_REUSED')));
+    await expect(client({ transport: bodyTransport(storage) }).start()).resolves.toEqual({
+      status: 'signed-out',
+      showExpiredBanner: true,
+    });
+    expect(current()).toBeNull();
+  });
+
+  it('저장된 refresh가 없으면 서버에 묻지 않고 배너 없이 로그인 화면', async () => {
+    const { storage } = memoryStorage(null);
+    const fetchSpy = vi.fn<typeof fetch>();
+    await expect(
+      client({ transport: bodyTransport(storage), fetch: fetchSpy }).start(),
+    ).resolves.toEqual({
+      status: 'signed-out',
+      showExpiredBanner: false,
+    });
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it('BODY인데 응답에 새 refresh가 없으면 응답 오류로 본다 (옛 토큰은 이미 회전됨)', async () => {
+    const { storage } = memoryStorage('stored-1');
+    server.use(
+      http.post(`${BASE}/auth/refresh`, () =>
+        HttpResponse.json({ accessToken: 'a', accessTokenExpiresAt: '2026-12-03T01:15:00.000Z' }),
+      ),
+    );
+    await expect(client({ transport: bodyTransport(storage) }).start()).rejects.toMatchObject({
+      invalidResponse: true,
+    });
+  });
+});
+
+describe('에러 응답 변환', () => {
+  it('403 학원 상태 코드 → onAcademyStateError (세션 재조회 신호)', async () => {
+    const onAcademyStateError = vi.fn();
+    server.use(http.get(`${BASE}/lectures`, () => errorBody(403, 'ACADEMY_SUSPENDED')));
+    const api = client({ onAcademyStateError });
+    await expect(api.get('/lectures')).rejects.toMatchObject({
+      status: 403,
+      code: 'ACADEMY_SUSPENDED',
+    });
+    expect(onAcademyStateError).toHaveBeenCalledTimes(1);
+  });
+
+  it('403 FORBIDDEN은 학원 상태 신호가 아니다 (L-S4)', async () => {
+    const onAcademyStateError = vi.fn();
+    server.use(http.get(`${BASE}/bills`, () => errorBody(403, 'FORBIDDEN')));
+    await expect(client({ onAcademyStateError }).get('/bills')).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+    expect(onAcademyStateError).not.toHaveBeenCalled();
+  });
+
+  it('에러 본문이 HTML이면 상태 코드로 기본 code·문구를 채우고 헤더의 요청 ID를 쓴다', async () => {
+    server.use(
+      http.get(
+        `${BASE}/x`,
+        () =>
+          new HttpResponse('<html>Bad Gateway</html>', {
+            status: 502,
+            headers: { 'Content-Type': 'text/html', 'X-Request-Id': 'hdr-502' },
+          }),
+      ),
+    );
+    const error = (await client()
+      .get('/x')
+      .catch((e: unknown) => e)) as ApiError;
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error.code).toBe('UPSTREAM_ERROR');
+    expect(error.message).toBe('일시적인 문제로 처리하지 못했어요. 잠시 후 다시 시도해 주세요.');
+    expect(error.requestId).toBe('hdr-502');
+    expect(displayRequestId(error)).toBe('hdr-502');
+  });
+
+  it('에러 본문이 비었으면 상태 코드 기본값 (404 → NOT_FOUND)', async () => {
+    server.use(http.get(`${BASE}/x`, () => new HttpResponse(null, { status: 404 })));
+    await expect(client().get('/x')).rejects.toMatchObject({
+      status: 404,
+      code: 'NOT_FOUND',
+      requestId: null,
+    });
+  });
+
+  it('필드가 빠지거나 타입이 틀린 에러 본문도 깨지지 않는다', async () => {
+    server.use(
+      http.get(`${BASE}/x`, () =>
+        HttpResponse.json(
+          {
+            code: 42,
+            message: '',
+            fieldErrors: [{ field: 'name' }, { field: 'a', code: 'REQUIRED', message: '필수' }],
+          },
+          { status: 400 },
+        ),
+      ),
+    );
+    const error = (await client()
+      .get('/x')
+      .catch((e: unknown) => e)) as ApiError;
+    expect(error.code).toBe('BAD_REQUEST');
+    expect(error.message).toBe('요청을 처리하지 못했어요. 다시 시도해 주세요.');
+    expect(error.fieldErrors).toEqual([{ field: 'a', code: 'REQUIRED', message: '필수' }]);
+  });
+
+  it('모르는 code는 그대로 두고 서버 message를 쓴다', async () => {
+    server.use(
+      http.post(`${BASE}/lectures`, () =>
+        HttpResponse.json(
+          {
+            status: 409,
+            code: 'LECTURE_NAME_TAKEN',
+            message: '이미 있는 강의실 이름이에요.',
+            requestId: 'r',
+          },
+          { status: 409 },
+        ),
+      ),
+    );
+    await expect(client().post('/lectures', { name: 'A' })).rejects.toMatchObject({
+      code: 'LECTURE_NAME_TAKEN',
+      message: '이미 있는 강의실 이름이에요.',
+    });
+  });
+
+  it('4xx에는 요청 ID를 표시하지 않는다 (7.15.1)', async () => {
+    server.use(http.post(`${BASE}/x`, () => errorBody(403, 'CSRF_REJECTED', 'req-csrf')));
+    const error = await client()
+      .post('/x')
+      .catch((e: unknown) => e);
+    expect(displayRequestId(error)).toBeNull();
+  });
+});
+
+describe('성공 응답 방어', () => {
+  it('성공 본문이 JSON이 아니면 INTERNAL_ERROR(invalidResponse) — 요청 ID는 표시하지 않음', async () => {
+    server.use(http.get(`${BASE}/x`, () => new HttpResponse('<html></html>', { status: 200 })));
+    const error = (await client()
+      .get('/x')
+      .catch((e: unknown) => e)) as ApiError;
+    expect(error).toMatchObject({ code: 'INTERNAL_ERROR', invalidResponse: true, status: 200 });
+    expect(displayRequestId(error)).toBeNull();
+  });
+
+  it('200인데 본문이 비었으면 INTERNAL_ERROR', async () => {
+    server.use(http.get(`${BASE}/x`, () => new HttpResponse('', { status: 200 })));
+    await expect(client().get('/x')).rejects.toMatchObject({
+      code: 'INTERNAL_ERROR',
+      invalidResponse: true,
+    });
+  });
+
+  it('204는 undefined', async () => {
+    server.use(http.delete(`${BASE}/x`, () => new HttpResponse(null, { status: 204 })));
+    await expect(client().delete('/x')).resolves.toBeUndefined();
+  });
+
+  it('세션 응답이 스키마와 다르면 INTERNAL_ERROR(invalidResponse) → L-S3a', async () => {
+    server.use(
+      http.get(`${BASE}/auth/session`, () =>
+        HttpResponse.json({ user: { id: 'x' }, state: 'NEW_STATE' }),
+      ),
+    );
+    await expect(client().get('/auth/session', { schema: SessionSchema })).rejects.toMatchObject({
+      invalidResponse: true,
+    });
+  });
+
+  it('스키마를 통과하면 모르는 필드는 버린다', async () => {
+    server.use(
+      http.get(`${BASE}/auth/session`, () =>
+        HttpResponse.json({
+          ...webSessions.chiefReady,
+          extra: 'x',
+          user: { ...webSessions.chiefReady.user, passwordHash: 'h' },
+        }),
+      ),
+    );
+    const session = await client().get('/auth/session', { schema: SessionSchema });
+    expect(session).toEqual(webSessions.chiefReady);
+  });
+
+  it('스키마 변환 결과를 돌려준다', async () => {
+    server.use(http.get(`${BASE}/n`, () => HttpResponse.json({ n: '3' })));
+    const schema = z.object({ n: z.coerce.number() });
+    await expect(client().get('/n', { schema })).resolves.toEqual({ n: 3 });
+  });
+
+  it('쿼리 파라미터: null·undefined는 빼고 붙인다', async () => {
+    let url = '';
+    server.use(
+      http.get(`${BASE}/list`, ({ request }) => {
+        url = request.url;
+        return HttpResponse.json({ items: [] });
+      }),
+    );
+    await client().get('/list', { query: { page: 2, q: '김 하', status: null, size: undefined } });
+    expect(url).toBe(`${BASE}/list?page=2&q=%EA%B9%80+%ED%95%98`);
+  });
+});
+
+describe('네트워크·시간 초과·취소', () => {
+  it('서버에 닿지 못하면 NetworkError (L-S7)', async () => {
+    server.use(http.get(`${BASE}/x`, () => HttpResponse.error()));
+    await expect(client().get('/x')).rejects.toBeInstanceOf(NetworkError);
+  });
+
+  it('시간 초과면 TimeoutError (L-S3a, 요청 ID 없음)', async () => {
+    server.use(
+      http.get(`${BASE}/slow`, async () => {
+        await delay(500);
+        return HttpResponse.json({});
+      }),
+    );
+    const error = await client({ timeoutMs: 30 })
+      .get('/slow')
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(TimeoutError);
+    expect(displayRequestId(error)).toBeNull();
+  });
+
+  it('호출한 쪽이 취소하면 AbortError를 그대로 던진다 (네트워크 오류로 바꾸지 않음)', async () => {
+    server.use(
+      http.get(`${BASE}/slow`, async () => {
+        await delay(500);
+        return HttpResponse.json({});
+      }),
+    );
+    const controller = new AbortController();
+    const promise = client().get('/slow', { signal: controller.signal });
+    controller.abort();
+    const error = await promise.catch((e: unknown) => e);
+    expect(error).not.toBeInstanceOf(NetworkError);
+    expect((error as Error).name).toBe('AbortError');
+  });
+});
+
+describe('리뷰 1회차 (QA B-2·B-5·B-6·B-15, 경로 정규화)', () => {
+  it.each(['CSRF_REJECTED', 'FORBIDDEN'])(
+    '앱 시작 때 재발급 403 %s → 로그인 화면(signed-out), 배너 없음 (7.15.2)',
+    async (code) => {
+      server.use(http.post(`${BASE}/auth/refresh`, () => errorBody(403, code)));
+      await expect(client().start()).resolves.toEqual({
+        status: 'signed-out',
+        showExpiredBanner: false,
+      });
+    },
+  );
+
+  it('사용 중 재발급 403 → RefreshRejectedError (L-S4로 보내지 않음, 로그인 만료도 아님)', async () => {
+    const onSessionExpired = vi.fn();
+    const onAcademyStateError = vi.fn();
+    server.use(
+      http.post(`${BASE}/auth/refresh`, () => errorBody(403, 'FORBIDDEN')),
+      http.get(`${BASE}/items`, () => errorBody(401, 'AUTH_TOKEN_EXPIRED')),
+    );
+    const api = client({ onSessionExpired, onAcademyStateError });
+    api.tokens.setAccessToken('expired');
+    const error = await api.get('/items').catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(RefreshRejectedError);
+    expect(error).not.toBeInstanceOf(ApiError);
+    expect(isForbiddenError(error)).toBe(false);
+    expect(displayRequestId(error)).toBeNull();
+    expect(onSessionExpired).not.toHaveBeenCalled();
+    expect(onAcademyStateError).not.toHaveBeenCalled();
+  });
+
+  it('응답 본문을 읽는 중 시간 초과 → TimeoutError (NetworkError 아님)', async () => {
+    const fetch: typeof globalThis.fetch = async (_input, init) => {
+      const signal = init?.signal;
+      const body = new ReadableStream<Uint8Array>({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"a":'));
+          signal?.addEventListener('abort', () => controller.error(signal.reason));
+        },
+      });
+      return new Response(body, { status: 200, headers: { 'Content-Type': 'application/json' } });
+    };
+    const error = await client({ fetch, timeoutMs: 30 })
+      .get('/slow-body')
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(TimeoutError);
+  });
+
+  it('만료 알림 뒤 토큰을 다시 넣으면(1-1 로그인) 다음 만료도 다시 알린다', async () => {
+    const onSessionExpired = vi.fn();
+    server.use(
+      http.post(`${BASE}/auth/refresh`, () => errorBody(401, 'AUTH_REFRESH_INVALID')),
+      http.get(`${BASE}/items`, () => errorBody(401, 'AUTH_TOKEN_EXPIRED')),
+    );
+    const api = client({ onSessionExpired });
+    api.tokens.setAccessToken('a');
+    await api.get('/items').catch(() => undefined);
+    api.tokens.setAccessToken('b'); // 로그인으로 토큰을 넣음 (재발급 성공 아님)
+    await api.get('/items').catch(() => undefined);
+    expect(onSessionExpired).toHaveBeenCalledTimes(2);
+  });
+
+  it('앞 / 없는 경로도 같은 규칙: auth/login 401은 재발급하지 않고 credentials include', async () => {
+    let refreshCount = 0;
+    let credentials: RequestCredentials | undefined;
+    const fetch: typeof globalThis.fetch = async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/auth/refresh')) refreshCount += 1;
+      credentials = init?.credentials;
+      return new Response(
+        JSON.stringify({ status: 401, code: 'AUTH_INVALID_CREDENTIALS', message: 'x' }),
+        {
+          status: 401,
+        },
+      );
+    };
+    const error = await client({ fetch })
+      .post('auth/login', { loginId: 'a' })
+      .catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 401 });
+    expect(refreshCount).toBe(0);
+    expect(credentials).toBe('include');
+  });
+
+  it('?가 붙은 /auth/refresh도 재발급 제외 경로로 본다', async () => {
+    let refreshCount = 0;
+    server.use(
+      http.post(`${BASE}/auth/refresh`, () => {
+        refreshCount += 1;
+        return errorBody(401, 'AUTH_REFRESH_INVALID');
+      }),
+    );
+    await client()
+      .post('/auth/refresh?x=1')
+      .catch(() => undefined);
+    expect(refreshCount).toBe(1);
+  });
+
+  it('실제 navigator.locks: 두 탭(클라이언트)의 재발급이 겹치지 않고 차례로 돈다', async () => {
+    expect(typeof navigator.locks?.request).toBe('function');
+    let active = 0;
+    let maxActive = 0;
+    let count = 0;
+    server.use(
+      http.post(`${BASE}/auth/refresh`, async () => {
+        active += 1;
+        maxActive = Math.max(maxActive, active);
+        count += 1;
+        await delay(30);
+        active -= 1;
+        return HttpResponse.json({
+          accessToken: `t-${count}`,
+          accessTokenExpiresAt: '2026-12-03T01:15:00.000Z',
+        });
+      }),
+    );
+    const tabA = client({ locks: createLockRunner() });
+    const tabB = client({ locks: createLockRunner() });
+    await Promise.all([tabA.start(), tabB.start()]);
+    expect(count).toBe(2);
+    expect(maxActive).toBe(1);
+  });
+});

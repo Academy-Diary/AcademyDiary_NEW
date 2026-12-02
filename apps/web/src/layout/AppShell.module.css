@@ -1,0 +1,56 @@
+/*
+ * 00-layout 2.1·2.4: 화면 높이 고정, 사이드 내비와 콘텐츠가 각자 스크롤.
+ * 콘텐츠: 최대 폭 1200(왼쪽 정렬), 좌우·위 여백 32(1280~) / 24(768~1279) / 16(~767). 배경 neutral-50.
+ */
+.shell {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+  background: var(--color-bg-page);
+}
+
+/* 2.5 "운영자 모드" 띠: 높이 32, neutral-800 배경, 흰 글자 13px 600 */
+.adminStrip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: var(--space-8);
+  padding: 0 var(--space-5);
+  background: var(--color-bg-inverse);
+  color: var(--color-text-inverse);
+  font-size: var(--text-caption-size);
+  font-weight: var(--font-weight-semibold);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+
+.main {
+  --content-padding-x: var(--space-8);
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+}
+
+/* 1024~1279 여백 24 (bp-lg), 768~1023 여백 24 (bp-md) */
+@media (max-width: 79.9375rem) {
+  .main {
+    --content-padding-x: var(--space-7);
+  }
+}
+
+/* ~767 여백 16 (bp-sm) */
+@media (max-width: 47.9375rem) {
+  .main {
+    --content-padding-x: var(--space-5);
+  }
+}
+
+.content {
+  max-width: calc(75rem + var(--content-padding-x) * 2);
+  padding: var(--content-padding-x);
+  outline: none;
+}

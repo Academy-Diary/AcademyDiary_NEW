@@ -6,3 +6,7 @@ dist/
 # 생성 파일 (frontend 0-5: TanStack Router 경로 트리, MSW 서비스 워커)
 routeTree.gen.ts
 mockServiceWorker.js
+
+# Playwright 결과물 (gitignore 대상)
+test-results
+playwright-report

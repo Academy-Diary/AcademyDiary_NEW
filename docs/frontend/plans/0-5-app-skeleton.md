@@ -100,7 +100,7 @@
 ```
 pnpm-workspace.yaml          # catalog 추가 (루트 — 승인 필요)
 package.json                 # 변경 없음 (Q2: engines >=24.11 유지)
-turbo.json                   # test:e2e 작업 추가 (캐시 없음, ^build 의존)
+turbo.json                   # test:e2e 작업 추가 (캐시 없음, ^build 의존) — 구현 기록(2026-12-03): PR B에서는 추가하지 않음, backend B5 소관(PM 결정). web은 패키지 스크립트 `test:e2e`만 있음
 .prettierignore              # routeTree.gen.ts, mockServiceWorker.js 추가
 
 packages/ui/                 # @academy/ui (frontend 소유, Q4)
@@ -172,7 +172,7 @@ apps/mobile/
 | 에러 객체 | `ApiError { status, code, message, requestId, fieldErrors }` — 본문이 5.1 형식이 아니면(HTML·빈 본문·필드 누락) 상태 코드로 기본 code를 채운다(5xx→`INTERNAL_ERROR`, 404→`NOT_FOUND` …). `NetworkError`(L-S7), `TimeoutError`(L-S3a). 모르는 `code`는 서버 `message` 표시 |
 | 2 401 처리 | `/auth/login·refresh·logout` 제외. 재발급 Promise 하나를 공유(동시 401 여러 개 → 재발급 1번) → 원요청 **1회만** 재시도 → 재발급 401이면 토큰 삭제 + `queryClient.clear()` + `/login?reason=expired`(L-S8). 재발급 본문에 **현재 `activeAcademy.academyId`**. 409 `AUTH_REFRESH_CONCURRENT`면 300ms 뒤 1회 재시도 |
 | Web Locks | 재발급을 `navigator.locks.request('auth-refresh', …)` 안에서 실행(탭 간 직렬화). `navigator.locks`가 없으면 탭 안 단일화만. 🔎 iOS WKWebView(Safari 15.4+)·Android WebView에서 존재 여부 실측 — 셸은 웹뷰 1개라 없어도 문제 없음 |
-| 3 앱 시작 | 메모리 토큰 없음 → `POST /auth/refresh`(웹 = 쿠키, 셸 = `secureStore.get('auth.refreshToken')` 값) → 성공 시 `GET /auth/session` → 라우터 시작. 실패 시 `/login` (L-S8 배너 여부는 📌 10.2-①) |
+| 3 앱 시작 | 메모리 토큰 없음 → `POST /auth/refresh`(웹 = 쿠키, 셸 = `secureStore.get('auth.refreshToken')` 값) → 성공 시 `GET /auth/session` → 라우터 시작. 실패 시 `/login` (L-S8 배너 여부는 📌 10.2-①) **구현 기록(2026-12-03, PR B 리뷰 1회차)**: 시작 재발급 403(CSRF 거부 등, design-system 7.15.2)도 `/login`(배너 없음). 사용 중 배경 재발급 403은 `RefreshRejectedError`로 L-S4에 보내지 않고 L-S3a로 둔다 — "콘텐츠 영역 맨 위 배너"는 **1-1로 넘김(PM 결정)** |
 | 4 셸 refresh | 셸 안이면 `refreshTransport: 'BODY'`, 응답의 `refreshToken`을 **즉시** `secureStore.set`. 로그아웃 시 `secureStore.delete`(1-1) |
 | 5 세션 상태 | 전체 화면은 `session.state`만 본다. 토큰 decode 금지. 403 `ACADEMY_*`·`MEMBERSHIP_*`·`CONSENT_PENDING` → `['session']` 무효화 → 라우터 무효화 → `/status`. 세션 응답은 shared Zod 스키마로 `safeParse`, 실패 시 L-S3a |
 | 6 시간대 | 표시 포맷은 전부 `timeZone: 'Asia/Seoul'` 명시 함수만 사용(app-core `format`). 요청 시점은 `toISOString()` |
@@ -244,7 +244,7 @@ frontend-stack 2.3 "브리지 메시지 설계는 0-5 계획에서 별도 제안
 |---|---|---|
 | 루트 `package.json` | **변경 없음** — engines `>=24.11` 유지(Q2) | jsdom 29.1.1 사용 |
 | `pnpm-workspace.yaml` | backend B1이 만든 `catalog:`에 항목 추가 | 2.3 |
-| `turbo.json` | `test:e2e` 작업(캐시 없음) | Playwright를 `pnpm test`와 분리(브라우저 설치·서버 필요) |
+| `turbo.json` | `test:e2e` 작업(캐시 없음) | Playwright를 `pnpm test`와 분리(브라우저 설치·서버 필요). **구현 기록(2026-12-03)**: PR B에서는 추가하지 않음 — backend B5 소관(PM 결정). web 패키지 스크립트 `test:e2e`(`playwright test`)만 둠 |
 | `.prettierignore` | `routeTree.gen.ts`, `mockServiceWorker.js` | 생성 파일 |
 | `README.md` | 실기기 실행 절차, Playwright 브라우저 설치, 개발 모드 MSW 안내 | 11.3 |
 | `packages/ui`, `packages/app-core` 신설 | — | 0-1 Q4 결정(ui) / 0-5 Q5 결정(app-core) |
@@ -302,7 +302,7 @@ frontend-stack 2.3 "브리지 메시지 설계는 0-5 계획에서 별도 제안
 | Q4 | web·mobile-web **react·react-dom 19.3.0 정확 고정(catalog)** | 아래 근거 |
 | Q5 | `packages/app-core` 신설 | 추천안 |
 | Q6 | 셸(네이티브 탭 바·브리지 메시지·오류 화면)을 0-5에 포함 — **출처 검사·`callShell` 시간 초과 포함** | 추천안 |
-| Q7 | 개발 서버 MSW(`VITE_API_MOCK=true`, `?mock=` 시나리오) | 추천안 |
+| Q7 | 개발 서버 MSW(`VITE_API_MOCK=true`, `?mock=` 시나리오) | 추천안. **구현 기록(2026-12-03, PR B)**: 켜는 조건은 `VITE_API_MOCK` 대신 Vite 모드 `vite --mode mock`(스크립트 `dev:mock`, `import.meta.env.MODE === 'mock'`) — 루트 `.gitignore`가 `.env.*`를 무시해 `.env.mock`을 커밋할 수 없음. 동작(`?mock=` 시나리오, 운영 빌드 제외)은 같음 |
 | Q8 | `packages/tokens` 분리 안 함 (`@academy/ui/tokens.css` 등) | 추천안 |
 | Q9 | mobile-web `user-scalable=no` 제거 | 추천안 |
 | catalog | backend가 B1에서 `pnpm-workspace.yaml` `catalog:`(zod)를 먼저 만들고, frontend는 A에서 항목만 추가 | |

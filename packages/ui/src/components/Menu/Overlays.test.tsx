@@ -163,3 +163,55 @@ describe('Sheet (바텀시트)', () => {
     expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });
+
+describe('Menu 머리·꼬리 줄', () => {
+  it('제목 줄과 안내 줄을 메뉴 위아래에 보이고, 항목을 고른 뒤에도 메뉴를 열어 둘 수 있다', async () => {
+    const user = userEvent.setup();
+    const onAction = vi.fn();
+    render(
+      <MenuTrigger>
+        <Button variant="secondary">학원 전환</Button>
+        <Menu
+          aria-label="학원 선택"
+          header="학원 선택"
+          footer={<span role="alert">학원 전환은 준비 중이에요</span>}
+          shouldCloseOnSelect={false}
+          onAction={onAction}
+        >
+          <MenuItem id="a">별빛영어교실</MenuItem>
+        </Menu>
+      </MenuTrigger>,
+    );
+    // 키보드로 열면 첫 항목에 포커스가 간다
+    await user.tab();
+    await user.keyboard('{Enter}');
+    await screen.findByRole('menuitem', { name: '별빛영어교실' });
+    await user.keyboard('{Enter}');
+    expect(onAction.mock.calls[0]?.[0]).toBe('a');
+    // 선택 뒤에도 열려 있음 (메뉴 이름은 트리거 버튼이 우선 — PR A 확인)
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('학원 전환은 준비 중이에요');
+  });
+
+  it('footerLive: 안내 영역을 내용 없이도 미리 두고(role=alert) 내용만 채운다 (QA B-14)', async () => {
+    function Harness({ notice }: { notice: string | null }) {
+      return (
+        <MenuTrigger defaultOpen>
+          <Button variant="secondary">학원 전환</Button>
+          <Menu aria-label="학원 선택" footer={notice ?? undefined} footerLive="alert">
+            <MenuItem id="a">별빛영어교실</MenuItem>
+          </Menu>
+        </MenuTrigger>
+      );
+    }
+    const { rerender } = render(<Harness notice={null} />);
+    await screen.findByRole('menu');
+    const region = screen.getByRole('alert');
+    expect(region).toBeEmptyDOMElement();
+    expect(region).toHaveAttribute('data-empty');
+    rerender(<Harness notice="학원 전환은 준비 중이에요" />);
+    expect(screen.getByRole('alert')).toBe(region);
+    expect(region).toHaveTextContent('학원 전환은 준비 중이에요');
+    expect(region).not.toHaveAttribute('data-empty');
+  });
+});

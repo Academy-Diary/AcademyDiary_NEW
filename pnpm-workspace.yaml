@@ -30,6 +30,15 @@ catalog:
   # jest-dom 8은 peer vitest >=5 → vitest 4.1에서는 7.0.1
   '@testing-library/jest-dom': ^7.0.1
   lucide-react: ^1.85.0
+  # 라우터·서버 데이터·UI 상태 (frontend-stack Q1, 0-5 계획 2.2). 라우터는 마이너가 잦아 정확히 고정한다
+  '@tanstack/react-router': 1.170.46
+  '@tanstack/router-plugin': 1.170.0
+  '@tanstack/react-query': ^5.108.4
+  zustand: ^5.1.0
+  '@react-aria/optimize-locales-plugin': ^2.1.0
+  # API 모킹(테스트 + 개발 서버, 0-5 Q7)·E2E
+  msw: ^3.0.8
+  '@playwright/test': ^1.65.2
 
 # 설치 스크립트 실행을 허용할 의존성
 onlyBuiltDependencies:

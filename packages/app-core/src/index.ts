@@ -1,0 +1,76 @@
+// @academy/app-core — web·mobile-web 공용 클라이언트 코드 (0-5 Q5)
+export {
+  createApiClient,
+  DEFAULT_BASE_URL,
+  DEFAULT_TIMEOUT_MS,
+  normalizePath,
+  REFRESH_CONCURRENT_RETRY_MS,
+  REFRESH_LOCK_NAME,
+  type ApiClient,
+  type ApiClientConfig,
+  type HttpMethod,
+  type QueryValue,
+  type RequestOptions,
+  type SessionExpiredInfo,
+  type StartResult,
+} from './http/client.js';
+export {
+  ApiError,
+  NetworkError,
+  RefreshRejectedError,
+  TimeoutError,
+  apiErrorFromResponse,
+  defaultCodeForStatus,
+  defaultMessageForCode,
+  displayRequestId,
+  isAcademyStateError,
+  isApiError,
+  isForbiddenError,
+  isNotFoundError,
+  isRetryableError,
+  type ApiErrorCode,
+  type ApiErrorInit,
+} from './http/errors.js';
+export { createLockRunner, noLockRunner, type LockRunner } from './http/web-locks.js';
+export {
+  ActiveAcademySchema,
+  RefreshResponseSchema,
+  SessionMembershipSchema,
+  SessionSchema,
+  SessionUserSchema,
+  type ActiveAcademy,
+  type RefreshResponse,
+  type Session,
+  type SessionMembership,
+  type SessionUser,
+} from './auth/contracts.js';
+export {
+  activeRole,
+  canEnterAcademy,
+  canEnterWebAcademy,
+  fetchSession,
+  isAdmin,
+  isWebRole,
+  SESSION_PATH,
+  sessionQueryOptions,
+  webMemberships,
+} from './auth/session.js';
+export { createTokenStore, type TokenStore } from './auth/token-store.js';
+export {
+  bodyTransport,
+  cookieTransport,
+  type RefreshTokenStorage,
+  type RefreshTransportConfig,
+} from './auth/transport.js';
+export { queryKeys } from './query/keys.js';
+export { createAppQueryClient, QUERY_RETRY_COUNT, shouldRetryQuery } from './query/query-client.js';
+export { RECONNECTED_BANNER_MS, useOnlineStatus } from './query/online.js';
+export { cursorListQueryOptions, type CursorListOptions } from './query/pagination.js';
+export {
+  formatDate,
+  formatDateTime,
+  formatMonthDay,
+  formatRelative,
+  formatTime,
+  todayKst,
+} from './format/datetime.js';
