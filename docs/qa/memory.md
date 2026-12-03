@@ -16,6 +16,9 @@
 - 2026-12-03: D1 재검사 1 — DBA가 academy_test에 ① 적용·실측(R1~R19). QA 읽기 전용 조회로 CHECK 13·FK 9(CASCADE 2)·bin 5·인덱스(중복 FK 인덱스 없음)·행 0·이력 1 확인. Y-2·Y-3·S-1 해소, Y-1은 e2e 회귀 테스트만 tester 이관, N-5(globalSetup migrate 경로 미실행) 확인 필요. **통과.** 새 ⚪ CHECK 괄호 정규화(왼쪽 결합이라 같은 뜻), 롤백 후 AUTO_INCREMENT 증가
 - 2026-12-03: 1-1 PR A1(shared 인증 스키마, worktree `feat-1-1-a1-shared-auth` 미커밋) 검사 — 🔴0 🟠0 🟡3(Y-1 공백만 loginId → TOO_SHORT vs 명세 REQUIRED, Y-2 테스트 누락 BODY expiresAt null·중첩 session, Y-3 refreshToken `''` 있음/없음 판정) ⚪6, 설계 이슈 S-1(로그인 30/128자 초과 문구 = Zod 기본 "string이 너무 큽니다"). 708줄. **통과, 재검사 불필요.** 보고서 `docs/qa/reports/2026-12-03-1-1-a1-shared.md`. A6·A7 때 Y-1·Y-3·W-3(빈 본문 undefined) 확인, F1 때 8장 차이표(selectable·refreshTransport·activeAcademyId 픽스처) 확인
 - 2026-12-03: A1 재검사 1 — Y-1(파이프 공통: 공백뿐=빈 문자열, 00-common 5.4)·Y-2·Y-3(''=본문에 있음)·S-1(30/128 초과 문구)·W-3(prefault) 해소, 804줄. 새 ⚪ R1-a REQUIRED+다른 검사 문구, R1-b S-1 문구·maxLength가 designer·frontend 계획에 없음(PM), R1-c 이력 순서, R1-d z.input undefined. **통과, 재검사 불필요.** A6·A7: '' 토큰·빈 본문 e2e
+- 2026-12-03: 0-5 PR C1-1(app-core 모바일 판정·픽스처, worktree feat-0-5-c1-mobile-web 미커밋) 검사 — 🔴0 🟠0 🟡3(Y-1 픽스처 주석 '키=시나리오 이름' 거짓, Y-2 모바일 운영자 NO_ACADEMY 픽스처 없음, Y-3 0-5 계획에 C 나누기·C1-1~4 구현 기록 없음) ⚪4(L-S6d·selectable은 F1 뒤 rebase, REJECTED 테스트, 내보내기 순서). **통과, 재검사 불필요.** 보고서 `docs/qa/reports/2026-12-03-0-5-c1-1-app-core.md`
+- 2026-12-03: C1-1 재검사 1 — Y-1~Y-3·I-3·I-4 해소, I-1·I-2는 F1 rebase로 이월(PM 결정, 0-5 계획 기록). 새 ⚪ R1-1 수정분 미스테이지(커밋 전 git add 필요). **통과, 재검사 불필요.** 같은 보고서 "재검사 1" 절
+- C1-2~C1-4 때 확인: Y-1~Y-3 반영, F1 병합 순서(selectable·MEMBERSHIP_INACTIVE 픽스처), 모바일 원장·강사 전용 상태 → L-S9 방어(/status)
 - PR C·1-1 때 확인: B-3 병합 후 병렬 test, R1-2(사용 중 재발급 거부 배너·토큰 정리), D-1~D-5 designer 확정 반영, B-14 실기기 읽힘, N-2 Web Locks 대기
 - PR B·C 검사 때 확인: 로딩 라이브 영역(B-3), IconButton 툴팁 기본값(B-6), turbo test:e2e·Playwright 계산 스타일 비교(B-1), 글꼴 CSS 크기 결정(B-8), expo-doctor(react-dom 선언)
 - 2026-12-02: 0-5 backend B3(HTTP 기반, 메인 폴더 feat/0-5-b3-http) 검사 — 🟠1(B3-1 필수/선택 재검증 O(n²): null 2만 개 100KB 본문 → 130초 이벤트 루프 정지, fieldErrors 상한 없음) 🟡4 ⚪6, 설계 이슈 3(S-1 1969→503, S-2 임시 문구 3개, S-3 root field ''). **수정 필요.** 보고서 `docs/qa/reports/2026-12-02-0-5-b3-http.md`. 이월 Q-1·B2-3·B2-4·R1-1 처리 확인
@@ -80,6 +83,8 @@
 
 - **파이프 공통 규칙 변경**: 한 기능 때문에 바꾼 변환 규칙이 다른 칸(경로 변수·enum·number)의 코드를 바꾸는지 표로 실측(A1 R1-2)
 - **사용자 결정 문구**가 api 명세에만 들어가고 designer 문구표·frontend 계획에 빠지는지 grep
+- **픽스처·시나리오 이름 대응 주석**: 픽스처 키(camelCase)와 `?mock=` 시나리오 이름(케밥)이 1:1이라는 주석이 실제와 맞는지 — tester가 그대로 씀(C1-1 Y-1)
+- **PR 재분할**: 승인 계획의 PR 표와 실제 나눔이 다르면 계획 문서 구현 기록이 있는지(memory에만 있는 경우 많음)
 
 ## 검사 방법 메모
 - **web 탐침 테스트(제품 폴더 밖)**: scratchpad에 `node_modules` → 저장소 루트 심볼릭 링크, vitest 설정을 scratchpad에 두고 `root`=scratchpad, `server.fs.allow`=[저장소, scratchpad], `setupFiles`=`apps/web/src/test/setup.ts`. 제품 파일 import는 절대 경로, `@academy/app-core/mocks`는 `packages/app-core/dist/mocks/index.js` 절대 경로(스크래치에서 workspace 이름 해석 안 됨). `--silent=false --reporter=verbose`로 console 확인. node 환경 탐침은 setupFiles 없는 별도 설정(web setup이 window 사용)
@@ -125,3 +130,5 @@
 - 2026-12-03 PR B 재검사 1회차: build 7·typecheck 12·lint 9·test 순차 10/10(app-core 85, web 50, ui 96)·e2e 7/7·vite build(기본·절대 outDir 워커 0). 기존 탐침 재사용 + P11(403 + 재조회 5xx)·P12(사용 중 재발급 403). 통과
 - 2026-12-03 1-1 D1: typecheck --force 12·lint --force 9·test 10/10(api 318, schema.spec 9) 통과. 스크래치 generate 2종(무변경·빈 폴더 재생성 SQL 동일)·check 정상, 작업 폴더 무변경. 제안서 3장·ERD v1.1·01-auth 9장 대조 일치, PR 약 494줄(생성물 964줄 제외). e2e·migrate 미실행(PM 지시). 통과
 - 2026-12-03 D1 재검사 1: api typecheck·lint·test 318 통과, SQL 무변경. academy_test는 `docker exec academy-diary-mariadb-1 sh -c 'exec mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" academy_test'`로 information_schema·COUNT만(비밀값 출력 없음). 통과
+- 2026-12-03 0-5 C1-1: typecheck --force 12·lint --force 9(mobile-web 기존 경고 1)·test 순차·병렬 각 10/10(app-core 97). 01-auth 3장 모바일 열 12행·API 2.6 목록 조건 대조. 통과
+- 2026-12-03 C1-1 재검사 1: typecheck --force 12·lint --force 9·test 순차 10/10(app-core 98)·prettier check 통과. backup/c1-full 줄 수 실측 1,892(보고 1,889). 통과
