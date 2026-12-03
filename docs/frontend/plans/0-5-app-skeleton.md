@@ -233,6 +233,10 @@ frontend-stack 2.3 "브리지 메시지 설계는 0-5 계획에서 별도 제안
 | 6 | C | bridge·셸: 5장 메시지, 네이티브 탭 바, 오류 화면, `app.resumed`, 출처 검사, `callShell` 시간 초과 | bridge·셸 typecheck, mobile-web 탭 동기화 테스트(가짜 `ReactNativeWebView`), `npx expo-doctor`, **사용자 실기기**: tester 시나리오(탭 전환·하위 화면 탭 숨김·전체 상태 탭 숨김·오류 화면·RAC Sheet 스와이프 닫기·Web Locks 존재) |
 | 7 | C | 문서: README 실기기 절차, frontend-stack 11.2 Q6 확정 표기, memory | — |
 
+- **구현 기록(2026-12-03) — PR C 나누기**: 범위(5~7단계)는 그대로이고 PR만 나눈다.
+  - 1-1 계획 9.2 Q2(사용자 승인): 1,000줄 규칙으로 C를 C1(mobile-web 라우터·시작·상태)·C2(레이아웃·대체 탭 바)·C3(브리지·셸) 3개로 나눔.
+  - C1을 다시 4개로 나눔(사용자 결정, 2026-12-03 — C1 전체 실측이 생성물 제외 1,889줄로 1,000줄을 넘음): **C1-1** app-core 모바일 판정·MSW 픽스처 → **C1-2** mobile-web 기반·시작 흐름·공통 오류 화면 → **C1-3** 탭 경로·탭 권한(L-S4) → **C1-4** 전체 화면 상태(`/status`)·Playwright. 각 단계가 단독으로 typecheck·lint·test를 통과해야 하며, 중간 단계의 임시 처리는 각 PR 보고서에 적는다.
+  - 병합 순서(PM 결정): C1-1을 1-1 F1보다 먼저 병합하고, F1이 그 위로 rebase한다(1-1 계획 2.1의 "F1 먼저"와 반대). L-S6d(`MEMBERSHIP_INACTIVE`) 모바일 픽스처와 `memberships[].selectable`은 F1 쪽에서 맞춘다.
 - B는 A가 main에 병합된 뒤, C는 B 병합 뒤 시작(app-core·라우터 패턴 재사용). B·C의 화면 작업은 MSW만으로 진행 가능 → **backend 1-1 구현을 기다리지 않는다.**
 - 각 단계 완료 기준: `pnpm typecheck && pnpm lint && pnpm test` 통과 + 개발 서버에서 화면 표시.
 
