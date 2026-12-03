@@ -17,6 +17,10 @@
 - **B4 구현 완료(미커밋, 브랜치 `feat/0-5-b4-security`, main 203f8d6 기준)**: `src/config/app-config.ts`(Zod `loadAppConfig`: PORT·CORS_ORIGINS·LOG_FORMAT·NODE_ENV, 빈 값=기본값, 출처 정규화·중복 제거, `AppConfigError`는 변수 이름·규칙만), `configureApp(app, { corsOrigins })`(요청 컨텍스트→no-store→보안 훅(헤더→CSRF)→CORS(허용·노출 헤더)→JSON 전용), `@nestjs/throttler` 6.8.0 + `common/throttling/app-throttler.ts`(`AppThrottlerGuard`, 기본 throttler 수치 없음=@Throttle 필수, setHeaders:false, Retry-After 직접), `main.ts`는 AppConfig 사용, `resolveLogFormat` 삭제, `.env.example` 갱신, `test/security.e2e-spec.ts`. 단위 292·e2e 68 통과. **리뷰 반영(2026-12-03)**: production에서 `CORS_ORIGINS` 비면 기동 실패, `normalizeOrigin` `@`·포트 0 거부, `normalizeOriginList`(원래 위치 번호) 공용, `configureApp`이 `resolveCorsOrigins`로 재검증·정규화(CORS·CSRF 같은 목록), PORT `^[0-9]{1,5}$`+`.int({error})`, e2e W3 이름 정리, `src/app.setup.spec.ts` 신설. 단위 308·e2e 68 통과
 - main `9e45d3f` 기준: DBA Phase 0~1 스키마 제안서 승인(2026-12-02), ERD v1.1. 스키마 TS·마이그레이션은 아직 없음(① account_core는 1-1 설계 승인 후)
 
+- **1-1 인증 설계 초안 (2026-12-03, 브랜치 `feat/1-1-auth-design`, herdr 워크트리, 미커밋)**: `docs/backend/api/01-auth.md`(엔드포인트 5개·가드·세션 state·전환 규칙·요청 제한·형식 규칙·AppConfig·00-common 변경 제안 C1~C15·사용자 질문 Q1~Q12·designer 확인 D1~D14), `docs/backend/decisions/auth.md`(추천: jose 직접 + Node 내장 argon2id, `@nestjs/authentication` 0.1.8 미채택 — 동시 재발급 = family 폐기, 단일 refresh ttl + 절대 만료). 코드·00-common 변경 없음. 사용자 ① 설계 승인 대기
+  - (맞추기 1회차, 2026-12-03) designer `screens/01-auth.md` B-1~B-13 답: 비밀번호 변경 `POST /me/password`·`user.passwordMustChange`·403 `PASSWORD_CHANGE_REQUIRED`(`@AllowPasswordChangeRequired`) 추가(Q1 추천 = 1-1 포함), MEMBERSHIP_INACTIVE → L-S6d 화면(Q3 추천 변경, 재발급은 소속 행 있으면 LEFT도 유지), `selectable` = APPROVED∧ACTIVE(원장 예외 삭제)·정렬은 화면, WEB은 NO_ACADEMY가 CONSENT_PENDING보다 먼저, 변경 후 지금 세션 유지(C16), 현재 비밀번호 실패 userId 15분 5회, 임시 문구 3개 designer안 채택. 남은 확인: D4·D6·D10·D13·`switchable`→`selectable` 이름
+  - (2회차) 사용자 결정 2026-12-03 → 01-auth 13.1. Q1 = 1-6 결정(2026-12-03) → 01-auth 16장 이월. 1-1 사용자 질문 없음
+
 ## 결정 사항 (승인됨)
 - (2026-12-01) 0-3 공통 API 규칙: 토큰 활성 학원+재발급에 academyId / access 15분·refresh 웹 7일·앱 60일 / 셸 secureStore+BODY / envelope 없음 / 평면 에러(code 분기) / 문구는 서버 기본+프론트 code 덮어쓰기, 필드 문구는 shared 스키마 / Zod 4 shared 공유+pnpm catalog / 응답 스키마+직렬화 인터셉터 / 오프셋+누적 목록 커서 / 요청 ID 5xx만 / throttler 도입 / 인증 라이브러리는 1-1(잠정 jose)
 - API 명세는 백엔드가 `docs/backend/api/<기능>.md`로 설계 → 승인 후 구현
@@ -41,6 +45,9 @@
 
 ## 조사에서 알게 된 사실 (2026-11-30 기준)
 - (2026-12-02 B4 실측) Nest 12.6.3 `useSecurityHeaders`·`enableCsrfProtection`은 한 훅을 **처음 호출한 위치**에 `app.use()`로 등록(init 전·1회만), 거부는 `next(ForbiddenException)` → 전역 필터. `useSecurityHeaders`는 express `x-powered-by`도 disable. throttler는 **모듈에 등록된 이름의 throttler에만** `@Throttle` 값을 적용(`throttlers: []`면 경고만 하고 아무것도 제한 안 함), blockDuration 기본 = ttl, `timeToBlockExpire`는 초(올림). ThrottlerModule은 @Global, ESM named import 동작. `cors` 패키지는 출처 불일치여도 Allow-Credentials·Expose-Headers는 붙임
+- (2026-12-03 1-1 실측) `@nestjs/authentication` 0.1.8: claims·refresh 매퍼로 사용자 클레임 지원, **refresh 동시 사용 = 재사용 → family 폐기(유예 없음)**, refresh ttl 1개(기본 30d)+absoluteTtl 90d, 브라우저는 서버 세션 쿠키 `__Host-sid`, JwtBearerProvider는 폐기 확인 안 함, 로그인 실패 제한 없음(throttler 몫), PasswordHasher = scrypt N=2^17 PHC 형식. 2026-09-29~11-26 10회 릴리스
+- (2026-12-03) Node 24.7+ `crypto.argon2` 내장(OpenSSL 3.2+, 로컬 24.23/OpenSSL 3.5.9). M3 실측: argon2id m=19MiB t=2 12ms / scrypt N=2^17 166ms·128MiB. jose 6.2.19 ESM 0 deps, 오류 코드 `ERR_JWT_EXPIRED`·`ERR_JWS_SIGNATURE_VERIFICATION_FAILED`, 검증 0.02ms
+- (2026-12-03) throttler 6.8.0 `ThrottlerStorage`는 `increment()`만(확인·초기화 없음), 가드가 요청마다 먼저 셈, tracker = `normalizeIp(req.ip)`. Vite 8.4.1 프록시 = http-proxy-3, `xfwd: true`면 X-Forwarded-For 뒤에 실제 주소를 덧붙임 → Express `trust proxy: 'loopback'`으로 실기기 IP 구분
 - (2026-12-02 B3 실측) **MariaDB `max_statement_time`은 SELECT만이 아니라 모든 문장**(INSERT…SELECT·UPDATE·DELETE·ALTER 메타데이터 잠금 대기·행 잠금 대기)에 적용, 저장 프로시저 안 문장만 제외(공식 문서). errno 1969, sqlState 70100, mysql2에 code 이름 없음. 트랜잭션은 그 문장만 실패하고 열린 채 남음. `DO SLEEP(n)`은 오류 없이 중단. 세션 변수라 migrate·globalSetup 연결은 영향 없음. "SELECT만"은 MySQL `max_execution_time`
 - (2026-12-02 B3 실측) Express body-parser 오류는 Nest 12 ExpressAdapter `mapException`이 HttpException(cause=원본)으로 바꿔 전역 필터에 온다. `app.use()`는 init 전 호출 시 본문 파서보다 앞. 접두사 밖 없는 경로는 Nest 404 처리가 없어 Express HTML 404 → init 뒤 처리기 필요. Nest 접두사 404 라우터의 route.path는 `*path`. ALS는 본문 파싱 뒤 핸들러까지 유지됨(Node 24). `DrizzleQueryError`는 name이 'Error'(생성자 이름으로 판별)
 - (2026-12-01) 설치된 Nest 12.6.3: `StandardSchemaValidationPipe`(@Body/@Query/@Param `{schema}`, 전역 등록 시 schema 있는 파라미터만), `StandardSchemaSerializerInterceptor`, 쿠키 내장(`@Cookies`, `httpAdapter.setCookie` — maxAge **초**, cookie-parser 불필요), `app.enableCsrfProtection({trustedOrigins})`(Fetch Metadata, CORS 출처 자동 신뢰 안 함 → same-site 교차 출처도 trustedOrigins 필요), `app.useSecurityHeaders()`, ConsoleLogger `json`. 요청 ID 기능은 없음
@@ -56,7 +63,9 @@
 
 ## 미해결 / 할 일
 - [ ] 이후 검토: 다른 기기 로그아웃(세션 목록·개별 폐기) — Q2 메모
-- [ ] 0-3 이후 1-1 설계 때: `docs/backend/decisions/auth.md`(jose 직접 vs @nestjs/authentication 0.1.x — 사용자 정의 클레임 확인), 01-auth.md 명세
+- [x] 1-1 설계 초안: `decisions/auth.md`·`api/01-auth.md` 작성(2026-12-03) — ① 승인 대기. Q1~Q12(범위·전환 허용·MEMBERSHIP_INACTIVE state·refresh null·요청 제한 수치·실패 카운터·Vite xfwd·TRUST_PROXY·아이디/비밀번호 규칙·라이브러리·정리 배치·해시)
+- [ ] 1-1 승인 후: 00-common 반영(C1~C15, B4 담당과 충돌 주의), designer D1~D14 답 반영, DBA ① account_core generate 요청, frontend에 Vite `xfwd: true`·`activeAcademyId` 비교·셸 409 재읽기 전달
+- [ ] `@nestjs/authentication` 1.0 공개 시 재비교(동시 재발급 유예·제품별 refresh 수명 지원 여부)
 - [ ] 0-3 🔎 확인 필요(정식 구현 첫 PR에서 실측): Safari localhost Secure 쿠키, 웹뷰 Web Locks, Zod 4.6 issue 코드·`z.iso.time({precision:-1})`, Nest CSRF 거부 예외 구분, hoisted zod 사본 1개
 - [ ] DBA 요청(00-common 17.2): auth_session·refresh_token 테이블, 마지막 활성 학원(product별?), D-Q3·D-Q4 컬럼
 - (2026-11-30 사용자 결정) 권한 모델: 원장 ⊃ 강사(원장이 담당 강의실 운영 가능), 원장은 전체 강의실 출석·퀴즈·성적 조회 전용. 원장·강사 웹 알림은 웹 헤더 알림 목록(notification 재사용, Phase 1-2). 학원 승인 결과는 별도 알림 없이 재접속 시 확인
@@ -82,7 +91,7 @@
 - [x] B4 계획 편차 사용자 결정(2026-12-03): ① 수치 없는 default throttler 승인, ②③⑤ 유지, ④ AppConfig DI는 1-1 첫 소비자 때 등록(nodeEnv는 그때까지 검증·production CORS 필수 판정만)
 - [ ] B5(B4 리뷰 이월, 계획 5장 B5 행·4.5 표에 기록): agy B4 #2 `AppLogger` 중첩 Error 재귀 정리(+`params.error` 덮어쓰기), QA B4 Y3 `@Throttle` 메타데이터 검사
 - [ ] 1-1 (B4 리뷰 이월): QA S-1 개발 중 Vite 프록시로 모든 요청이 127.0.0.1 → IP 기준 제한이 한 버킷(개발 완화 방법 제안 → 사용자 결정, `trust proxy`는 X-Forwarded-For 위조 주의) / QA W7 로그인 "실패만 세기"·한 경로 키 2종(아이디·IP) — 이름 붙은 throttler 추가(모든 가드 경로가 그 이름 수치도 지정) 또는 실패 카운터 직접 구현 / QA W2 보안 헤더 `Cross-Origin-Resource-Policy: same-origin` — 파일 제공(공지 첨부·프로필 이미지) 설계 때 경로별 `cross-origin` 필요 여부
-- [ ] 1-1 메모: 로그인 "실패" 횟수 제한(per loginId)은 throttler 요청 수 제한과 달라 ThrottlerStorage 직접 사용 등 설계 필요. SessionResponse·정규화/형식 규칙(DBA 12.1-2)은 01-auth 명세에
+- [x] 1-1 메모: 실패 횟수 제한 → 01-auth 6.2 직접 카운터(`LoginFailureLimiter`, throttler 저장소에 확인·초기화 API 없음 실측), SessionResponse·형식 규칙 → 01-auth 3.4·7장
 - [x] QA Q-1(B3): 예외 필터 + `summarizeErrorForLog`, 1062 회귀 e2e(로그 전체 검사). Q-14는 B5
 - [ ] 코딩 규칙 문서화, turbo에 `test:e2e`(DB 필요) 분리, e2e 격리(TRUNCATE) 검토
 - [x] globalSetup "건너뜀" 경로 실제 실행 확인 (drizzle/ 없음 → `적용할 마이그레이션 없음`, 2026-12-01)
@@ -92,6 +101,14 @@
 - [ ] ERD 지적: `bill_item` UNIQUE(`session_id`, 청구 학생) → DBA A2(생성 컬럼)로 구현 가능 확인됨, 정책 결정 대기
 
 ## 작업 로그
+- 2026-12-03: 1-1 승인 후 00-common에 01-auth C1~C15 반영(7.3~7.6·7.10·5.3·6·8·14·16·18.1·20장), C12 throttler는 B4 방식(default + @Throttle)으로 표현, 01-auth 12장 반영 완료 표시. C16·C17은 1-6
+- 2026-12-03: 사용자 결정 — 소속 목록은 세션 memberships 유지(상세 필요 시 GET /me/memberships 추가), 비밀번호 형식 오류 문구 한 문장(한글 별도 안내 없음, ASCII 규칙 유지)
+- 2026-12-03: 1-1 교차 확인 반영 — null 방어 문구 designer안, 11.2 해소, 13장 머리말, designer 4회차(2.8 CSRF 배너·D-4) 맞춰 3.2·4.3 보강
+- 2026-12-03: 1-1 설계 4회차 — Q2 결정(원장 대기·반려 학원 selectable=true·전환 허용, 정지·강사 대기 409)과 어긋난 0장·2.6·3.3·3.4 예시·13.1·B-3 문구(404/409 분리) 정리
+- 2026-12-03: 사용자 결정 Q1 = 1-6 — 01-auth에서 비밀번호 변경 API·passwordMustChange·PASSWORD_CHANGE_REQUIRED·현재 비밀번호 제한·테스트·C16·C17·dba ③을 16장 '1-6 이월'로 옮김(보존). 1-1은 엔드포인트 5개, 사용자 질문 없음
+- 2026-12-03: 1-1 맞추기 2회차 — 사용자 결정 반영(Q2 원장 대기·반려 학원 선택 가능, Q3 L-S6d·배너 없음, B-4 WEB은 CONSENT_PENDING 건너뜀, Q4~Q12 추천안 확정(Q6은 B)). Q1만 미결(표기 "Q1 = 1-1일 때 / Q1 = 1-6일 때"로 designer와 통일). passwordMustChange는 user 필드만(state 아님), 정렬은 화면 유지, 10.1 구현 순서(shared 세션·재발급 스키마 1단계)
+- 2026-12-03: 1-1 설계 맞추기 1회차 — designer 문서와 충돌 4건 정리(범위·L-S6d·변경 후 세션·passwordMustChange 모두 designer 안 수용), 01-auth.md 재작성(엔드포인트 6개, 12장 C16·C17 추가, 13장 AU-Q 참조)
+- 2026-12-03: Phase 1-1 인증 설계 초안 — 01-auth.md(엔드포인트 5개, state에 MEMBERSHIP_INACTIVE 추가 제안, selectable 3단계, refresh 응답 activeAcademyId, 실패 카운터·throttler 수치, Vite xfwd/TRUST_PROXY, AppConfig 항목·DI), decisions/auth.md(jose + argon2id 추천, tarball·실행 실측). 00-common은 수정하지 않고 12장 변경 제안으로
 - 2026-11-30: (PM) 뼈대 구성. 템플릿이 넣은 @nestjs/observe·@nestjs/mau 제거함
 - 2026-11-30: ORM 조사·추천 초안 작성 (`docs/backend/decisions/orm.md`). 1순위 Drizzle(PoC 조건부), 2순위 TypeORM
 - 2026-12-01: Drizzle PoC backend 파트. DbModule·재시도 헬퍼·정답률 쿼리·가족 합류 서비스·e2e globalSetup migrate. 전부 통과, isConfig 버그 발견·우회. orm.md 부록 추가
