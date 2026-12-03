@@ -8,16 +8,21 @@
   - 남김: `schema/index.ts`(빈 진입점 `export {}`), `schema/_columns.ts`(idPk·bigintRef·utcDatetime·createdAt·updatedAt·binVarchar·jsonColumn)
   - `drizzle.config.ts` → backend `src/db/env.ts`의 `loadLocalEnv()`·`resolveDatabaseUrl()` 사용(QA Q-8 해소). 접속 정보 없으면 빈 URL
   - 루트 `docker-compose.yml`(mariadb:11.8.10), 루트 `.env.example`, 로컬 `.env`(이 PC `MARIADB_PORT=3307`)는 그대로
-- 로컬 DB: 컨테이너 `academy-diary-mariadb-1` 실행 중(127.0.0.1:3307). `academy_dev`·`academy_test` **비어 있음**(테이블 0, compose 초기화와 같은 상태), `academy_poc_scratch` 삭제·권한 회수
+- 로컬 DB: 컨테이너 `academy-diary-mariadb-1` 실행 중(127.0.0.1:3307). `academy_dev`·`academy_test` 모두 **① `0000_account_core` 적용됨**(2026-12-03, 테이블 6 + 이력, 업무 행 0), `academy_poc_scratch` 삭제·권한 회수
 - **Phase 0~1 초기 스키마 제안서 승인됨 (2026-12-02, U1~U13 모두 추천안)** — `docs/dba/changes/2026-12-01-phase1-initial-schema.md` (11.1 결정 기록). 스키마 TS·마이그레이션·DB 변경 아직 없음
 - **QA M1 해소 (2026-12-02, 브랜치 `feat/0-5-b2-db`, 미커밋)** — `drizzle.config.ts`가 `isMissingDatabaseConfigError`일 때만 빈 URL, 나머지(DB_NAME 형식 등)는 재throw. 연결 콜레이션 판단 주석 추가
 - **① `0000_account_core` generate·검토 완료, 미적용 (2026-12-03, 브랜치 `feat/1-1-d1-account-core`, 미커밋)** — 기록 `docs/dba/changes/2026-12-03-0000-account-core.md`
   - 스키마 `schema/account.ts`(user·academy·family·academy_member), `schema/auth.ts`(auth_session·refresh_token), `schema.spec.ts`(규칙 검사 9건)
   - `drizzle/0000_account_core.sql` + meta (`when` 1796259589973). 재generate 무변경, check 정상
-  - **academy_test 적용 완료(2026-12-03, PM 지시)**: 4.3 확인 통과, 제약 거부 실측 R1~R19·Y3 전부 기대대로(기록 4.4, 트랜잭션 ROLLBACK). **academy_dev 미적용 — PR 병합 직후 덤프 후 적용(사용자 결정)**
+  - **academy_test 적용 완료(2026-12-03, PM 지시)**: 4.3 확인 통과, 제약 거부 실측 R1~R19·Y3 전부 기대대로(기록 4.4, 트랜잭션 ROLLBACK). **academy_dev 적용 완료(2026-12-03, PR #17 병합 직후 main 99f704b)** — 덤프 `~/academy-diary-backups/academy_dev-20261203T060700Z.sql`(빈 DB), 4.3 확인·check 통과, DDL이 academy_test와 같음(기록 4.5)
   - Q-D1-1 결과: FK 자동 인덱스는 뒤이은 CREATE INDEX(같은 앞부분 열) 때 **제거됨** → 중복 없음, SQL 순서 조정·재적용 안 함
   - 되돌리기 SQL `DROP FOREIGN KEY IF EXISTS`(agy Low), Y-3 만료 세션 픽스처 주의를 `auth.ts` 주석·기록 4.4에. Y-1 e2e 테스트는 `apps/api/test/`가 DBA 범위 밖 → tester에 표 이관 권고
-- 다음: PM 지시 시 ① 적용(test → 덤프 → dev), 이후 D2 시드. ②~⑤는 1-2·1-3·1-4·1-6 승인 때마다
+- **D2 시드 구현 완료, 미실행·미커밋 (2026-12-03, 브랜치 `feat/1-1-d2-seed`)** — `apps/api/src/db/seed/`(guard·sample-data·seed·cli + spec 2), api `package.json` `db:seed`·`db:seed:sample`(nest build → `node dist/db/seed/cli.js`), `.env.example` `SEED_*` 3줄
+  - `db:seed` 운영자 1명(`SEED_ADMIN_PASSWORD` 필수, 아이디 `SEED_ADMIN_LOGIN_ID` 기본 admin). `db:seed:sample` 학원 5(승인 2·대기·반려·정지)·가족 2·계정 15, 비밀번호 `SEED_SAMPLE_PASSWORD` 하나. 세션 state 9개 중 8개는 로그인으로, `MEMBERSHIP_INACTIVE`는 수동 SQL(teacher_leaving)
+  - 안전장치: production 거부, DB `academy_dev`·로컬 호스트만, 비밀번호는 shared `passwordSchema` 검사, 멱등(운영자 있으면 건너뜀 / 샘플 전부 있으면 건너뜀·일부만 있으면 오류)
+  - **academy_dev 쓰기는 PM 지시 대기** — INSERT 경로(CHECK·FK 통과)는 아직 DB 실측 안 함
+  - QA 통과(🟡5·⚪8) 반영 완료 — 기록 문서 `docs/dba/changes/2026-12-03-d2-seed.md`(실행 순서·계정 표·L-S6d 수동 SQL·편차·되돌리기). 시각 순서 `SAMPLE_TIMELINE`, 운영자 역할 확인·이메일 충돌 안내, 역할·상태 상수, production 대소문자 무관·DB 이름 원문 비교
+- 다음: PM 지시 시 academy_dev에 `db:seed` → `db:seed:sample` 실행·확인. ②~⑤는 1-2·1-3·1-4·1-6 승인 때마다
 - 0-3 공통 API 규칙 `docs/backend/api/00-common.md` 승인됨, main 병합(PR #5)
 
 ## 결정 사항 (승인됨)
@@ -38,6 +43,7 @@
 - (2026-12-03 DBA 의견) api lint 범위에 `drizzle.config.ts` 포함(B5 Q4) 동의 — 단 tsx CJS 로더로 읽히므로 `import.meta.dirname` 강제·`./src/db/env.js` import를 바꾸는 규칙은 이 파일만 예외
 
 - (2026-12-03 사용자 결정, D1) academy_dev 적용은 **PR 병합 직후**(덤프 먼저, 기록 4.2), 제약 실측 22건(기록 4.4)의 e2e 이전은 **tester 담당**
+- (2026-12-03 사용자·PM 결정, D2) 시드 계정 구성(운영자 + 15명) 승인, 실행은 **빌드 후 node**(tsx 미추가), 원격 호스트 거부 유지, 샘플 멱등 "전부 있으면 건너뜀·일부면 오류" 편차 승인(기록 문서 5장)
 
 ## DBA 제안 (미승인)
 - 변경 제안 A(`bill_item` 중복 차감, 생성 컬럼 UNIQUE — D10에서 구현 가능 확인). 변경 제안 B는 초기 스키마로 대체·승인됨
@@ -81,6 +87,11 @@
 - (낮음) migrate 연결에도 SET NAMES uca1400을 맞출지 — 현재 판단은 불필요. VIEW·TRIGGER를 도입하게 되면 재검토
 - e2e 테스트 DB 격리 방식 (직렬 vs 워커별 DB — 워커별이면 앱 계정 DB 생성 권한 필요)
 
+- (D2, QA Y-4) 시드 기대 state(`SAMPLE_USERS.expected`)와 판정 함수 대조 테스트 — **A4 PR 이후** backend에 권고(또는 academy_dev 실행 뒤 tester 15계정 로그인)
+- (D2, QA S-2 → **1-4 설계 때 결정**) 만 14세 미만 동의 대기 학생의 소속 상태(PENDING vs ACTIVE)와 joined_at 기준(가입 vs 동의). 결정 후 시드 `student_consent` 맞춤
+- (D2) 빌드 결과(dist)에 시드 CLI 포함(production 거부로 차단) — 실서버 배포 결정 때 재검토. `pnpm dev` 중 `nest build` 영향 확인 필요(QA I-4)
+- (D2) 시드 INSERT 경로 DB 실측 — 첫 academy_dev 실행 때
+
 ## 작업 로그
 - 2026-11-30: (PM) ERD v1.0 확정본 이관
 - 2026-11-30: backend ORM 추천 DBA 검토 의견서 작성. Drizzle 0.45 조건부 동의, PoC 항목 D1~D12, 변경 제안 A·B 초안
@@ -92,3 +103,6 @@
 - 2026-12-03: ① `0000_account_core` 스키마 6테이블·규칙 테스트 작성, generate·SQL 검토(제약 34개 이름·bin 5열·CHECK 13·순환 FK 순서 OK), 적용 계획·되돌리는 SQL 기록. migrate는 PM 지시로 보류. 전체 typecheck·lint·test 통과
 - 2026-12-03: (PM 지시) ① academy_test 적용·4.3 확인·제약 거부 실측 22건 통과, 중복 인덱스 없음(Q-D1-1 조치 불필요). 되돌리기 SQL IF EXISTS, Y-3 주석. academy_dev 미적용
 - 2026-12-03: (QA N-5) 이 브랜치 test:e2e 1회 — globalSetup 이력 1→1(no-op), 68 tests 통과. academy_dev 미접촉
+- 2026-12-03: (사용자 결정·PM 지시) PR #17 병합 후 academy_dev에 ① 적용 — 덤프(빈 DB) → migrate → 4.3 확인 → check·git status 변화 없음. DDL을 academy_test와 비교해 같음
+- 2026-12-03: D2 시드 구현 — 운영자·샘플(학원 5·가족 2·계정 15, state 9개 대응), 안전장치·멱등, 단위 테스트 30건. 빌드 CLI로 가드 거부 4경로 확인(DB 미접촉). 전체 typecheck·lint·test 통과. academy_dev 실행은 PM 지시 대기
+- 2026-12-03: D2 QA(통과, 🟡5·⚪8) 반영 — 기록 문서 작성(Y-1·S-1 편차), 시각 순서(Y-2), 운영자 멱등 역할·이메일(Y-3), 상수(Y-5), I-1~I-4. Y-4·S-2는 미해결로. DB 미접촉
