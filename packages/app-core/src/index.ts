@@ -47,10 +47,13 @@ export {
 export {
   activeRole,
   canEnterAcademy,
+  canEnterMobileAcademy,
   canEnterWebAcademy,
   fetchSession,
   isAdmin,
+  isMobileRole,
   isWebRole,
+  mobileMemberships,
   SESSION_PATH,
   sessionQueryOptions,
   webMemberships,
