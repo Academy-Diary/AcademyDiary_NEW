@@ -1,0 +1,11 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "test:e2e": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "passThroughEnv": ["TEST_DATABASE_URL", "ALLOW_REMOTE_TEST_DB", "DATABASE_URL", "MARIADB_*", "DB_NAME"]
+    }
+  }
+}
