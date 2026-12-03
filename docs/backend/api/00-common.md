@@ -187,7 +187,7 @@
 | `AUTH_INVALID_CREDENTIALS` | 401 | 로그인 실패 (아이디·비밀번호 중 무엇이 틀렸는지 구분하지 않음, 탈퇴 계정 포함) | 아이디 또는 비밀번호가 맞지 않아요. 다시 확인해 주세요. |
 | `AUTH_REFRESH_INVALID` | 401 | refresh 없음·모름·만료 | 로그인이 만료됐어요. 다시 로그인해 주세요. |
 | `AUTH_REFRESH_REUSED` | 401 | 이미 쓴 refresh 재사용(유예 시간 밖) → 세션 전체 폐기 | 로그인이 만료됐어요. 다시 로그인해 주세요. |
-| `AUTH_REFRESH_CONCURRENT` | 409 | 유예 시간 안의 동시 재발급(7.4) — 프론트는 잠깐 뒤 재발급 1회 재시도 | 잠시 후 다시 시도해 주세요. (임시 — 화면에 표시하지 않음, 1-1 인증 설계 때 designer 확정) |
+| `AUTH_REFRESH_CONCURRENT` | 409 | 유예 시간 안의 동시 재발급(7.4) — 프론트는 잠깐 뒤 재발급 1회 재시도 | 잠시 후 다시 시도해 주세요. (화면에 표시하지 않음 — designer 01-auth 7.1 확정) |
 | `FORBIDDEN` | 403 | 역할상 권한 없음 → L-S4 | 이 화면을 볼 수 있는 권한이 없어요. |
 | `CSRF_REJECTED` | 403 | 다른 출처의 상태 변경 요청 거부(7.7, Nest 내장 CSRF 보호) → 동작 실패 배너(전체 화면 아님). 2026-12-02 추가(0-5 계획 Q4) | 요청을 처리하지 못했어요. 페이지를 새로고침한 뒤 다시 시도해 주세요. |
 | `ACADEMY_NOT_SELECTED` | 403 | 토큰에 활성 학원 없음 | 이용할 학원을 선택해 주세요. |
@@ -196,12 +196,13 @@
 | `ACADEMY_SUSPENDED` | 403 | 학원 정지 → L-S6c | 이용이 정지된 학원이에요. |
 | `MEMBERSHIP_PENDING` | 403 | 소속 승인 대기(강사) → L-S5b | 원장님의 승인을 기다리고 있어요. |
 | `MEMBERSHIP_REJECTED` | 403 | 소속 반려 → L-S6b | 가입 신청이 반려됐어요. |
-| `MEMBERSHIP_INACTIVE` | 403 | 소속이 없거나 `LEFT` | 이 학원을 더 이상 이용할 수 없어요. |
+| `MEMBERSHIP_INACTIVE` | 403 | 소속이 없거나 `LEFT`, 또는 이 제품(7.3 `product`)의 역할이 아님 → L-S6d | 이 학원을 더 이상 이용할 수 없어요. |
 | `CONSENT_PENDING` | 403 | `user.status = PENDING_CONSENT` → L-S5c | 보호자 동의를 기다리고 있어요. |
 | `NOT_FOUND` | 404 | | 찾을 수 없는 항목이에요. |
+| `ACADEMY_NOT_SELECTABLE` | 409 | 학원 전환 대상이 목록에 있지만 선택할 수 없음(`selectable = false` — 7.5). 2026-12-03 추가(01-auth 3.3) | 지금은 이 학원으로 전환할 수 없어요. |
 | `STATE_CONFLICT` | 409 | 일반 상태 충돌(기능 코드가 따로 없을 때) | 이미 처리되었거나 상태가 바뀌었어요. 새로고침 후 다시 시도해 주세요. |
-| `IDEMPOTENCY_KEY_REUSED` | 409 | 13장 | 이미 처리되었거나 상태가 바뀌었어요. 새로고침 후 다시 시도해 주세요. (임시, 1-1 인증 설계 때 designer 확정) |
-| `IDEMPOTENCY_IN_PROGRESS` | 409 | 13장 | 요청을 처리하고 있어요. 잠시 후 다시 시도해 주세요. (임시, 1-1 인증 설계 때 designer 확정) |
+| `IDEMPOTENCY_KEY_REUSED` | 409 | 13장 | 이미 처리된 요청이 있어요. 새로고침해서 결과를 확인한 뒤 다시 시도해 주세요. |
+| `IDEMPOTENCY_IN_PROGRESS` | 409 | 13장 | 요청을 처리하고 있어요. 잠시 뒤 새로고침해서 결과를 확인해 주세요. |
 | `PAYLOAD_TOO_LARGE` | 413 | | 파일이 너무 커요. |
 | `RATE_LIMITED` | 429 | | 요청이 많아 잠시 막혔어요. 잠시 후 다시 시도해 주세요. |
 | `INTERNAL_ERROR` | 500 | | 일시적인 문제로 처리하지 못했어요. 잠시 후 다시 시도해 주세요. |
@@ -209,7 +210,7 @@
 | `SERVICE_UNAVAILABLE` | 503 | | 일시적인 문제로 처리하지 못했어요. 잠시 후 다시 시도해 주세요. |
 
 - 401 코드를 나눈 이유: 프론트 동작은 같지만(재발급 시도), 로그·지원 문의·tester 시나리오에서 원인을 구분하기 위해서다. 레거시처럼 만료를 403으로 판단하지 않는다(frontend-stack 3.4).
-- 학원 상태 403 코드가 여러 개 겹칠 때 우선순위: `CONSENT_PENDING` → `ACADEMY_NOT_SELECTED` → `MEMBERSHIP_INACTIVE` → `ACADEMY_SUSPENDED` → `ACADEMY_REJECTED` → `ACADEMY_PENDING` → `MEMBERSHIP_REJECTED` → `MEMBERSHIP_PENDING` → (역할) `FORBIDDEN`. 세션 상태(7.6)의 `state`도 같은 순서로 계산한다.
+- 학원 상태 403 코드가 여러 개 겹칠 때 우선순위: `CONSENT_PENDING` → `ACADEMY_NOT_SELECTED` → `MEMBERSHIP_INACTIVE` → `ACADEMY_SUSPENDED` → `ACADEMY_REJECTED` → `ACADEMY_PENDING` → `MEMBERSHIP_REJECTED` → `MEMBERSHIP_PENDING` → (역할) `FORBIDDEN`. 세션 상태(7.6)의 `state`도 같은 순서로 계산한다. 단 `product = WEB`이면 `CONSENT_PENDING` 판정을 건너뛴다(7.6).
 
 ### 5.4 필드 에러 코드 (`fieldErrors[].code`) ✅
 | code | Zod 4 issue에서 변환 | 예 |
@@ -243,9 +244,11 @@
 | 응답 | 프론트 동작 |
 |---|---|
 | 401 (`/auth/login`·`/auth/refresh`·`/auth/logout` 제외) | 재발급 단일화(동시 401 여러 개여도 재발급 1번) → 성공하면 원요청 **1회만** 재시도 → 재발급 401이면 메모리 토큰 삭제 + 로그인 화면 + L-S8 배너 |
-| 409 `AUTH_REFRESH_CONCURRENT` (재발급 응답) | 300ms 정도 뒤 재발급 1회 재시도(다른 탭이 이미 회전시킨 경우) |
+| 409 `AUTH_REFRESH_CONCURRENT` (재발급 응답) | 300ms 정도 뒤 재발급 1회 재시도(다른 탭이 이미 회전시킨 경우). 셸(`BODY`)은 재시도 전에 `secureStore`에서 토큰을 다시 읽는다. 재시도도 409면 로그아웃시키지 않고 원요청 실패 표시 |
+| 재발급 200의 `activeAcademyId` ≠ 보낸 `academyId` | 세션 재조회 → `state`에 맞는 화면(토스트·배너 없음) |
 | 403 `FORBIDDEN` | L-S4 |
 | 403 `ACADEMY_*`·`MEMBERSHIP_*`·`CONSENT_PENDING` | 세션 쿼리 무효화 → `GET /auth/session` 재조회 → `state`에 맞는 전체 화면 |
+| 409 `ACADEMY_NOT_SELECTABLE`·404 (학원 전환) | 전환 목록 안 에러 + 목록 다시 불러옴(01-auth 3.3) |
 | 404 | 페이지 로드면 L-S3b |
 | 5xx·시간 초과 | L-S3a (4xx는 자동 재시도 안 함, 5xx GET만 1회 — frontend-stack 3.3) |
 | 네트워크 오류 | L-S7 |
@@ -254,7 +257,7 @@
 
 ## 7. 인증 · 세션
 
-> 엔드포인트 이름과 계약은 여기서 정하고, 필드 세부·비밀번호 규칙·이메일 인증은 1-1 명세에서 확정한다.
+> 엔드포인트 이름과 계약은 여기서 정하고, 필드 세부는 `docs/backend/api/01-auth.md`(승인 2026-12-03)가 정한다. 비밀번호 변경·재설정·이메일 인증은 1-6.
 
 ### 7.1 토큰 종류 ☑️Q2
 | | access 토큰 | refresh 토큰 |
@@ -307,23 +310,26 @@
 ### 7.3 엔드포인트 개요 (세부는 1-1) ✅
 | 메서드·경로 | 인증 | 요청 | 응답 |
 |---|---|---|---|
-| `POST /api/v1/auth/login` | 공개 | `{ loginId, password, product: 'WEB' \| 'MOBILE', refreshTransport: 'COOKIE' \| 'BODY' }` | 200 `{ accessToken, accessTokenExpiresAt, refreshToken?, refreshTokenExpiresAt?, session }` (+ COOKIE면 `Set-Cookie`) |
-| `POST /api/v1/auth/refresh` | refresh | `{ refreshToken? (BODY), academyId? }` | 200 같은 형태(`session` 제외) + 새 refresh |
+| `POST /api/v1/auth/login` | 공개 | `{ loginId, password, product: 'WEB' \| 'MOBILE', refreshTransport: 'COOKIE' \| 'BODY' }` | 200 `{ accessToken, accessTokenExpiresAt, refreshTransport, refreshToken, refreshTokenExpiresAt, session }` (+ COOKIE면 `Set-Cookie`) |
+| `POST /api/v1/auth/refresh` | refresh(공개 경로) | `{ refreshToken? (BODY), academyId? }` | 200 `{ accessToken, accessTokenExpiresAt, refreshTransport, refreshToken, refreshTokenExpiresAt, activeAcademyId }` (`session` 없음) + 새 refresh |
 | `POST /api/v1/auth/switch-academy` | access | `{ academyId }` | 200 `{ accessToken, accessTokenExpiresAt, session }` |
 | `GET /api/v1/auth/session` | access | — | 200 세션 상태(7.6) |
-| `POST /api/v1/auth/logout` | access **또는** refresh | `{ refreshToken? (BODY) }` | 204 (+ 쿠키 삭제). 이미 폐기·없음이어도 204(멱등) |
+| `POST /api/v1/auth/logout` | 공개(`@Public`) — access **또는** refresh로 세션을 찾음 | `{ refreshToken? (BODY) }` | 204 (+ 쿠키 삭제). 이미 폐기·없음이어도 204(멱등) |
 
 - `product`: 기본 학원 선택과 전환 가능 소속을 정한다. `WEB` = `CHIEF`·`TEACHER` 소속만(00-layout 2.3 Q-W4), `MOBILE` = `PARENT`·`STUDENT`만. 세션에 저장되어 재발급·전환에도 유지.
 - `refreshTransport`: 위 7.2. 세션에 저장하고, 재발급 때 다른 방식으로 온 토큰은 거부(`AUTH_REFRESH_INVALID`).
 - 로그인 응답에 `session`을 함께 넣어 첫 화면까지 왕복 1번을 줄인다.
-- `refreshToken`·`refreshTokenExpiresAt`은 `BODY`일 때만 응답에 있다(`COOKIE`일 때는 `null`이 아니라 **키 자체 없음** — 4장 "필드 생략 안 함"의 유일한 예외로, 본문에 refresh가 실수로 노출되지 않게 하기 위함). ※ 이 예외가 싫으면 `null`로 통일 가능(1-1에서 확정).
+- `refreshToken`·`refreshTokenExpiresAt`은 `BODY`일 때만 값이 있고 `COOKIE`일 때는 **`null`**(4장 "필드 생략 안 함" 그대로, 예외 없음). 응답 스키마는 `refreshTransport` 판별 유니온(`COOKIE` → `z.null()`)이라 실수로 COOKIE 응답에 토큰을 넣으면 직렬화 단계에서 500이 나고 본문에 실리지 않는다(01-auth 3.1, 2026-12-03).
+- 재발급 응답 `activeAcademyId` = 새 access의 `aid`(null 가능). 보낸 `academyId`와 다르면 서버가 기본 학원으로 발급한 것이다(6장).
+- 로그아웃은 access가 만료돼도 할 수 있게 `@Public`이다. 대상 세션은 ① 본문 `refreshToken` → ② 쿠키 `ad_rt` → ③ Bearer의 `sid`(서명·`iss`·`aud`·`typ` 확인, 만료 허용) 순서로 처음 찾은 것. 로그인할 때 요청에 `ad_rt` 쿠키가 있으면 그 세션을 먼저 폐기한다(한 브라우저에 버려진 세션이 남지 않게). 세부는 01-auth 3.1·3.5.
 
 ### 7.4 재발급 — 회전·재사용 탐지 ✅
 1. refresh 토큰은 **1회용**. 재발급하면 옛 토큰에 `used_at`을 기록하고 같은 세션(family)에 새 토큰을 발급한다.
 2. 이미 쓴 토큰이 다시 오면:
    - 사용 후 **10초 이내**이고 세션이 살아 있으면 → 409 `AUTH_REFRESH_CONCURRENT`(폐기하지 않음). 여러 탭·동시 요청이 같은 쿠키로 거의 동시에 재발급할 때 정상 사용자를 로그아웃시키지 않기 위한 유예. 브라우저 쿠키는 먼저 끝난 응답으로 이미 바뀌어 있으므로 재시도하면 성공한다.
    - 그 밖 → **세션 전체 폐기** + 401 `AUTH_REFRESH_REUSED`(탈취 의심).
-3. 재발급 요청의 `academyId`가 있으면 그 소속을 다시 검증해 그 학원으로 발급하고, 없거나 더 이상 쓸 수 없으면 기본 학원 규칙(7.5)으로 발급한다. 이때 세션의 "마지막 활성 학원"은 바꾸지 않는다(전환 API만 바꿈).
+   - 이미 폐기된 세션의 refresh → 401 `AUTH_SESSION_REVOKED`. 세션의 `refreshTransport`와 다른 방식으로 온 토큰 → 401 `AUTH_REFRESH_INVALID`(토큰을 사용 처리하지 않음). 재발급 401(`AUTH_REFRESH_INVALID`·`AUTH_REFRESH_REUSED`·`AUTH_SESSION_REVOKED`)이면 서버가 refresh 쿠키를 삭제한다(01-auth 3.2).
+3. 재발급 요청의 `academyId`에 이 `product` 역할의 소속 행이 있으면 **상태와 무관하게**(`LEFT`·`REJECTED` 포함) 그 학원으로 발급한다 — 보던 상태 화면(L-S6b·L-S6d 등)이 15분마다 조용히 바뀌지 않게. 없거나 소속 행이 없으면 기본 학원 규칙(7.5)으로 발급한다. 이때 세션의 "마지막 활성 학원"은 바꾸지 않는다(전환 API만 바꿈).
 4. 비밀번호 변경·재설정, 원장의 비밀번호 초기화, 탈퇴 시 그 사용자의 **모든 세션 폐기**.
 5. 프론트 권장(frontend 전달): 탭 사이 재발급 직렬화에 Web Locks API(`navigator.locks.request('auth-refresh', …)`)를 쓰면 409가 거의 생기지 않는다. 🔎 웹뷰(WKWebView·Android WebView) 지원 여부는 frontend가 0-5에서 확인.
 
@@ -333,13 +339,19 @@
 3. 없으면 상태 화면을 보여줄 소속(학원 `PENDING`·`REJECTED`·`SUSPENDED` 또는 소속 `PENDING`·`REJECTED`) 중 가장 최근 것 — 원장 승인 대기(L-S5a)·강사 반려(L-S6b) 화면을 보여주기 위해.
 4. 없으면 `aid = null` → 세션 `state = NO_ACADEMY`(L-S9). 운영자(`ADMIN`)는 프론트가 운영자 영역으로 보낸다.
 
-- 전환(`switch-academy`) 허용 대상: 이 `product` 역할 소속이면서 `LEFT`가 아닌 것. 화면에서 선택 불가로 보이는 소속(승인 대기·정지, 00-layout 2.3)을 서버도 막을지는 1-1에서 확정(잠정: 서버는 막지 않고 `state`로 상태 화면을 보여줌 — 원장 본인의 대기 학원처럼 "상태를 보러 들어가는" 경우가 있어서).
+- 소속 구분 (2026-12-03 확정, 01-auth 2.6):
+  | 구분 | 조건 |
+  |---|---|
+  | 재발급 때 유지 | 요청 `academyId`에 이 `product` 역할의 소속 행이 있음(상태 무관) |
+  | 목록 표시(세션 `memberships`) | 이 `product` 역할 ∧ 소속 `LEFT`·`REJECTED` 아님 (두 제품 모두) |
+  | 선택 가능(`selectable`) | 목록 표시 ∧ 소속 `ACTIVE` ∧ (학원 `APPROVED` ∨ 역할 `CHIEF` ∧ 학원 `PENDING`·`REJECTED`) — 원장 본인의 대기·반려 학원은 배지를 달고 들어가 상태 화면을 본다 |
+- 전환(`switch-academy`)은 **`selectable = true`만 허용**하고 서버도 막는다: 목록 밖(소속 없음·다른 제품 역할·`LEFT`·`REJECTED`) → 404 `NOT_FOUND`, 목록에 있지만 선택 불가(정지 학원, 강사 소속 승인 대기 등) → 409 `ACADEMY_NOT_SELECTABLE`. 화면은 `selectable`만 보고 누를 수 있는지 정한다.
 
 ### 7.6 세션 상태 — 전체 화면 분기의 단일 기준 ✅
 `GET /api/v1/auth/session` (로그인·전환 응답의 `session`도 같은 형태)
 ```jsonc
 {
-  "user": { "id": 12, "loginId": "daon_chief", "name": "김다온", "status": "ACTIVE", "systemRole": "USER" },
+  "user": { "id": 12, "loginId": "daon_chief", "name": "김다온", "status": "ACTIVE", "systemRole": "USER" },   // passwordMustChange는 1-6에서 추가
   "product": "WEB",
   "state": "ACADEMY_PENDING",
   "activeAcademy": {
@@ -350,14 +362,15 @@
     "approvalAckRequired": false
   },
   "memberships": [
-    { "academyId": 3, "academyName": "다온수학학원", "academyStatus": "PENDING", "memberId": 45, "role": "CHIEF", "memberStatus": "ACTIVE" }
+    { "academyId": 3, "academyName": "다온수학학원", "academyStatus": "PENDING", "memberId": 45, "role": "CHIEF", "memberStatus": "ACTIVE", "selectable": true }
   ]
 }
 ```
 | `state` | 조건 (5.3 우선순위 순) | 화면 |
 |---|---|---|
-| `CONSENT_PENDING` | `user.status = PENDING_CONSENT` | L-S5c |
+| `CONSENT_PENDING` | `user.status = PENDING_CONSENT` — **`product = WEB`이면 건너뜀**(웹에는 학생 소속이 없으므로 `NO_ACADEMY`로) | L-S5c |
 | `NO_ACADEMY` | `aid = null` | L-S9 (운영자는 운영자 영역) |
+| `MEMBERSHIP_INACTIVE` | `aid`의 소속이 `LEFT` / 없음 / 이 제품의 역할이 아님 (2026-12-03 추가) | L-S6d. 다른 학원으로 자동 이동하지 않는다 |
 | `ACADEMY_SUSPENDED` | 학원 `SUSPENDED` | L-S6c |
 | `ACADEMY_REJECTED` | 학원 `REJECTED` | L-S6a |
 | `ACADEMY_PENDING` | 학원 `PENDING` | L-S5a |
@@ -365,7 +378,8 @@
 | `MEMBERSHIP_PENDING` | 소속 `PENDING` | L-S5b |
 | `READY` | 그 밖 | 역할별 첫 화면. `approvalAckRequired = true`면 먼저 **L-S5d**(1회) |
 
-- `memberships`는 이 `product`의 역할 소속만, `LEFT` 제외(웹은 `REJECTED`도 제외 — 00-layout 2.3). 정확한 필드는 1-1.
+- `memberships`는 이 `product`의 역할 소속만, 두 제품 모두 `LEFT`·`REJECTED` 제외, 항목마다 서버가 계산한 `selectable`(7.5). 페이지 없음. **정렬은 화면이 한다**(서버 순서 보장 안 함). 목록 화면에 상세 정보가 필요해지면 그 기능 설계 때 `GET /me/memberships`를 추가하고 세션 목록은 유지한다.
+- `activeAcademy`는 `aid`에 이 제품 역할의 소속 행이 있으면 그 값(`LEFT`·`REJECTED` 포함 — 상태 화면이 학원명을 씀), 없으면 `null`. `rejectReason`·`appliedAt`·`reappliedAt`은 **원장에게만** 값, 그 밖은 `null`. 필드 정의는 01-auth 3.4.
 - `approvalAckRequired`는 D-Q3(승인 화면 확인 여부 서버 저장 — dba 설계)에 따른다. 확인 기록 API는 1-3.
 - `appliedAt`·`reappliedAt`·`rejectReason`의 출처(재신청 이력)는 D-Q4(dba·backend, 1-3)에 따라 바뀔 수 있다.
 - **이 응답은 학원 상태 403을 받지 않는다**(상태 화면을 그리기 위한 API이므로 `PENDING` 등에서도 200).
@@ -388,11 +402,8 @@
 ### 7.9 보안 헤더 ✅
 - `app.useSecurityHeaders()`(Nest 12 내장, helmet 8 기본값) 사용. API는 HTML을 내보내지 않으므로 기본 CSP 그대로.
 
-### 7.10 구현 라이브러리 — Phase 1-1 이월 ☑️Q12
-- 이 문서의 계약은 라이브러리와 무관하게 정했다. 1-1 설계 때 `docs/backend/decisions/auth.md`로 비교해 결정한다(Q12 결정).
-  - A. 직접 구현: JWT는 `jose` 6.x(ESM, 의존성 없음) 또는 `@nestjs/jwt` 12.x(내부 `jsonwebtoken`, CJS), 비밀번호 해시는 Node 내장 `scrypt` 또는 argon2id. 세션·refresh 테이블은 DBA 설계.
-  - B. `@nestjs/authentication` 0.1.x(2026-09 공개, 공식): 회전·재사용 탐지·로그인 제한·메일 인증·재설정까지 제공. 다만 **웹을 서버 세션 쿠키로 처리**하는 모델이라 이 문서의 "웹 = access 메모리 + refresh 쿠키"와 다르고, 활성 학원(`aid`) 같은 사용자 정의 클레임 지원을 문서에서 확인하지 못했다 🔎. 1.0 전이라 API 변동 위험.
-- 잠정: **A(jose 직접 구현)**. 1-1에서 B의 사용자 정의 클레임·쿠키 방식 맞춤 가능 여부를 확인한 뒤 확정.
+### 7.10 구현 라이브러리 ☑️Q12 (2026-12-03 결정)
+- **`jose` 6.x 직접 구현**(JWT HS256) + **Node 내장 `crypto.argon2` argon2id**(m=19 MiB, t=2, p=1, PHC 형식으로 `user.password_hash`). `@nestjs/authentication` 0.1.x는 쓰지 않는다 — 동시 재발급 유예 없음·수명 하나뿐·브라우저 서버 세션 쿠키 방식·폐기 확인 없음·로그인 제한 없음(tarball 실측). 근거 `docs/backend/decisions/auth.md`, 01-auth 13.1 Q10·Q12.
 
 ---
 
@@ -404,8 +415,8 @@
 
 | 단계 | 하는 일 | 실패 |
 |---|---|---|
-| `AuthGuard` (전역, `@Public()`이면 건너뜀) | Bearer 검증(서명·`exp`·`iss`·`aud`·`typ`) → `sid` 세션 폐기 여부 → `user.status`가 `WITHDRAWN`이 아님 | 401 `AUTH_*` |
-| `AcademyGuard` (`@AcademyRoles(...)`) | `aid`로 `academy_member`(user_id, academy_id) + `academy` 한 번에 조회 → 5.3 우선순위대로 상태 확인 → 역할 확인 | 403 상태 코드 / `FORBIDDEN` |
+| `AuthGuard` (전역, `@Public()`이면 건너뜀) | Bearer 검증(`HS256`만·서명·`exp`·`iss`·`aud`·`typ`·클레임 형식) → `sid` 세션 조회: 폐기·**만료**·`user_id ≠ sub`가 아님 → `user.status`가 `WITHDRAWN`이 아님 | 401 `AUTH_*`(만료 `AUTH_TOKEN_EXPIRED`, 그 밖 토큰 오류 `AUTH_TOKEN_INVALID`, 세션 문제 `AUTH_SESSION_REVOKED`) |
+| `AcademyGuard` (`@AcademyRoles(...)`) | `aid`로 `academy_member`(user_id, academy_id) + `academy` 한 번에 조회 → 5.3 우선순위대로 상태 확인(다른 제품 역할의 소속 = `MEMBERSHIP_INACTIVE`, 세션 `state` 계산과 같은 함수) → 역할 확인 | 403 상태 코드 / `FORBIDDEN` |
 | `AdminGuard` (`@AdminOnly()`) | DB의 `user.system_role = ADMIN` (토큰 값 아님) | 403 `FORBIDDEN` |
 | 서비스 리소스 정책 | 리소스가 **같은 학원**인지(아니면 404), 담당 강의실·가족 관계 등 | 404 / 403 기능 코드 |
 
@@ -550,15 +561,17 @@ packages/shared/src/
 - 전역 기본 제한은 두지 않고(학원 내부 사용자, 소규모) **아래 경로에만** 적용:
 | 대상 | 기준 키 | 수치 |
 |---|---|---|
-| 로그인 실패 | 아이디 | 15분에 5회 실패 → 15분 차단 |
-| 로그인 시도 | IP | 15분에 30회 |
-| 재발급 | IP | 1분에 30회 |
+| 로그인 실패 | 정규화 아이디 | 15분에 5회 **실패** → 15분 차단 |
+| 로그인 실패 | IP | 15분에 30회 **실패** → 15분 차단 |
+| 로그인 요청 | IP | 1분에 60회(모든 요청) |
+| 재발급 | IP | 1분에 120회(모든 요청) |
 | 가족 코드·학원 키 입력(1-4·1-5) | 사용자/IP | 15분에 10회 실패 |
 | 출석 인증번호 입력(Phase 3) | 학생 × 회차 | 5회 실패 → 그 회차 잠금(기능 명세에서 확정) |
 | 인증·재설정 메일 발송(1-6) | 이메일·IP | 1시간에 5회 |
 - 응답: 429 `RATE_LIMITED` + `Retry-After`(초). 계정을 영구 잠그지 않는다(남이 일부러 실패시켜 계정을 막는 공격 방지).
-- 실서버에서 프록시 뒤에 두면 `trust proxy` 설정이 필요(IP 판별).
-- 구현 방식(0-5 B4, 계획 편차 ① 사용자 승인 2026-12-03): `ThrottlerModule`에 **수치 없는 `default` throttler** 하나만 등록하고, 전역 가드 없이 제한할 경로에만 `AppThrottlerGuard`를 붙인다. 가드를 붙인 경로는 **`@Throttle({ default: { limit, ttl } })` 필수** — 빠뜨리거나 다른 이름 키만 주면 그 경로 요청이 500(조용히 "제한 없음"이 되지 않게). throttler 6.8.0은 모듈에 등록된 이름의 throttler에만 `@Throttle` 값을 적용하므로 `throttlers: []`로는 경로 제한이 동작하지 않는다. 기본 헤더(`X-RateLimit-*`·`Retry-After-<name>`)는 끄고 `Retry-After`(정수 초)를 직접 붙인다. 로그인 "실패만 세기"·한 경로에 키 2종(아이디·IP)은 1-1 설계에서 정한다.
+- 로그인 IP를 실패만 세고 재발급을 넉넉히 둔 이유: 학원 Wi-Fi(공유 IP)에서 학생 수십 명이 동시에 앱을 열어도 막히지 않게(01-auth 6.1, 2026-12-03).
+- IP 판별 ☑️(01-auth 6.3): Express `trust proxy` = 환경변수 `TRUST_PROXY`(기본 `false`, `true`는 AppConfig가 거부). 개발은 Vite 프록시 `xfwd: true` + `TRUST_PROXY=loopback`(프록시 때문에 모든 요청이 같은 IP가 되는 문제 해소), 실서버는 홉 수·프록시 주소를 배포 때 정한다. throttler와 실패 카운터가 같은 `req.ip`를 쓴다.
+- 구현 방식(0-5 B4, 계획 편차 ① 사용자 승인 2026-12-03): `ThrottlerModule`에 **수치 없는 `default` throttler** 하나만 등록하고, 전역 가드 없이 제한할 경로에만 `AppThrottlerGuard`를 붙인다. 가드를 붙인 경로는 **`@Throttle({ default: { limit, ttl } })` 필수** — 빠뜨리거나 다른 이름 키만 주면 그 경로 요청이 500(조용히 "제한 없음"이 되지 않게). throttler 6.8.0은 모듈에 등록된 이름의 throttler에만 `@Throttle` 값을 적용하므로 `throttlers: []`로는 경로 제한이 동작하지 않는다. 기본 헤더(`X-RateLimit-*`·`Retry-After-<name>`)는 끄고 `Retry-After`(정수 초)를 직접 붙인다. 로그인 실패는 throttler로 셀 수 없어(가드가 요청마다 먼저 세고 저장소에 확인·초기화 API가 없음 — 6.8.0 실측) **직접 만든 실패 카운터**(메모리, 키 `login:id:<아이디>`·`login:ip:<IP>`, 성공 시 아이디 키 초기화, 키 1만 개 상한)로 하고, throttler는 모든 요청 수(로그인 IP 60회/분, 재발급 IP 120회/분 — 위 `default` 방식으로 경로별 `@Throttle`)만 맡는다(01-auth 6.2, ☑️2026-12-03). 실패 차단도 429 + `Retry-After`.
 
 ---
 
@@ -590,7 +603,7 @@ packages/shared/src/
 
 ## 16. 기타 ✅
 - `/health`: 공개, 접두사 밖. DB 확인 포함 여부는 QA Q-7 처리 때(정식 구현 첫 PR).
-- 환경변수(구현 때 `.env.example`에 추가, 값은 예시만): `JWT_ACCESS_SECRET`, `ACCESS_TOKEN_TTL`, `REFRESH_TOKEN_TTL_WEB`, `REFRESH_TOKEN_TTL_APP`, `AUTH_COOKIE_SECURE`, `CORS_ORIGINS`(기존, CSRF 신뢰 목록 겸용), `LOG_FORMAT`. `@nestjs/config` 도입 여부(memory 미결)와 함께 정리.
+- 환경변수(구현 때 `.env.example`에 추가, 값은 예시만): `JWT_ACCESS_SECRET`(32바이트 이상, 필수), `ACCESS_TOKEN_TTL_SECONDS`(기본 900), `REFRESH_TOKEN_TTL_WEB_SECONDS`(기본 604800), `REFRESH_TOKEN_TTL_APP_SECONDS`(기본 5184000), `AUTH_COOKIE_SECURE`(기본 `true`, **production에서 `false`면 기동 실패**), `TRUST_PROXY`(14장), `CORS_ORIGINS`(기존, CSRF 신뢰 목록 겸용), `LOG_FORMAT`. 단위는 이름의 `_SECONDS`로 나타내고 기간 문자열은 파싱하지 않는다. 모두 `AppConfig`(Zod 1회 파싱, 0-5 B4)에 두고 1-1에서 `@Global` DI 등록(01-auth 8장).
 - 비밀값은 코드에 쓰지 않는다. 테스트는 테스트 전용 값을 테스트 설정에서 주입.
 
 ---
@@ -643,14 +656,14 @@ packages/shared/src/
 | Q9 | 페이지네이션 | 오프셋 기본(20건, 최대 100) + 시간순 누적 목록은 커서 (9장) | 2026-12-01 |
 | Q10 | 에러 화면 요청 ID 표시 | 5xx 화면·동작 실패 배너에만 앞 8자리 + 복사 (15.1) | 2026-12-01 |
 | Q11 | 요청 제한 | `@nestjs/throttler` 도입 + 14장 수치 | 2026-12-01 |
-| Q12 | 인증 구현 라이브러리 | 1-1 설계 때 비교 문서(`decisions/auth.md`)로 결정, 잠정 jose 직접 구현 (7.10) | 2026-12-01 |
+| Q12 | 인증 구현 라이브러리 | 1-1 설계 때 비교 문서(`decisions/auth.md`)로 결정, 잠정 jose 직접 구현 (7.10) → **2026-12-03 확정: jose 직접 + argon2id** | 2026-12-01 |
 
 ### 18.1 미결 (이월)
-- **Q12 인증 구현 라이브러리 → Phase 1-1 설계로 이월.** 잠정 jose 직접 구현, `@nestjs/authentication`의 사용자 정의 클레임·쿠키 방식 확인 후 확정.
-- 1-1 명세에서 확정: 7.3 응답의 refresh 필드 생략 vs `null`, 7.5 전환 허용 대상(선택 불가 소속을 서버도 막을지), 세션 응답 필드 세부.
-- **🔎 확인 필요 6건 → 정식 구현 첫 PR에서 실측**: Safari의 `http://localhost` Secure 쿠키 수용, 웹뷰의 Web Locks API 지원(frontend), Zod 4.6 issue 코드 이름·`z.iso.time({ precision: -1 })`, `@nestjs/authentication` 사용자 정의 클레임(1-1 비교와 함께), hoisted 설치에서 zod 사본 1개 여부.
+- ~~Q12 인증 구현 라이브러리 → Phase 1-1 설계로 이월.~~ **종결(2026-12-03)**: `jose` 직접 + argon2id(7.10).
+- ~~1-1 명세에서 확정: 7.3 응답의 refresh 필드 생략 vs `null`, 7.5 전환 허용 대상, 세션 응답 필드 세부.~~ **종결(2026-12-03, 01-auth 승인)**: `null`(7.3), `selectable`만 전환 허용·서버도 404/409(7.5), 세션 필드(7.6·01-auth 3.4).
+- **🔎 확인 필요 6건 → 정식 구현 첫 PR에서 실측**: Safari의 `http://localhost` Secure 쿠키 수용, 웹뷰의 Web Locks API 지원(frontend), Zod 4.6 issue 코드 이름·`z.iso.time({ precision: -1 })`, ~~`@nestjs/authentication` 사용자 정의 클레임~~(1-1에서 확인 — 지원하지만 채택 안 함, 종결), hoisted 설치에서 zod 사본 1개 여부.
 - 다른 기기 로그아웃(세션 목록·개별 폐기) 기능 — 이후 검토(Q2 메모).
-- (2026-12-02, QA B1 D-3) 5.3의 `MEMBERSHIP_INACTIVE`(소속 없음·`LEFT`)에 대응하는 7.6 `state` 값이 없다. 프론트가 이 403을 받고 세션을 다시 조회했을 때 어떤 `state`(예: 기본 학원 규칙 7.5로 재선택 또는 `NO_ACADEMY`)가 나오는지 **1-1 명세에서 확정**.
+- (2026-12-02, QA B1 D-3) 5.3의 `MEMBERSHIP_INACTIVE`(소속 없음·`LEFT`)에 대응하는 7.6 `state` 값이 없다. 프론트가 이 403을 받고 세션을 다시 조회했을 때 어떤 `state`(예: 기본 학원 규칙 7.5로 재선택 또는 `NO_ACADEMY`)가 나오는지 **1-1 명세에서 확정**. → **종결(2026-12-03)**: `state = MEMBERSHIP_INACTIVE` 추가, 화면 L-S6d, 재발급은 소속 행이 있으면 `LEFT`여도 유지(7.4·7.6).
 - (2026-12-02) 🔎 진행: Zod 4.6 issue 코드·`z.iso.time({ precision: -1 })`은 B1 테스트로 확인 완료. zod 사본 1개는 B1에서 1차 확인(frontend의 zod 추가 후 재확인).
 - (2026-12-03) 🔎 종결: Nest CSRF 거부 예외 구분은 B4 e2e로 확인(거부 문구 2종 모두 전역 필터에서 403 `CSRF_REJECTED`) — 위 목록에서 제거.
 
@@ -669,5 +682,6 @@ packages/shared/src/
 | 2026-12-01 | 승인 (Q1~Q12) |
 | 2026-12-02 | **D-1 사용자 결정**: 정수 쿼리·경로 변수는 십진수 숫자열(`^[1-9][0-9]*$`) 또는 양의 안전 정수 number만 허용(3장·9.2). 기존 `z.coerce.number()` 표기 대체 — `0x1F`·`1e2`·공백·`true`·배열이 통과하던 문제 해소 |
 | 2026-12-02 | **0-5 B1 구현 반영**(QA B1 D-2): 5.3에 `CSRF_REJECTED` 행 추가·5.2 CSRF 구분 확정(0-5 계획 Q4), 9.3 커서 형식(base64url 문자, 1~500자), 10장 응답 시점 Zod `precision: 3`·TIME 확인 결과, 12장 `domain/` 파일 배치(`account.ts`·`academy.ts`·`index.ts`). 18.1에 `MEMBERSHIP_INACTIVE` ↔ `state` 대응(1-1 이월) 추가 |
+| 2026-12-03 | **1-1 인증 명세 반영**(01-auth 12장 C1~C15, 승인 2026-12-03): 7.3 refresh 필드 `null`+판별 유니온·재발급 `activeAcademyId`·로그아웃 `@Public`과 세션 찾는 순서, 7.4 재사용·폐기·transport 불일치·쿠키 삭제·`LEFT` 학원 유지, 7.5 소속 구분·`selectable`만 전환(404/409), 7.6 `MEMBERSHIP_INACTIVE`·WEB `CONSENT_PENDING` 건너뜀·`memberships` 규칙, 5.3 `ACADEMY_NOT_SELECTABLE`·임시 문구 3개 확정, 6장 분기 추가, 7.10 jose+argon2id, 8장 가드 세부, 14장 수치·실패 카운터·`TRUST_PROXY`, 16장 환경변수, 18.1 1-1 이월 종결. 비밀번호 변경 관련(C16·C17)은 1-6 |
 | 2026-12-03 | **0-5 B4 반영**: 7.8 `CORS_ORIGINS` 검증·정규화 위치(AppConfig + `configureApp` 재검증)와 production 빈 값 기동 실패, 14장 수치 없는 `default` throttler + `@Throttle` 필수(계획 편차 ① 승인), 18.1 🔎 목록에서 CSRF 예외 구분 제거(B4 e2e로 종결) |
 | 2026-12-02 | **사용자 승인 반영 (0-5 B3)**: 5.1 `field: ''`(본문 없음·객체 전체 검사 → 폼 상단 배너)·fieldErrors 최대 50개, 5.2 503에 DB 쿼리 시간 초과(10초)·잠금 대기 초과, 5.3 멱등 키 2개·`AUTH_REFRESH_CONCURRENT` 임시 문구(1-1 인증 설계 때 designer 확정), 5.4 Zod 한국어 기본 문구(`z.locales.ko()`), 5.5 신설(DB 오류 → 응답, `max_statement_time` 10초·적용 범위) |
