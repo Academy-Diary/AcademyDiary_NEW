@@ -8,8 +8,7 @@
  * | 768~1023 | 레일 72, 맨 아래 "메뉴 펼치기" → 240 오버레이 서랍 |
  * | ~767 | 숨김, 헤더 왼쪽 "메뉴 열기" → 서랍 |
  */
-import type { Session } from '@academy/app-core';
-import type { MemberRole } from '@academy/shared';
+import type { MemberRole, SessionResponse } from '@academy/shared';
 import { Drawer } from '@academy/ui';
 import { useRouterState } from '@tanstack/react-router';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -29,7 +28,7 @@ export function AppShell({
   role,
   children,
 }: {
-  session: Session;
+  session: SessionResponse;
   area: 'academy' | 'admin';
   sections: NavSection[];
   footer: NavSection | null;

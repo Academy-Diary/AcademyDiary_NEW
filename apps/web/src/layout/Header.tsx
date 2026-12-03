@@ -1,5 +1,5 @@
 /** 웹 헤더 (00-layout 2.1): 높이 64, 왼쪽 경로(최상위 메뉴에서는 생략) / 오른쪽 알림·내 계정. 768px 미만은 왼쪽 "메뉴" 버튼 */
-import type { Session } from '@academy/app-core';
+import type { SessionResponse } from '@academy/shared';
 import { IconButton } from '@academy/ui';
 import { Menu as MenuIcon } from 'lucide-react';
 
@@ -13,7 +13,7 @@ export function Header({
   scrolled,
   onOpenMenu,
 }: {
-  session: Session;
+  session: SessionResponse;
   area: 'academy' | 'admin';
   /** 콘텐츠가 스크롤되면 shadow-sm */
   scrolled: boolean;

@@ -2,7 +2,8 @@
  * MSW 시나리오 (0-5 Q7). 개발 서버는 `?mock=<이름>`으로 고른다(`vite --mode mock` = `dev:mock`일 때만).
  * tester가 "잘못된 응답 데이터"를 같은 시나리오로 재현할 수 있게 오류 시나리오도 둔다.
  */
-import type { Session } from '../auth/contracts.js';
+import type { SessionResponse } from '@academy/shared';
+
 import { mobileSessions } from './fixtures/mobile-session.js';
 import { webSessions } from './fixtures/session.js';
 
@@ -12,10 +13,10 @@ export interface MockScenario {
   /** 세션 응답: ok / invalid(스키마 불일치 → L-S3a) / html(HTML 본문) / server-error(500) / slow(2초 지연 — 로딩 확인) */
   session: 'ok' | 'invalid' | 'html' | 'server-error' | 'slow';
   /** session = 'ok'·'slow'일 때 돌려줄 세션 */
-  data: Session | null;
+  data: SessionResponse | null;
 }
 
-const ok = (data: Session): MockScenario => ({ refresh: 'ok', session: 'ok', data });
+const ok = (data: SessionResponse): MockScenario => ({ refresh: 'ok', session: 'ok', data });
 
 /** 웹·모바일 공통 오류 시나리오 (재발급·세션 응답) */
 const errorScenarios = {
@@ -42,6 +43,8 @@ export const webScenarios = {
   'teacher-pending-multi': ok(webSessions.teacherPendingMulti),
   'teacher-rejected': ok(webSessions.teacherRejected),
   'teacher-suspended': ok(webSessions.teacherSuspended),
+  'teacher-inactive': ok(webSessions.teacherInactive),
+  'membership-inactive-null': ok(webSessions.membershipInactiveNull),
   'no-academy': ok(webSessions.noAcademy),
   admin: ok(webSessions.admin),
   'admin-chief': ok(webSessions.adminChief),
@@ -64,6 +67,8 @@ export const mobileScenarios = {
   'student-consent': ok(mobileSessions.studentConsent),
   'parent-suspended': ok(mobileSessions.parentSuspended),
   'parent-suspended-multi': ok(mobileSessions.parentSuspendedMulti),
+  'parent-inactive': ok(mobileSessions.parentInactive),
+  'membership-inactive-null': ok(mobileSessions.membershipInactiveNull),
   'no-academy': ok(mobileSessions.mobileNoAcademy),
   'wrong-role': ok(mobileSessions.mobileWrongRole),
   /** 운영자(소속 없음) — 모바일에서는 L-S9 */

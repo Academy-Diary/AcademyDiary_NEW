@@ -10,14 +10,8 @@
  * | 네트워크 | L-S7 |
  * | 그 밖(5xx·시간 초과·응답 형식 오류·재발급 403 거부) | L-S3a |
  */
-import {
-  isForbiddenError,
-  isNotFoundError,
-  NetworkError,
-  queryKeys,
-  type Session,
-} from '@academy/app-core';
-import type { MemberRole } from '@academy/shared';
+import { isForbiddenError, isNotFoundError, NetworkError, queryKeys } from '@academy/app-core';
+import type { MemberRole, SessionResponse } from '@academy/shared';
 import { useRouter, type ErrorComponentProps } from '@tanstack/react-router';
 
 import { FullPageLayout } from '../layout/FullPageLayout.tsx';
@@ -47,7 +41,7 @@ function ErrorBody({
 function useErrorState({ reset }: Pick<ErrorComponentProps, 'reset'>) {
   const router = useRouter();
   const { queryClient, auth } = router.options.context;
-  const session = queryClient.getQueryData<Session>(queryKeys.session()) ?? null;
+  const session = queryClient.getQueryData<SessionResponse>(queryKeys.session()) ?? null;
   const retry = async () => {
     auth.reset();
     reset();

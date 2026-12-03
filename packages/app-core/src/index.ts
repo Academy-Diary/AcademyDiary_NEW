@@ -33,18 +33,6 @@ export {
 } from './http/errors.js';
 export { createLockRunner, noLockRunner, type LockRunner } from './http/web-locks.js';
 export {
-  ActiveAcademySchema,
-  RefreshResponseSchema,
-  SessionMembershipSchema,
-  SessionSchema,
-  SessionUserSchema,
-  type ActiveAcademy,
-  type RefreshResponse,
-  type Session,
-  type SessionMembership,
-  type SessionUser,
-} from './auth/contracts.js';
-export {
   activeRole,
   canEnterAcademy,
   canEnterMobileAcademy,
