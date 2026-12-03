@@ -7,9 +7,10 @@ import { cookieTransport } from '../auth/transport.js';
 import { fetchSession } from '../auth/session.js';
 import { createApiClient } from '../http/client.js';
 import { noLockRunner } from '../http/web-locks.js';
+import { mobileSessions } from './fixtures/mobile-session.js';
+import { webSessions } from './fixtures/session.js';
 import { createMockHandlers } from './handlers.js';
 import { webScenarios, type MockScenario } from './scenarios.js';
-import { webSessions } from './fixtures/session.js';
 
 let scenario: MockScenario = webScenarios['chief-ready'];
 const server = setupServer(...createMockHandlers({ getScenario: () => scenario }));
@@ -28,6 +29,13 @@ describe('MSW 픽스처', () => {
   it.each(Object.entries(webSessions))('%s 세션은 스키마를 통과한다', (_name, session) => {
     expect(SessionSchema.parse(session)).toEqual(session);
   });
+
+  it.each(Object.entries(mobileSessions))(
+    '모바일 %s 세션은 스키마를 통과한다',
+    (_name, session) => {
+      expect(SessionSchema.parse(session)).toEqual(session);
+    },
+  );
 
   it('정상 시나리오: 시작 재발급 → 세션', async () => {
     scenario = webScenarios['teacher-ready'];

@@ -2,7 +2,14 @@
  * 세션 쿼리 (00-common 7.6). 전체 화면 분기는 `session.state`만 본다(토큰 decode 금지).
  * 응답은 방어 파싱 — 스키마와 다르면 ApiError(invalidResponse) → L-S3a.
  */
-import { MemberRole, MemberStatus, SessionState, SystemRole, WEB_ROLES } from '@academy/shared';
+import {
+  MemberRole,
+  MemberStatus,
+  MOBILE_ROLES,
+  SessionState,
+  SystemRole,
+  WEB_ROLES,
+} from '@academy/shared';
 import { queryOptions } from '@tanstack/react-query';
 
 import type { ApiClient } from '../http/client.js';
@@ -58,6 +65,34 @@ export function webMemberships(session: Session): SessionMembership[] {
   return session.memberships.filter(
     (m) =>
       isWebRole(m.role) &&
+      m.memberStatus !== MemberStatus.REJECTED &&
+      m.memberStatus !== MemberStatus.LEFT,
+  );
+}
+
+/** 모바일 역할(학부모·학생)인지 (00-common 7.6) */
+export function isMobileRole(role: MemberRole | null | undefined): boolean {
+  return role != null && (MOBILE_ROLES as readonly string[]).includes(role);
+}
+
+/**
+ * 모바일 학원 화면(탭)에 들어갈 수 있음 = READY + 활성 역할이 학부모·학생.
+ * 승인 확인(L-S5d)은 원장 전용이라 모바일에서는 보지 않는다(01-auth 3장 판정 11 "—").
+ * READY인데 원장·강사 역할(잘못된 데이터)이면 /status(L-S9 모바일)에 머문다.
+ */
+export function canEnterMobileAcademy(session: Session): boolean {
+  return (
+    session.state === SessionState.READY &&
+    session.activeAcademy !== null &&
+    isMobileRole(session.activeAcademy.role)
+  );
+}
+
+/** 모바일 학원 전환 목록에 보일 소속: 학부모·학생만, 반려·해제 소속은 빼고 (00-layout 3.3, 방어적으로 한 번 더) */
+export function mobileMemberships(session: Session): SessionMembership[] {
+  return session.memberships.filter(
+    (m) =>
+      isMobileRole(m.role) &&
       m.memberStatus !== MemberStatus.REJECTED &&
       m.memberStatus !== MemberStatus.LEFT,
   );
