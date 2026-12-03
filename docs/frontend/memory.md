@@ -46,6 +46,11 @@
   - 계획 문서에 편차 기록: Q7 mock 모드(`--mode mock`), turbo `test:e2e` = backend B5, 재발급 거부 배너 1-1
   - 테스트: app-core 85, ui 96, web 50, Playwright 7
 
+- **1-1 인증 구현 계획 초안 (2026-12-03)**: `docs/frontend/plans/1-1-auth.md` (② 사용자 승인 2026-12-03 — 9.2 결정 기록, 모두 추천안 A·P-1·P-2 포함. 문서 상태 줄은 PM이 바꿈)
+  - 0-5 PR C는 1-1과 합치지 않고 먼저·따로, 1,000줄 규칙으로 C1(라우터·시작·상태)/C2(레이아웃)/C3(브리지·셸) 3개 — 웹 1-1과 병렬
+  - 1-1 PR 9개: F1 app-core 계약 교체(shared 스키마 PR 선행) → F2 인증 동작·진입 판정·MSW / U1 ui TextField·PasswordField·Dialog → W1 로그인 → W2 전환 → W3 로그아웃·상태 보완·CSRF 배너 / (C3 뒤) M1 셸 BODY·저장소 → M2 로그인 → M3 전환·상태 → M4 내 정보·로그아웃. 각 600~850줄(테스트 포함 추정)
+  - 사용자 질문 Q1~Q7(C 순서·C 나누기·줄 수에 테스트 포함·회전 저장 실패 처리·스플래시 유지·앱 버전 브리지·RHF 도입), 제안 P-1(secureStore 키 허용 목록)·P-2
+
 ## 결정 사항 (승인됨)
 - 2026-12-02 0-5 계획 ② 승인 (plans/0-5 9.1): Q1 Vite 프록시 / **Q2 jsdom 29.1.1 + 루트 engines >=24.11 유지(사용자 결정, 추천과 다름)** / Q3 "준비 중" 자리 화면 / **Q4 web·mobile-web react·react-dom 19.3.0 정확 고정(catalog)** — 19.3.0 취약점 0건, 19.3.1은 react-server-dom RCE(GHSA-xqc2-xf4c-x3h3) 패치라 SPA 무관, Dependabot 19.3.1 알림은 이 근거로 무시, react-dom 보안 패치가 Expo보다 먼저 나오면 웹 분리 재검토·PM 보고 / Q5 packages/app-core / Q6 셸 포함(출처 검사·callShell 타임아웃) / Q7 개발 MSW / Q8 tokens 분리 안 함 / Q9 user-scalable=no 제거 / catalog는 backend B1이 먼저 만들고 frontend는 항목만 추가
 - 2026-12-01 사용자 결정 → `docs/frontend/decisions/frontend-stack.md` **승인됨 (2026-12-01)**, 10장 결정 기록
@@ -57,6 +62,7 @@
   - Q7 혼합안 B: RAC + CSS 변수·CSS Modules, shadcn 관례(코드 소유·variant/size·data-slot)만 차용, Lucide, 토스트 직접 구현, optimize-locales-plugin(ko-KR)
 
 ## 미해결 질문
+- (1-1 계획, 2026-12-03) Q1~Q7 결정됨(9.2). 남은 backend 요청(backend 계획에 없음 → PM 전달): shared 스키마 PR 먼저, 개발 `AUTH_COOKIE_SECURE=false` 안내(셸 밖 LAN IP·Safari localhost), 상태별 시드 계정
 - 결제 앱 호출 시 Android `intent://` 처리 (결제 기능 때)
 - designer 확인 요청(plans 10.2): L-S8 배너 표시 시점, 탭 이동 후 마지막 화면 유지 여부, 메뉴·탭 Lucide 아이콘 지정, 7.15 요청 ID 갱신
 - backend Q6(zod 공유)는 00-common Q7로 확정됨 → frontend-stack 11.2 확정 표기는 0-5 C 단계에서
@@ -110,3 +116,5 @@
 - 2026-12-02: designer 확인 3건 반영(pressed 18%, danger 토스트 동작 버튼 흰색·밑줄, touch-action). ui 테스트 88개, 커밋 안 함
 - 2026-12-03: 0-5 PR B 구현(app-core·web 골격·ui 추가). typecheck·lint·test 통과(test는 순차 실행 기준, 병렬 시 api 성능 테스트 1건 불안정), Playwright 5건 통과, 커밋 안 함
 - 2026-12-03: PR B 리뷰 1회차 반영(QA B-1·2·4~7·9~15, agy 4건, N-1). typecheck·lint·test(순차) 통과, e2e 7, 빌드 통과, 커밋 안 함
+- 2026-12-03: 1-1 frontend 구현 계획 초안(`plans/1-1-auth.md`) — PR C를 C1~C3으로 나눠 먼저, 1-1 PR 9개(F1·F2·U1·W1~W3·M1~M4), 질문 Q1~Q7. 코드·설치 변경 없음
+- 2026-12-03: 1-1 ② 승인 결정 9.2 기록, backend 계획과 PR 이름·의존 대조(A1 → F1, A6·A7·D1·D2 → 통합 확인 일치)

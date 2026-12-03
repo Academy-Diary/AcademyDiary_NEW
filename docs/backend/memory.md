@@ -101,6 +101,8 @@
 - [ ] ERD 지적: `bill_item` UNIQUE(`session_id`, 청구 학생) → DBA A2(생성 컬럼)로 구현 가능 확인됨, 정책 결정 대기
 
 ## 작업 로그
+- 2026-12-03: 1-1 ② 계획 승인(Q1~Q5 A, 1,000줄에 테스트 포함) — plans/1-1-auth.md 8.1 결정·8.2 frontend 요청(.env.example 안내·TRUST_PROXY 예시는 A2, 상태별 시드는 D2에서 DBA와 확정). 다음: A1 shared 인증 스키마
+- 2026-12-03: 1-1 구현 계획 초안 `docs/backend/plans/1-1-auth.md` — A1 shared → (B5·D1·A2 병행) → A3 토큰·카운터 → A4 세션 계산 → A5 가드 → A6 로그인·세션·로그아웃 → A7 재발급·전환, dba D1(0000_account_core)·D2(시드). 새 의존성 jose 6.2.19. 질문 Q1~Q5
 - 2026-12-03: 1-1 승인 후 00-common에 01-auth C1~C15 반영(7.3~7.6·7.10·5.3·6·8·14·16·18.1·20장), C12 throttler는 B4 방식(default + @Throttle)으로 표현, 01-auth 12장 반영 완료 표시. C16·C17은 1-6
 - 2026-12-03: 사용자 결정 — 소속 목록은 세션 memberships 유지(상세 필요 시 GET /me/memberships 추가), 비밀번호 형식 오류 문구 한 문장(한글 별도 안내 없음, ASCII 규칙 유지)
 - 2026-12-03: 1-1 교차 확인 반영 — null 방어 문구 designer안, 11.2 해소, 13장 머리말, designer 4회차(2.8 CSRF 배너·D-4) 맞춰 3.2·4.3 보강
