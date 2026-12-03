@@ -59,7 +59,8 @@ export default defineConfig(({ mode }) => ({
     strictPort: true,
     // 개발 중 API는 같은 출처로 (0-5 Q1): /api → localhost:3000, Origin은 바꾸지 않는다
     proxy: {
-      '/api': { target: 'http://localhost:3000', changeOrigin: false },
+      // xfwd: 실제 접속 주소를 X-Forwarded-For에 붙인다 → api(TRUST_PROXY=loopback)가 기기별로 로그인 실패를 센다 (01-auth 6.3 ☑️Q7)
+      '/api': { target: 'http://localhost:3000', changeOrigin: false, xfwd: true },
     },
   },
 }));
