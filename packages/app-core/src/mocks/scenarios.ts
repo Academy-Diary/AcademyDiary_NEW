@@ -3,6 +3,7 @@
  * tester가 "잘못된 응답 데이터"를 같은 시나리오로 재현할 수 있게 오류 시나리오도 둔다.
  */
 import type { Session } from '../auth/contracts.js';
+import { mobileSessions } from './fixtures/mobile-session.js';
 import { webSessions } from './fixtures/session.js';
 
 export interface MockScenario {
@@ -15,6 +16,17 @@ export interface MockScenario {
 }
 
 const ok = (data: Session): MockScenario => ({ refresh: 'ok', session: 'ok', data });
+
+/** 웹·모바일 공통 오류 시나리오 (재발급·세션 응답) */
+const errorScenarios = {
+  /** 로그인 안 됨 — 시작 재발급 401 → 로그인 화면(배너 없음) */
+  'signed-out': { refresh: 'unauthorized', session: 'ok', data: null },
+  'refresh-error': { refresh: 'server-error', session: 'ok', data: null },
+  offline: { refresh: 'network-error', session: 'ok', data: null },
+  'session-invalid': { refresh: 'ok', session: 'invalid', data: null },
+  'session-html': { refresh: 'ok', session: 'html', data: null },
+  'session-error': { refresh: 'ok', session: 'server-error', data: null },
+} satisfies Record<string, MockScenario>;
 
 export const webScenarios = {
   'chief-ready': ok(webSessions.chiefReady),
@@ -33,13 +45,7 @@ export const webScenarios = {
   'no-academy': ok(webSessions.noAcademy),
   admin: ok(webSessions.admin),
   'admin-chief': ok(webSessions.adminChief),
-  /** 로그인 안 됨 — 시작 재발급 401 → 로그인 화면(배너 없음) */
-  'signed-out': { refresh: 'unauthorized', session: 'ok', data: null },
-  'refresh-error': { refresh: 'server-error', session: 'ok', data: null },
-  offline: { refresh: 'network-error', session: 'ok', data: null },
-  'session-invalid': { refresh: 'ok', session: 'invalid', data: null },
-  'session-html': { refresh: 'ok', session: 'html', data: null },
-  'session-error': { refresh: 'ok', session: 'server-error', data: null },
+  ...errorScenarios,
   'session-slow': { refresh: 'ok', session: 'slow', data: webSessions.chiefReady },
 } satisfies Record<string, MockScenario>;
 
@@ -48,4 +54,27 @@ export const DEFAULT_WEB_SCENARIO: WebScenarioName = 'chief-ready';
 
 export function isWebScenarioName(value: unknown): value is WebScenarioName {
   return typeof value === 'string' && Object.hasOwn(webScenarios, value);
+}
+
+/** 모바일 웹 시나리오 (`apps/mobile-web` 개발 서버 `?mock=`·테스트) */
+export const mobileScenarios = {
+  'parent-ready': ok(mobileSessions.parentReady),
+  'parent-multi': ok(mobileSessions.parentMulti),
+  'student-ready': ok(mobileSessions.studentReady),
+  'student-consent': ok(mobileSessions.studentConsent),
+  'parent-suspended': ok(mobileSessions.parentSuspended),
+  'parent-suspended-multi': ok(mobileSessions.parentSuspendedMulti),
+  'no-academy': ok(mobileSessions.mobileNoAcademy),
+  'wrong-role': ok(mobileSessions.mobileWrongRole),
+  /** 운영자(소속 없음) — 모바일에서는 L-S9 */
+  admin: ok(mobileSessions.admin),
+  ...errorScenarios,
+  'session-slow': { refresh: 'ok', session: 'slow', data: mobileSessions.parentReady },
+} satisfies Record<string, MockScenario>;
+
+export type MobileScenarioName = keyof typeof mobileScenarios;
+export const DEFAULT_MOBILE_SCENARIO: MobileScenarioName = 'parent-ready';
+
+export function isMobileScenarioName(value: unknown): value is MobileScenarioName {
+  return typeof value === 'string' && Object.hasOwn(mobileScenarios, value);
 }
