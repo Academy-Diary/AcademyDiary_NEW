@@ -1,0 +1,379 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>아카데미 다이어리 — 1-1 인증 (웹)</title>
+<style>
+:root{
+  --brand-50:#EEF2FD;--brand-100:#DCE4FB;--brand-200:#B9C8F6;--brand-600:#3355D1;--brand-700:#2944AE;--brand-800:#223889;
+  --neutral-0:#FFFFFF;--neutral-50:#F7F8FA;--neutral-100:#F1F3F5;--neutral-200:#E4E7EB;--neutral-300:#CDD2D9;
+  --neutral-400:#A0A8B3;--neutral-500:#7C8592;--neutral-600:#5B6472;--neutral-700:#3E4652;--neutral-800:#262C36;--neutral-900:#161A21;
+  --success-50:#ECFDF3;--success-700:#166534;
+  --warning-50:#FFF8E6;--warning-100:#FEEFC3;--warning-600:#B45309;--warning-700:#92400E;
+  --danger-50:#FEF2F2;--danger-100:#FEE2E2;--danger-500:#EF4444;--danger-600:#DC2626;--danger-700:#B91C1C;
+  --info-50:#EFF8FF;--info-500:#0EA5E9;--info-700:#075985;
+  --shadow-sm:0 1px 2px rgba(22,26,33,.06);--shadow-md:0 4px 12px rgba(22,26,33,.10);--shadow-lg:0 8px 24px rgba(22,26,33,.14);--shadow-xl:0 16px 48px rgba(22,26,33,.20);
+  --font:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Noto Sans KR","Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:var(--font);font-size:15px;line-height:22px;color:var(--neutral-900);background:#D9DDE3;word-break:keep-all;-webkit-font-smoothing:antialiased}
+h1,h2,h3,h4,p{margin:0}
+button,input{font-family:inherit}
+:focus-visible{outline:2px solid var(--brand-600);outline-offset:2px}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+svg.i16{width:16px;height:16px}svg.i24{width:24px;height:24px}svg.i32{width:32px;height:32px}
+
+/* 조작 패널 (제품 UI 아님) */
+.demo{background:#1F2430;color:#E6E8EC;padding:10px 20px;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;font-size:13px;position:sticky;top:0;z-index:5000}
+.demo b{color:#fff;margin-right:4px}
+.demo .grp{display:flex;align-items:center;gap:4px;flex-wrap:wrap}
+.demo .grp>span{color:#9AA3B2;margin-right:2px}
+.demo button{background:#2E3442;color:#E6E8EC;border:1px solid #444C5C;border-radius:6px;height:28px;padding:0 10px;font-size:12px;cursor:pointer}
+.demo button.on{background:#3355D1;border-color:#3355D1;color:#fff}
+.page{padding:24px;display:flex;flex-direction:column;align-items:center;gap:20px}
+
+/* 설계 메모 — 세 프로토타입 공통 */
+.dmemo{background:#FFF9DB;border:2px dashed #C99A00;border-radius:12px;padding:12px 16px 14px;color:#3D3200;font-size:13px;line-height:20px;text-align:left;width:1280px}
+.dmemo .dm-label{display:inline-block;background:#7A5C00;color:#fff;font-size:12px;font-weight:700;line-height:18px;border-radius:4px;padding:1px 8px;margin-bottom:6px}
+.dmemo h4{font-size:14px;line-height:20px;font-weight:700;margin:6px 0 4px;color:#2B2400}
+.dmemo ul{margin:0;padding-left:18px}
+.dmemo li+li{margin-top:4px}
+.dmemo-tag{display:inline-block;background:#FFF9DB;border:1px dashed #C99A00;color:#5C4A00;font-size:11px;font-weight:700;line-height:16px;border-radius:4px;padding:1px 6px;white-space:nowrap;vertical-align:middle}
+#memo .dm-act{margin-top:10px;border-top:1px dashed #C99A00;padding-top:8px;display:none}
+#memo .dm-act.on{display:block}
+
+/* 화면 틀 1280 x 800 */
+.screen{width:1280px;height:800px;background:var(--neutral-50);border-radius:12px;overflow:hidden;position:relative;box-shadow:0 20px 60px rgba(0,0,0,.18);display:flex}
+
+/* 공통 컴포넌트 */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;height:40px;padding:0 16px;border-radius:8px;font-size:14px;font-weight:600;border:1px solid transparent;cursor:pointer;white-space:nowrap}
+.btn-lg{height:48px;font-size:16px;padding:0 20px}
+.btn-block{width:100%}
+.btn-primary{background:var(--brand-600);color:#fff}.btn-primary:hover{background:var(--brand-700)}
+.btn-secondary{background:#fff;border-color:var(--neutral-500);color:var(--neutral-900)}.btn-secondary:hover{background:var(--neutral-50)}
+.btn-tertiary{background:transparent;color:var(--brand-600);height:32px;padding:0 8px}.btn-tertiary:hover{background:var(--brand-50)}
+.btn[disabled]{background:var(--neutral-100);border-color:var(--neutral-300);color:var(--neutral-400);cursor:not-allowed}
+.spin{width:16px;height:16px;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;animation:rot .8s linear infinite;flex:none}
+.spin.dark{border-color:var(--brand-100);border-top-color:var(--brand-600)}
+.spin.lg{width:32px;height:32px;border-width:3px}
+@keyframes rot{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.spin{animation-duration:2s}}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.field label{font-size:14px;font-weight:600;color:var(--neutral-800)}
+.inp{position:relative}
+.inp input{width:100%;height:40px;border:1px solid var(--neutral-500);border-radius:8px;padding:0 12px;font-size:15px;color:var(--neutral-900);background:#fff}
+.inp input:hover{border-color:var(--neutral-700)}
+.inp input:focus{outline:none;border:2px solid var(--brand-600);padding:0 11px}
+.inp input[readonly]{background:var(--neutral-100);border-color:var(--neutral-200)}
+.inp.err input{border:2px solid var(--danger-600);padding:0 11px}
+.inp .show{position:absolute;right:4px;top:4px;height:32px;padding:0 10px;border:0;background:transparent;color:var(--brand-600);font-size:13px;font-weight:600;border-radius:6px;cursor:pointer}
+.inp.pw input{padding-right:64px}
+.ferr{display:flex;gap:6px;align-items:flex-start;color:var(--danger-600);font-size:13px;line-height:18px}
+.fhelp{color:var(--neutral-600);font-size:13px;line-height:18px}
+.fwarn{display:flex;gap:6px;align-items:center;color:var(--warning-700);font-size:13px;line-height:18px}
+.banner{display:flex;gap:10px;align-items:flex-start;border-radius:12px;padding:12px 14px;font-size:14px;line-height:20px;margin-bottom:16px}
+.banner .bt{flex:1}
+.banner.danger{background:var(--danger-50);color:var(--danger-700)}.banner.danger svg{color:var(--danger-500)}
+.banner.info{background:var(--info-50);color:var(--info-700)}.banner.info svg{color:var(--info-500)}
+.banner.warning{background:var(--warning-50);color:var(--warning-700)}.banner.warning svg{color:var(--warning-600)}
+.rid{display:flex;align-items:center;gap:8px;margin-top:4px;font-size:13px;font-variant-numeric:tabular-nums}
+.rid button{display:inline-flex;align-items:center;gap:4px;height:28px;border:0;background:transparent;color:var(--brand-600);font-size:13px;font-weight:600;padding:0 6px;border-radius:6px;cursor:pointer}
+.tag{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:4px;background:var(--neutral-100);color:var(--neutral-700);font-size:12px;font-weight:600;white-space:nowrap}
+.badge{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:11px;font-size:12px;font-weight:600;white-space:nowrap}
+.badge.warning{background:var(--warning-50);color:var(--warning-700)}
+.badge.danger{background:var(--danger-50);color:var(--danger-700)}
+.cap{font-size:13px;line-height:18px;color:var(--neutral-600)}
+.toast{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);background:var(--neutral-800);color:#fff;border-radius:8px;box-shadow:var(--shadow-lg);padding:12px 16px;font-size:14px;max-width:420px;z-index:900;display:none}
+.toast.on{display:block}
+
+/* 로그인 화면 */
+.auth{flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;padding:64px 16px 40px}
+.brand{display:flex;align-items:center;gap:10px;margin-bottom:24px;font-size:20px;font-weight:700}
+.sym{width:40px;height:40px;border-radius:10px;background:var(--brand-600);display:grid;place-items:center;color:#fff}
+.card{width:min(440px,100%);background:#fff;border:1px solid var(--neutral-200);border-radius:12px;padding:40px}
+.card h1{font-size:24px;line-height:32px;font-weight:700}
+.card .lead{color:var(--neutral-600);margin:4px 0 24px}
+.card .mid{text-align:center;margin-top:12px}
+.card hr{border:0;border-top:1px solid var(--neutral-200);margin:24px 0 16px}
+.joins{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin-top:4px}
+.below{margin-top:16px;text-align:center}
+.stateic{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;margin:0 auto 16px}
+.stateic.brand{background:var(--brand-50);color:var(--brand-600)}
+.stateic.warning{background:var(--warning-50);color:var(--warning-600)}
+.stateic.neutral{background:var(--neutral-100);color:var(--neutral-600)}
+.stateic.danger{background:var(--danger-50);color:var(--danger-500)}
+.stcenter{text-align:center}
+.stcenter h1{font-size:24px;line-height:32px;font-weight:700;margin-bottom:8px}
+.stcenter p.desc{color:var(--neutral-600);font-size:17px;line-height:26px;max-width:480px;margin:0 auto}
+.stbtns{display:flex;justify-content:center;gap:8px;margin-top:24px;flex-wrap:wrap}
+.who{margin-top:24px;text-align:center}
+
+/* 앱 골격 */
+.side{width:240px;background:#fff;border-right:1px solid var(--neutral-200);display:flex;flex-direction:column;flex:none;position:relative}
+.acad{height:64px;display:flex;align-items:center;gap:10px;padding:0 12px;border:0;background:transparent;width:100%;text-align:left;cursor:pointer;border-bottom:1px solid var(--neutral-200)}
+.acad:hover{background:var(--neutral-50)}
+.asym{width:32px;height:32px;border-radius:8px;background:var(--brand-600);color:#fff;display:grid;place-items:center;font-weight:700;flex:none}
+.acad .nm{font-size:15px;font-weight:600;line-height:20px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acad .rl{font-size:13px;color:var(--neutral-600);line-height:18px}
+.menu{padding:8px}
+.mi{height:40px;display:flex;align-items:center;gap:10px;padding:0 12px;border-radius:8px;color:var(--neutral-700);font-size:15px}
+.mi.on{background:var(--brand-50);color:var(--brand-700);font-weight:600;box-shadow:inset 3px 0 0 var(--brand-600)}
+.mg{font-size:12px;font-weight:600;color:var(--neutral-600);padding:16px 12px 4px}
+.main{flex:1;display:flex;flex-direction:column;min-width:0;position:relative}
+.hdr{height:64px;background:#fff;border-bottom:1px solid var(--neutral-200);display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:0 24px;flex:none}
+.hbtn{width:40px;height:40px;border:0;background:transparent;border-radius:8px;display:grid;place-items:center;color:var(--neutral-800);cursor:pointer}
+.me{display:flex;align-items:center;gap:8px;height:40px;border:0;background:transparent;padding:0 8px;border-radius:8px;cursor:pointer;font-size:14px;font-weight:600}
+.me:hover,.hbtn:hover{background:var(--neutral-100)}
+.av{width:32px;height:32px;border-radius:50%;background:var(--neutral-100);display:grid;place-items:center;font-weight:700;color:var(--neutral-700)}
+.cnt{padding:32px;overflow:auto;flex:1}
+.cnt h1{font-size:24px;line-height:32px;font-weight:700;margin-bottom:24px}
+.ph{border:2px dashed var(--neutral-300);border-radius:12px;min-height:360px;display:grid;place-items:center;color:var(--neutral-600);background:repeating-linear-gradient(45deg,transparent 0 10px,rgba(0,0,0,.02) 10px 20px)}
+.dd{position:absolute;background:#fff;border-radius:8px;box-shadow:var(--shadow-md);border:1px solid var(--neutral-200);z-index:600;display:none;padding:6px}
+.dd.on{display:block}
+.dd .dh{font-size:12px;font-weight:600;color:var(--neutral-600);padding:6px 10px}
+.opt{display:flex;align-items:center;gap:8px;min-height:48px;padding:0 10px;border-radius:6px;border:0;background:transparent;width:100%;text-align:left;cursor:pointer;font-size:15px;color:var(--neutral-900)}
+.opt:hover{background:var(--neutral-50)}
+.opt .on{font-weight:600}
+.opt .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.opt.cur .nm{font-weight:600}
+.opt.dis{color:var(--neutral-400);cursor:default}
+.opt.dis:hover{background:transparent}
+.opt .ck{width:16px;color:var(--brand-600)}
+.sep{border-top:1px solid var(--neutral-200);margin:6px 0}
+.ddmsg{color:var(--danger-600);font-size:13px;line-height:18px;padding:6px 10px}
+.dim{position:absolute;inset:0;background:rgba(22,26,33,.48);z-index:800;display:none}
+.dim.on{display:block}
+.modal{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;border-radius:16px;box-shadow:var(--shadow-xl);z-index:850;width:400px;display:none}
+.modal.on{display:block}
+.modal .mh{display:flex;align-items:center;justify-content:space-between;padding:20px 16px 8px 24px}
+.modal .mh h2{font-size:20px;line-height:28px;font-weight:700}
+.modal .mb{padding:8px 24px 8px}
+.modal .mf{display:flex;justify-content:flex-end;gap:8px;padding:12px 24px 24px}
+.veil{position:absolute;inset:0;background:rgba(255,255,255,.6);display:none;place-items:center;z-index:700}
+.veil.on{display:grid}
+</style>
+</head>
+<body>
+
+<div class="demo" role="toolbar" aria-label="프로토타입 조작 (제품 UI 아님)">
+  <b>1-1 인증 · 웹</b>
+  <div class="grp"><span>화면</span>
+    <button data-v="login" class="on">AU-W1 로그인</button>
+    <button data-v="boot">AU-C1 시작 로딩</button>
+    <!-- AU-W2 변경 강제·AU-W3 모달은 1-6 이월(01-auth 12장). 아래 forceScreen·pwModal 코드는 1-6 프로토타입 출발점으로 보존, 1-1에서는 노출하지 않음 -->
+    <button data-v="app">앱(원장) — 전환·로그아웃</button>
+    <button data-v="s5b">L-S5b + 학원 선택</button>
+    <button data-v="s6d">L-S6d 소속 해제</button>
+  </div>
+  <div class="grp" id="loginStates"><span>로그인 상태</span>
+    <button data-ls="base" class="on">기본</button>
+    <button data-ls="expired">L-S8 만료</button>
+    <button data-ls="empty">빈 칸 제출</button>
+    <button data-ls="cred">아이디·비번 틀림</button>
+    <button data-ls="rate">429 제한</button>
+    <button data-ls="server">5xx</button>
+    <button data-ls="net">네트워크</button>
+    <button data-ls="loading">로그인 중</button>
+    <button data-ls="caps">Caps Lock</button>
+  </div>
+</div>
+
+<div class="page">
+  <div class="dmemo" id="memo"><span class="dm-label">설계 메모 — 실제 화면에 표시되지 않음</span><div id="memoBody"></div><div class="dm-act" id="memoAct"></div></div>
+  <div class="screen" id="screen"></div>
+</div>
+
+<script>
+const IC={
+  info:'<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>',
+  alert:'<svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg>',
+  warn:'<svg class="i i16" viewBox="0 0 24 24"><path d="m21.7 18-8-14a2 2 0 0 0-3.4 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.7-3Z"/><path d="M12 9v4M12 17h.01"/></svg>',
+  book:'<svg class="i i24" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4-6 4z"/></svg>',
+  key:'<svg class="i i32" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/></svg>',
+  clock:'<svg class="i i32" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>',
+  door:'<svg class="i i32" viewBox="0 0 24 24"><path d="M18 20V6a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v14M2 20h20M14 12v.01"/></svg>',
+  down:'<svg class="i i16" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>',
+  bell:'<svg class="i" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>',
+  users:'<svg class="i" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg>',
+  school:'<svg class="i" viewBox="0 0 24 24"><path d="M14 22v-4a2 2 0 1 0-4 0v4M18 10l4 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-8l4-2M18 5v17M6 5v17M4 6l8-4 8 4"/></svg>',
+  x:'<svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+  check:'<svg class="i i16" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>',
+  copy:'<svg class="i i16" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+  hourglass:'<svg class="i i32" viewBox="0 0 24 24"><path d="M5 22h14M5 2h14M17 22v-4.2a2 2 0 0 0-.6-1.4L12 12l-4.4 4.4a2 2 0 0 0-.6 1.4V22M7 2v4.2a2 2 0 0 0 .6 1.4L12 12l4.4-4.4a2 2 0 0 0 .6-1.4V2"/></svg>'
+};
+const $=s=>document.querySelector(s);
+let view='login', ls='base';
+
+function brand(){return `<div class="brand"><div class="sym">${IC.book}</div>아카데미 다이어리</div>`}
+function pwInput(id,label,extra='',err=''){
+  return `<div class="field"><label for="${id}">${label}</label><div class="inp pw ${err?'err':''}"><input id="${id}" type="password" ${extra}><button type="button" class="show" aria-pressed="false" aria-label="비밀번호 보기" onclick="togglePw(this)">보기</button></div>${err}</div>`;
+}
+function togglePw(b){const i=b.previousElementSibling;const on=i.type==='password';i.type=on?'text':'password';b.textContent=on?'숨기기':'보기';b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'비밀번호 숨기기':'비밀번호 보기')}
+function rid(){return `<div class="rid">요청 ID 0193a6f2<button type="button" aria-label="요청 ID 복사" onclick="copyRid(this)">${IC.copy} 복사</button></div>`}
+function copyRid(b){b.innerHTML=IC.check+' 복사됨';setTimeout(()=>b.innerHTML=IC.copy+' 복사',2000)}
+
+function loginScreen(){
+  const B={
+    cred:['danger','아이디 또는 비밀번호가 맞지 않아요. 다시 확인해 주세요.'],
+    rate:['danger','로그인 시도가 많아 잠시 막혔어요. 15분 뒤에 다시 시도해 주세요.<br>비밀번호가 기억나지 않으면 아이디·비밀번호 찾기를 이용해 주세요.'],
+    server:['danger','일시적인 문제로 로그인하지 못했어요. 잠시 후 다시 시도해 주세요.'+rid()],
+    net:['danger','인터넷 연결을 확인한 뒤 다시 시도해 주세요. 입력한 내용은 그대로 있어요.']
+  }[ls];
+  const idv = ls==='base'||ls==='expired'||ls==='empty'?'':'daon_chief';
+  const pwv = (ls==='cred'||ls==='empty'||ls==='base'||ls==='expired')?'':'password1';
+  const ro = ls==='loading'?'readonly':'';
+  const idErr = ls==='empty'?`<div class="ferr" id="e1">${IC.warn}아이디를 입력해 주세요</div>`:'';
+  const pwErr = ls==='empty'?`<div class="ferr" id="e2">${IC.warn}비밀번호를 입력해 주세요</div>`:'';
+  const caps = ls==='caps'?`<div class="fwarn" aria-live="polite" style="margin:-10px 0 16px">${IC.warn}Caps Lock이 켜져 있어요</div>`:'';
+  return `<div class="auth">${brand()}
+  <div class="card" role="main">
+    ${ls==='expired'?`<div class="banner info" role="status">${IC.info}<div class="bt">로그인이 만료됐어요. 다시 로그인해 주세요.</div></div>`:''}
+    <h1>로그인</h1><p class="lead">원장·강사 계정으로 로그인해 주세요.</p>
+    ${B?`<div class="banner ${B[0]}" role="alert" tabindex="-1">${IC.alert}<div class="bt">${B[1]}</div></div>`:''}
+    <form onsubmit="return false" novalidate>
+      <div class="field"><label for="lid">아이디</label><div class="inp ${idErr?'err':''}"><input id="lid" autocomplete="username" autocapitalize="none" spellcheck="false" enterkeyhint="next" value="${idv}" ${ro} ${idErr?'aria-invalid="true" aria-describedby="e1"':''}></div>${idErr}</div>
+      ${pwInput('lpw','비밀번호',`autocomplete="current-password" enterkeyhint="go" value="${pwv}" ${ro}`,pwErr)}
+      ${caps}
+      ${ls==='loading'?`<button class="btn btn-primary btn-lg btn-block" aria-busy="true"><span class="spin"></span>로그인 중</button>`:`<button class="btn btn-primary btn-lg btn-block" onclick="act('[로그인] — 성공 시 진입 판정(3장)으로 첫 화면. 조작 패널에서 결과 상태를 골라 보세요.')">로그인</button>`}
+    </form>
+    <div class="mid"><button class="btn btn-tertiary" onclick="act('아이디·비밀번호 찾기 → 1-6 화면 (구현 전 L-D1 준비 중)')">아이디·비밀번호 찾기</button></div>
+    <hr>
+    <p class="cap" style="font-size:15px">처음이신가요?</p>
+    <div class="joins"><button class="btn btn-tertiary" onclick="act('학원 등록 신청 (원장) → 1-3 (구현 전 L-D1)')">학원 등록 신청 (원장)</button><span class="cap">·</span><button class="btn btn-tertiary" onclick="act('강사 가입 신청 → 1-5 (구현 전 L-D1)')">강사 가입 신청</button></div>
+  </div>
+  <p class="cap below">학부모·학생은 모바일 앱에서 이용해 주세요.</p>
+  </div>`;
+}
+function bootScreen(){return `<div class="auth" style="justify-content:center;gap:24px" aria-busy="true"><div class="sym">${IC.book}</div><span class="spin dark lg" role="img" aria-label="불러오는 중"></span></div>`}
+function forceScreen(){
+  return `<div class="auth">${brand()}<div class="card">
+    <div class="stateic brand">${IC.key}</div>
+    <div class="stcenter"><h1>새 비밀번호를 정해 주세요</h1><p class="desc" style="font-size:15px;line-height:22px">비밀번호가 초기화됐어요. 안전을 위해 새 비밀번호로 바꾼 뒤 이용할 수 있어요.</p></div>
+    <div style="height:24px"></div>
+    ${pwInput('np','새 비밀번호','autocomplete="new-password"','<div class="fhelp">영문과 숫자를 섞어 8~64자</div>')}
+    ${pwInput('np2','새 비밀번호 확인','autocomplete="new-password"')}
+    <button class="btn btn-primary btn-lg btn-block" onclick="act('[비밀번호 변경] → 진입 판정 다시 → 첫 화면 + 토스트 &quot;비밀번호를 바꿨어요&quot;')">비밀번호 변경</button>
+    <div class="mid"><button class="btn btn-tertiary" onclick="act('[로그아웃] → 로그인 화면(배너 없음)')">로그아웃</button></div>
+  </div><p class="cap below">daon_chief로 로그인했어요</p></div>`;
+}
+function stateScreen(kind){
+  const s = kind==='s5b'
+   ? {ic:'warning',svg:IC.hourglass,t:'별빛영어교실 원장님의 승인을 기다리고 있어요',d:'원장님이 승인하면 이 학원 메뉴를 이용할 수 있어요.',btn:`<button class="btn btn-secondary" onclick="act('[새로고침] → 세션 재조회. 그대로면 아래에 &quot;마지막 확인 오후 4:30&quot;');document.getElementById('lastchk').style.display='block'">새로고침</button><button class="btn btn-secondary" onclick="openPicker()">다른 학원 선택</button><button class="btn btn-secondary" onclick="act('[로그아웃] → 로그인 화면')">로그아웃</button>`,who:'kim_teacher'}
+   : {ic:'neutral',svg:IC.door,t:'이 학원을 더 이상 이용할 수 없어요',d:'한빛과학학원의 소속이 해제됐어요. 궁금한 점은 학원에 문의해 주세요.',btn:`<button class="btn btn-primary" onclick="openPicker()">다른 학원 선택</button><button class="btn btn-secondary" onclick="act('[로그아웃] → 로그인 화면')">로그아웃</button>`,who:'kim_teacher'};
+  return `<div class="auth" style="justify-content:center;padding-top:0"><div style="position:absolute;top:24px;left:24px" class="brand">${'<div class="sym">'+IC.book+'</div>'}아카데미 다이어리</div>
+    <div class="stcenter"><div class="stateic ${s.ic}">${s.svg}</div><h1 tabindex="-1">${s.t}</h1><p class="desc">${s.d}</p>
+    <div class="stbtns">${s.btn}</div>
+    <p class="cap" id="lastchk" style="display:none;margin-top:12px">마지막 확인 오후 4:30</p>
+    <p class="cap who">${s.who}로 로그인했어요</p></div></div>
+    ${pickerModal(kind)}`;
+}
+function pickerModal(kind){
+  const cur = kind==='s5b'?{n:'별빛영어교실',r:'강사',b:'<span class="badge warning">승인 대기</span>'}:null;
+  return `<div class="dim" id="dim" onclick="closePicker()"></div>
+  <div class="modal" id="picker" role="dialog" aria-modal="true" aria-labelledby="pkt">
+    <div class="mh"><h2 id="pkt">학원 선택</h2><button class="hbtn" aria-label="닫기" onclick="closePicker()">${IC.x}</button></div>
+    <div class="mb" style="padding:0 12px 16px">
+      ${cur?`<div class="opt cur" aria-current="true"><span class="ck">${IC.check}</span><span class="nm">${cur.n}</span><span class="tag">${cur.r}</span>${cur.b}</div>`:''}
+      <button class="opt" id="pickA" onclick="pickSwitch(this)"><span class="ck"></span><span class="nm">다온수학학원</span><span class="tag">강사</span></button>
+      <div class="opt dis" aria-disabled="true" title="이용이 정지된 학원이에요"><span class="ck"></span><span class="nm">새봄국어학원</span><span class="tag">강사</span><span class="badge danger">이용 정지</span></div>
+      <div class="sep"></div>
+      <button class="opt" onclick="act('다른 학원 합류 신청 (학원 키) → 1-5 (구현 전 L-D1)')" style="color:var(--brand-600);font-weight:600">다른 학원 합류 신청 (학원 키)</button>
+    </div>
+  </div>`;
+}
+function openPicker(){$('#dim').classList.add('on');$('#picker').classList.add('on');act('[다른 학원 선택] → 학원 선택 모달(AU-W4). 사이드 내비가 없는 전체 화면 상태라 모달로 띄움.')}
+function closePicker(){$('#dim').classList.remove('on');$('#picker').classList.remove('on')}
+function pickSwitch(b){b.querySelector('.ck').innerHTML='<span class="spin dark"></span>';b.querySelector('.tag').textContent='전환 중';act('전환 중: 누른 항목에 스피너 + &quot;전환 중&quot;, 모달은 열어 둠 → 성공 시 모달 닫고 진입 판정(3장)')}
+
+function appScreen(){
+  return `<aside class="side">
+    <button class="acad" id="acadBtn" onclick="toggle('#acadDD')" aria-haspopup="true"><div class="asym">다</div><div style="flex:1;min-width:0"><div class="nm">다온수학학원</div><div class="rl">원장</div></div>${IC.down}</button>
+    <nav class="menu"><div class="mg">학원 운영</div><div class="mi on">${IC.users}구성원</div><div class="mi">${IC.school}전체 강의실</div><div class="mg">내 수업 · 학원비 · 소통</div><div class="mi" style="color:var(--neutral-400)">…</div></nav>
+    <div class="dd" id="acadDD" style="top:60px;left:8px;width:280px">
+      <div class="dh">학원 선택</div>
+      <div class="opt cur" aria-current="true"><span class="ck">${IC.check}</span><span class="nm">다온수학학원</span><span class="tag">원장</span></div>
+      <button class="opt" onclick="switching(this)"><span class="ck"></span><span class="nm">별빛영어교실</span><span class="tag">강사</span></button>
+      <button class="opt" onclick="act('원장 본인의 승인 대기 학원: 배지가 있어도 selectable = true → 전환 후 L-S5a(승인 대기 화면), 토스트 없음')"><span class="ck"></span><span class="nm">새봄수학학원</span><span class="tag">원장</span><span class="badge warning">승인 대기</span></button>
+      <div class="opt dis" aria-disabled="true" title="승인되면 선택할 수 있어요"><span class="ck"></span><span class="nm">한빛과학학원</span><span class="tag">강사</span><span class="badge warning">승인 대기</span></div>
+      <div id="ddErr"></div>
+      <div class="sep"></div>
+      <button class="opt" style="color:var(--brand-600);font-weight:600" onclick="act('다른 학원 합류 신청 (학원 키) → 1-5 (구현 전 L-D1)')">다른 학원 합류 신청 (학원 키)</button>
+    </div>
+  </aside>
+  <div class="main">
+    <header class="hdr"><button class="hbtn" aria-label="알림">${IC.bell}</button>
+      <button class="me" onclick="toggle('#meDD')"><span class="av">김</span>김다온${IC.down}</button></header>
+    <div class="dd" id="meDD" style="top:60px;right:24px;width:240px">
+      <div style="padding:8px 10px 10px"><div style="font-weight:600">김다온</div><div class="cap">daon_chief</div></div>
+      <div class="sep"></div>
+      <button class="opt" onclick="act('내 정보 → 1-6 (구현 전 L-D1)')">내 정보</button>
+      <button class="opt" onclick="$('#meDD').classList.remove('on');act('비밀번호 변경 → L-D1 준비 중 화면 (1-6에서 구현 — 01-auth 12장)')">비밀번호 변경</button>
+      <div class="sep"></div>
+      <button class="opt" onclick="logout()">로그아웃</button>
+    </div>
+    <div class="cnt" id="cnt"><div id="actBanner"></div><h1>구성원</h1><div class="ph">구성원 화면 자리 — Phase 1-4·1-6</div></div>
+    <div class="veil" id="veil"><span class="spin dark lg" role="img" aria-label="로그아웃 중"></span></div>
+  </div>
+  <div class="dim" id="dim" onclick="closePw()"></div>
+  <div class="modal" id="pwModal" role="dialog" aria-modal="true" aria-labelledby="pwt">
+    <div class="mh"><h2 id="pwt">비밀번호 변경</h2><button class="hbtn" aria-label="닫기" onclick="closePw()">${IC.x}</button></div>
+    <div class="mb">
+      ${pwInput('cp','현재 비밀번호','autocomplete="current-password"')}
+      ${pwInput('n1','새 비밀번호','autocomplete="new-password"','<div class="fhelp">영문과 숫자를 섞어 8~64자</div>')}
+      ${pwInput('n2','새 비밀번호 확인','autocomplete="new-password"',`<div class="ferr">${IC.warn}새 비밀번호가 서로 달라요. 다시 입력해 주세요.</div>`)}
+      <p class="cap">비밀번호를 바꾸면 다른 기기와 브라우저에서는 다시 로그인해야 해요.</p>
+    </div>
+    <div class="mf"><button class="btn btn-secondary" onclick="closePw()">취소</button><button class="btn btn-primary" onclick="pwDone()">비밀번호 변경</button></div>
+  </div>
+  <div class="toast" id="toast" role="status"></div>`;
+}
+function toggle(sel){const e=$(sel);const on=e.classList.toggle('on');document.querySelectorAll('.dd').forEach(d=>{if(d!==e)d.classList.remove('on')});if(sel==='#acadDD'&&on)act('학원 전환 드롭다운: 현재 학원(✓) → 선택 가능 학원(이름순) → 선택 불가(배지·회색, 이름순). 열 때 목록을 뒤에서 다시 불러와 갱신.')}
+let swCount=0;
+function switching(b){
+  swCount++;
+  b.querySelector('.ck').innerHTML='<span class="spin dark"></span>';b.querySelector('.tag').textContent='전환 중';
+  setTimeout(()=>{
+    b.querySelector('.ck').innerHTML='';b.querySelector('.tag').textContent='강사';
+    if(swCount%2===1){$('#ddErr').innerHTML='<div class="ddmsg" role="alert">전환하지 못했어요. 다시 시도해 주세요.</div>';act('전환 실패(일반) — 드롭다운 안 danger 글자. 5xx면 아래 줄에 요청 ID. 한 번 더 누르면 성공 예시.')}
+    else{$('#acadDD').classList.remove('on');$('#ddErr').innerHTML='';toast('별빛영어교실로 전환했어요');act('전환 성공 → 새 학원 역할(강사)의 첫 화면 \"출석\" + 토스트. 전체 화면 상태로 가면 토스트 없음.')}
+  },900);
+}
+function logout(){
+  $('#meDD').classList.remove('on');$('#veil').classList.add('on');
+  setTimeout(()=>{$('#veil').classList.remove('on');
+    $('#actBanner').innerHTML=`<div class="banner danger" role="alert">${IC.alert}<div class="bt">로그아웃하지 못했어요. 인터넷 연결을 확인한 뒤 다시 시도해 주세요.</div></div>`;
+    act('로그아웃(확인 없음) → 진행 중 막 + 스피너 → 이 예시는 네트워크 실패: 웹은 로그인 상태를 유지하고 콘텐츠 맨 위 동작 실패 배너(쿠키를 화면이 지울 수 없어서). 성공이면 로그인 화면(배너·토스트 없음).')},900);
+}
+function openPwModal(){$('#meDD').classList.remove('on');$('#dim').classList.add('on');$('#pwModal').classList.add('on');act('AU-W3 비밀번호 변경 모달 (단계는 backend Q1). 확인 칸 불일치 에러 예시를 함께 표시.')}
+function closePw(){$('#dim').classList.remove('on');$('#pwModal').classList.remove('on')}
+function pwDone(){closePw();toast('비밀번호를 바꿨어요');act('성공 → 모달 닫힘 + 토스트. 이 브라우저는 로그인 유지(backend 3.6 — 다른 세션만 폐기).')}
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),4000)}
+
+const MEMO={
+  login:`<h4>AU-W1 웹 로그인</h4><ul>
+   <li>로그인 화면은 <b>빈 칸만</b> 검사(아이디 형식·비밀번호 규칙 검사 안 함). 서버도 필수·최대 길이만(B-6).</li>
+   <li>실패 배너는 폼 상단 하나. 아이디·비밀번호 틀림이면 비밀번호를 비우고 비밀번호 칸에 포커스.</li>
+   <li>429: 남은 시간은 <code>Retry-After</code>로 한 번 계산해 고정(카운트다운 없음). 아이디별 제한이라 버튼은 막지 않음.</li>
+   <li>5xx만 요청 ID. 시간 초과는 같은 문구에 요청 ID 없음.</li>
+   <li>가입 진입 링크 구성은 AU-Q6 A로 결정. 각 가입 화면은 1-3·1-5(구현 전 L-D1).</li>
+   <li>L-S8 배너는 00-layout "L-S8 표시 시점" 표대로(웹은 사용 중 만료만). 재로그인 후 같은 사용자·같은 학원이면 보던 화면으로 복귀(AU-Q7).</li></ul>`,
+  boot:`<h4>AU-C1 앱 시작 로딩</h4><ul><li>재발급 → 세션 조회 동안. 300ms 안에 끝나면 아무것도 안 보임. 글자 없음.</li><li>실패: 401 → 로그인 화면(배너 없음) / 네트워크 → L-S7 전체 화면 / 5xx·시간 초과·세션 형식 오류 → L-S3a / 429 → "잠시 후 다시 시도해 주세요" 화면(01-auth 2.5).</li></ul>`,
+  force:`<h4>AU-W2 비밀번호 변경 강제 (1-6 이월 — 보존용)</h4><ul><li><b>backend Q1 = 1-6 결정.</b> 1-1에서는 구현하지 않음(01-auth 12장).</li><li><code>user.passwordMustChange = true</code>면 다른 모든 화면보다 먼저.</li><li>현재 비밀번호 칸 생략은 AU-Q8(추천 A, 미결정). 누가 초기화했는지는 쓰지 않음.</li><li>아래 "{아이디}로 로그인했어요"는 AU-Q4(결정).</li><li>도움말 문구는 01-auth 7.3(backend Q9 A 결정).</li></ul>`,
+  app:`<h4>앱 골격에서의 1-1 동작</h4><ul><li>사이드 맨 위 학원 버튼 → 전환 드롭다운. 순서: 현재 학원 → 선택 가능(이름순) → 선택 불가(이름순). 누를 수 있는지는 <code>selectable</code>만 — 원장 본인의 승인 대기 학원(새봄수학학원)은 배지가 있어도 누를 수 있고, 강사 소속 승인 대기(한빛과학학원)는 회색. 별빛영어교실 첫 번째 시도는 실패 예시, 두 번째는 성공 예시.</li><li>전환 실패 문구: 일반 "전환하지 못했어요…", 404 "{학원명}은(는) 더 이상 이용할 수 없어요.", 409 "지금은 이 학원으로 전환할 수 없어요."</li><li>내 계정 ▾ → 이름·아이디 / 내 정보(1-6) / 비밀번호 변경(L-D1 준비 중 — 1-6) / 로그아웃(확인 없음 — 이 예시는 실패 시 배너).</li></ul>`,
+  s5b:`<h4>L-S5b + 학원 선택 모달 (AU-W4)</h4><ul><li>전체 화면 상태에는 사이드 내비가 없으므로 [다른 학원 선택]은 모달.</li><li>[다른 학원 선택]은 선택할 수 있는 다른 소속이 1개 이상일 때만.</li><li>[새로고침] 후 상태가 그대로면 "마지막 확인 {시각}".</li><li>"{아이디}로 로그인했어요"는 AU-Q4 A(결정).</li></ul>`,
+  s6d:`<h4>L-S6d 소속 해제 (사용자 결정 2026-12-03, backend Q3 A)</h4><ul><li>사용 중 퇴사·퇴원 처리됨 → <code>state = MEMBERSHIP_INACTIVE</code>. 다른 학원으로 자동 이동하지 않고 이 화면을 유지(재발급도 그 학원 유지).</li><li>학원명은 <code>activeAcademy.academyName</code>. 정보가 없으면(방어) "이 학원의 소속이 해제됐어요. 궁금한 점은 학원에 문의해 주세요."</li><li>[다른 학원 선택]은 선택 가능한 다른 소속이 있을 때. 없으면 [학원 키로 합류 신청] + [로그아웃](L-S9와 같은 버튼).</li><li>모달에는 해제된 학원이 없으므로 ✓ 항목 없음. [새로고침] 없음.</li><li>앱 새로 시작·새로고침 땐 서버가 이 학원을 고르지 않아 이 화면 대신 다른 학원 첫 화면 또는 L-S9.</li></ul>`
+};
+function act(t){const a=$('#memoAct');a.innerHTML='<b>방금 누른 것:</b> '+t;a.classList.add('on')}
+function render(){
+  const sc=$('#screen');
+  sc.innerHTML = view==='login'?loginScreen():view==='boot'?bootScreen():view==='force'?forceScreen():view==='app'?appScreen():stateScreen(view);
+  $('#memoBody').innerHTML=MEMO[view];$('#memoAct').classList.remove('on');
+  $('#loginStates').style.display=view==='login'?'flex':'none';
+}
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-v]').forEach(x=>x.classList.remove('on'));b.classList.add('on');view=b.dataset.v;render()});
+document.querySelectorAll('[data-ls]').forEach(b=>b.onclick=()=>{document.querySelectorAll('[data-ls]').forEach(x=>x.classList.remove('on'));b.classList.add('on');ls=b.dataset.ls;render()});
+render();
+</script>
+</body>
+</html>
