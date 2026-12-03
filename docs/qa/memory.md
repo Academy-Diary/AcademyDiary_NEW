@@ -12,6 +12,8 @@
 - 2026-12-02: PR A 재검사 1회차 — 13건 모두 확인, **통과** (🟡1 R1-A watch CSS 전체 삭제 후 복사, ⚪6). B-1(test:e2e·Playwright) PM 결정 대기, 설계 확인 Z-1~Z-4(Pretendard Variable 표기, on-inverse 흰색 투명도, 비색상 토큰 이름 등록, 웹뷰 확대 허용). 보고서 같은 파일 "재검사 1회차" 절
 - 2026-12-03: 0-5 frontend PR B(worktree fe-b, `feat/0-5-b-web` 미커밋) 검사 — 🔴0 🟠3(B-1 시작 단계 오류가 `_app` defaultErrorComponent로 전체 화면 틀·main·h1 없이 표시, B-2 재발급 403 CSRF가 7.15.2와 다름(시작=로그인 화면이어야 함 → L-S3a/L-S4), B-3 api 2초 성능 테스트가 병렬 `pnpm test` 3회 중 2회 실패) 🟡11 ⚪6, 설계 이슈 6(D-1 학원 반려 소속 표시, D-2 L-S6b 다른 학원 선택 조건, D-3 새로고침 실패 안내, D-4 비운영자 /admin, D-5 상태 아이콘, D-6 사용 중 CSRF 배너 범위). **수정 필요.** 보고서 `docs/qa/reports/2026-12-03-0-5-b-web.md`
 - 2026-12-03: PR B 재검사 1회차 — B-1·B-2·B-4~B-15·agy 4건 해소 확인(탐침 P1~P12 재실행, 빌드 MSW 0건). B-3은 PR #11 `8254ab7`(병합 후 병렬 `pnpm test` 확인 필요). 새 ⚪ R1-1 web tsconfig Prettier, R1-2 사용 중 재발급 403 뒤 옛 토큰 남아 다시 시도 반복(1-1), R1-3 재조회 실패 시 세션 요청 4회, R1-4 승인 계획 문서에 구현 기록 추가(turbo "PM 결정" 확인 필요). **통과.** 같은 보고서 "재검사 1회차" 절
+- 2026-12-03: 1-1 D1 `0000_account_core`(worktree feat-1-1-d1-account-core 미커밋) 검사 — 🔴0 🟠0 🟡3(Y-1 DB 제약 거부 실측 테스트 없음, Y-2 FK 자동 인덱스가 ix_와 중복 남는지 확인 필요, Y-3 `ck_auth_session_expiry` 때문에 만료 세션 픽스처는 created_at 명시) ⚪5, 설계 이슈 S-1(병합 전 academy_test 적용 실측 여부) S-2(전화번호 CHECK 범위·8자리 대표번호). **통과, 코드 재검사 불필요**(적용 후 4.3 출력 대조). 보고서 `docs/qa/reports/2026-12-03-1-1-d1-account-core.md`
+- 2026-12-03: D1 재검사 1 — DBA가 academy_test에 ① 적용·실측(R1~R19). QA 읽기 전용 조회로 CHECK 13·FK 9(CASCADE 2)·bin 5·인덱스(중복 FK 인덱스 없음)·행 0·이력 1 확인. Y-2·Y-3·S-1 해소, Y-1은 e2e 회귀 테스트만 tester 이관, N-5(globalSetup migrate 경로 미실행) 확인 필요. **통과.** 새 ⚪ CHECK 괄호 정규화(왼쪽 결합이라 같은 뜻), 롤백 후 AUTO_INCREMENT 증가
 - PR C·1-1 때 확인: B-3 병합 후 병렬 test, R1-2(사용 중 재발급 거부 배너·토큰 정리), D-1~D-5 designer 확정 반영, B-14 실기기 읽힘, N-2 Web Locks 대기
 - PR B·C 검사 때 확인: 로딩 라이브 영역(B-3), IconButton 툴팁 기본값(B-6), turbo test:e2e·Playwright 계산 스타일 비교(B-1), 글꼴 CSS 크기 결정(B-8), expo-doctor(react-dom 선언)
 - 2026-12-02: 0-5 backend B3(HTTP 기반, 메인 폴더 feat/0-5-b3-http) 검사 — 🟠1(B3-1 필수/선택 재검증 O(n²): null 2만 개 100KB 본문 → 130초 이벤트 루프 정지, fieldErrors 상한 없음) 🟡4 ⚪6, 설계 이슈 3(S-1 1969→503, S-2 임시 문구 3개, S-3 root field ''). **수정 필요.** 보고서 `docs/qa/reports/2026-12-02-0-5-b3-http.md`. 이월 Q-1·B2-3·B2-4·R1-1 처리 확인
@@ -64,6 +66,10 @@
 - **같은 환경변수를 두 곳에서 판정**(예: NODE_ENV — AppConfig vs env.ts): trim·대소문자 규칙이 같은지 확인(B4 R1-1)
 - **레이트 리밋 키**: `req.ip`가 프록시(Vite·실서버) 뒤에서 하나로 묶이는지, trust proxy 설정 시 XFF 위조 우회 여부
 
+- **마이그레이션 PR**: 선언(spec·스냅샷)만 검사되고 CHECK·복합 FK가 실제 DB에서 거부하는지는 적용해야 안다 → 병합 전 적용 실측 여부를 확인. drizzle-kit은 FK(ALTER)를 CREATE INDEX보다 먼저 붙여 FK 자동 인덱스가 생길 수 있음. `A > created_at` 같은 CHECK는 테스트 픽스처 함정
+
+- **MariaDB CHECK 정규화**: `information_schema.CHECK_CONSTRAINTS.CHECK_CLAUSE`가 괄호를 빼고 저장 → 결합 순서로 뜻이 바뀌지 않는지 보고, 위반 실측으로 확인
+
 ## 검사 방법 메모
 - **web 탐침 테스트(제품 폴더 밖)**: scratchpad에 `node_modules` → 저장소 루트 심볼릭 링크, vitest 설정을 scratchpad에 두고 `root`=scratchpad, `server.fs.allow`=[저장소, scratchpad], `setupFiles`=`apps/web/src/test/setup.ts`. 제품 파일 import는 절대 경로, `@academy/app-core/mocks`는 `packages/app-core/dist/mocks/index.js` 절대 경로(스크래치에서 workspace 이름 해석 안 됨). `--silent=false --reporter=verbose`로 console 확인. node 환경 탐침은 setupFiles 없는 별도 설정(web setup이 window 사용)
 - **브라우저 실측**: `apps/web`에서 `pnpm exec vite --mode mock --port 5191 --strictPort`(백그라운드) → `node <scratch>/x.mjs`에서 `<repo>/node_modules/playwright/index.mjs`의 chromium. 끝나면 `pkill -f "vite --mode mock --port 5191"`
@@ -82,6 +88,7 @@
 - worktree 검사: worktree 폴더에서 `corepack pnpm install --frozen-lockfile`·`build/typecheck/lint/test --force`. React 사본은 `find . -path '*/node_modules/react/package.json'`와 `pnpm why -r react`. 빌드 CSS 크기·글꼴 조각은 `apps/web/dist/assets`에서 gzip·`@font-face` 수 측정
 - 보안 경계 실측: 스크래치 `.mjs`에서 `createRequire(apps/api/package.json)`로 Nest 로드, 데코레이터를 함수로 적용(`Get('t')(C.prototype,'t',desc)`) + dist `configureApp`으로 작은 앱을 `listen(0)` → fetch로 CSRF·throttle 우회 시험(DB 불필요)
 - **서버 종료는 PID로**(`pkill -f dist/main.js` 금지 — 다른 에이전트 서버까지 죽일 수 있음). 출력 파일은 /tmp 말고 스크래치에
+- **generate 재현(DB·작업 폴더 무변경)**: 스크래치에 `node_modules` 링크 + `drizzle.config.ts`(schema=절대 경로, out='./drizzle' 상대, url '') → `<repo>/node_modules/.bin/drizzle-kit generate --config ...`. ① 기존 `drizzle/` 복사본 위 → "No schema changes", ② 빈 폴더 + `--name <태그>` → SQL diff·snapshot은 `jq 'del(.id,.prevId)'` 비교로 수동 수정 여부 확인. check도 스크래치에서
 - 런타임 확인: 루트에서 `PORT=<임의> node apps/api/dist/main.js` → `/health`, SIGTERM. production 분기는 `env -i NODE_ENV=production`
 
 ## 작업 로그
@@ -101,3 +108,5 @@
 - 2026-12-03 B4 재검사 1회차: typecheck --force 10·lint --force 7(오류 0)·test(api 308)·e2e 68(2회)·build 통과, 전후 두 DB 0개. 설정 오류 8종 실서버 실측 SECRET 0회·exit 1, 정규화 출처 CORS/CSRF 정상. 서버 종료는 PID로(SIGTERM 시 exit 143은 Nest 종료 훅의 재신호 — 정상). 통과
 - 2026-12-03 0-5 PR B: install(frozen)·build 7·typecheck 12·lint 9(mobile-web 기존 경고 1)·test 순차 10/10(app-core 76, web 39, ui 95, api 275, shared 141, mobile-web 2)·병렬 3회 중 2회 api 실패·e2e 5/5. 탐침 P1~P10(리다이렉트 반복·사용 중 만료·403 학원 상태·Web Locks 탭 2개·본문 시간 초과·CSRF 403·제목 수준), 스크린샷 7장, 스크롤 실측. 기본 dist MSW 0건, 절대 outDir은 워커 잔존. 수정 필요
 - 2026-12-03 PR B 재검사 1회차: build 7·typecheck 12·lint 9·test 순차 10/10(app-core 85, web 50, ui 96)·e2e 7/7·vite build(기본·절대 outDir 워커 0). 기존 탐침 재사용 + P11(403 + 재조회 5xx)·P12(사용 중 재발급 403). 통과
+- 2026-12-03 1-1 D1: typecheck --force 12·lint --force 9·test 10/10(api 318, schema.spec 9) 통과. 스크래치 generate 2종(무변경·빈 폴더 재생성 SQL 동일)·check 정상, 작업 폴더 무변경. 제안서 3장·ERD v1.1·01-auth 9장 대조 일치, PR 약 494줄(생성물 964줄 제외). e2e·migrate 미실행(PM 지시). 통과
+- 2026-12-03 D1 재검사 1: api typecheck·lint·test 318 통과, SQL 무변경. academy_test는 `docker exec academy-diary-mariadb-1 sh -c 'exec mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" academy_test'`로 information_schema·COUNT만(비밀값 출력 없음). 통과
