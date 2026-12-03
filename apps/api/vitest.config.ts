@@ -8,5 +8,7 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['**/*.spec.ts'],
+    // 단위 테스트는 DB 없이 — 접속 URL을 닫힌 포트로 고정한다 (QA Q-12, test/setup/unit-env.ts)
+    setupFiles: ['./test/setup/unit-env.ts'],
   },
 });
