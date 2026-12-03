@@ -75,6 +75,18 @@ describe('issuesToFieldErrors', () => {
     expect(codes(errors)).toEqual({ nickname: 'INVALID_FORMAT', size: 'INVALID_FORMAT' });
   });
 
+  it('공백뿐인 문자열은 빈 문자열과 같다 — trim 칸 필수 → REQUIRED, 선택 → INVALID_FORMAT (1-1 QA Y-1)', async () => {
+    const Trimmed = z.object({
+      loginId: z.string().trim().min(1, { error: '아이디를 입력해 주세요' }),
+      nick: z.string().trim().min(2).optional(),
+    });
+    const errors = await convert(Trimmed, { loginId: ' \t\n ', nick: '   ' });
+    expect(codes(errors)).toEqual({ loginId: 'REQUIRED', nick: 'INVALID_FORMAT' });
+    expect(errors[0]?.message).toBe('아이디를 입력해 주세요');
+    // 공백이 아닌 짧은 값은 그대로 TOO_SHORT
+    expect(codes(await convert(Trimmed, { loginId: 'a', nick: ' a ' }))).toEqual({ nick: 'TOO_SHORT' });
+  });
+
   it('선택 칸(nullable 아님)의 null → issue 코드대로 INVALID_TYPE', async () => {
     expect(codes(await convert(Body, { name: 'a', age: 1, nickname: null }))).toEqual({ nickname: 'INVALID_TYPE' });
   });
