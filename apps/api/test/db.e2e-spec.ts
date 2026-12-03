@@ -30,6 +30,7 @@ import {
 import { getDbErrno, runInTransaction } from '../src/db/transaction.js';
 import { countAppliedMigrations } from './setup/global-setup.js';
 import { deadlockProbeTableName, MIGRATIONS_FOLDER, MIGRATIONS_TABLE } from './setup/test-database-url.js';
+import { createTestApp } from './support/test-app.js';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -47,9 +48,7 @@ describe('DB 연결 기반 (실제 테스트 DB)', () => {
   let probeCreated = false;
 
   beforeAll(async () => {
-    const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
-    app = moduleRef.createNestApplication();
-    await app.init();
+    app = await createTestApp(); // 운영과 같은 configureApp 구성 (test/support/test-app.ts)
     db = app.get<Database>(getDrizzleToken());
   });
 
