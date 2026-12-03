@@ -18,6 +18,7 @@
 - 2026-12-03: A1 재검사 1 — Y-1(파이프 공통: 공백뿐=빈 문자열, 00-common 5.4)·Y-2·Y-3(''=본문에 있음)·S-1(30/128 초과 문구)·W-3(prefault) 해소, 804줄. 새 ⚪ R1-a REQUIRED+다른 검사 문구, R1-b S-1 문구·maxLength가 designer·frontend 계획에 없음(PM), R1-c 이력 순서, R1-d z.input undefined. **통과, 재검사 불필요.** A6·A7: '' 토큰·빈 본문 e2e
 - 2026-12-03: 0-5 PR C1-1(app-core 모바일 판정·픽스처, worktree feat-0-5-c1-mobile-web 미커밋) 검사 — 🔴0 🟠0 🟡3(Y-1 픽스처 주석 '키=시나리오 이름' 거짓, Y-2 모바일 운영자 NO_ACADEMY 픽스처 없음, Y-3 0-5 계획에 C 나누기·C1-1~4 구현 기록 없음) ⚪4(L-S6d·selectable은 F1 뒤 rebase, REJECTED 테스트, 내보내기 순서). **통과, 재검사 불필요.** 보고서 `docs/qa/reports/2026-12-03-0-5-c1-1-app-core.md`
 - 2026-12-03: C1-1 재검사 1 — Y-1~Y-3·I-3·I-4 해소, I-1·I-2는 F1 rebase로 이월(PM 결정, 0-5 계획 기록). 새 ⚪ R1-1 수정분 미스테이지(커밋 전 git add 필요). **통과, 재검사 불필요.** 같은 보고서 "재검사 1" 절
+- 2026-12-03: 1-1 PR A2(설정·해시, worktree `feat-1-1-a2-config-hash` 미커밋) 검사 — 🔴0 🟠0 🟡4(Y-1 `TRUST_PROXY` `/1` 두 개로 모두 신뢰 통과(production도, 실측 req.ip=위조값), Y-2 첫 `verifyDummy` 23ms vs 12ms(더미 해시 지연 생성)·reject 캐시, Y-3 `needsRehash`가 p 무시, Y-4 `TestController` `GET __test/ip` 미사용) ⚪6, 설계 이슈 S-1(CIDR 최소 접두사). A2a ~623 / A2b ~387줄(main.ts hunk 분할 필요). **통과, 재검사 불필요.** 보고서 `docs/qa/reports/2026-12-03-1-1-a2-config-hash.md`. A3: 설정 객체 로그(I-3), A5~A7: 컨트롤러 모듈은 정적 imports(I-4), A6: 더미 예열(Y-2)
 - C1-2~C1-4 때 확인: Y-1~Y-3 반영, F1 병합 순서(selectable·MEMBERSHIP_INACTIVE 픽스처), 모바일 원장·강사 전용 상태 → L-S9 방어(/status)
 - PR C·1-1 때 확인: B-3 병합 후 병렬 test, R1-2(사용 중 재발급 거부 배너·토큰 정리), D-1~D-5 designer 확정 반영, B-14 실기기 읽힘, N-2 Web Locks 대기
 - PR B·C 검사 때 확인: 로딩 라이브 영역(B-3), IconButton 툴팁 기본값(B-6), turbo test:e2e·Playwright 계산 스타일 비교(B-1), 글꼴 CSS 크기 결정(B-8), expo-doctor(react-dom 선언)
@@ -73,6 +74,8 @@
 - **같은 환경변수를 두 곳에서 판정**(예: NODE_ENV — AppConfig vs env.ts): trim·대소문자 규칙이 같은지 확인(B4 R1-1)
 - **로그 방어선 재귀 정리**: plain object만 재귀하면 Map·Set·클래스 인스턴스는 Nest ConsoleLogger가 json 형식에서도 `util.inspect` 문자열로 넣어 Error 원문이 샌다. `Object.entries` 재귀는 getter를 호출해 로거가 예외를 던질 수 있음(기본 ConsoleLogger는 안 던짐) — 둘 다 실측(B5 Y1·Y2)
 - **레이트 리밋 키**: `req.ip`가 프록시(Vite·실서버) 뒤에서 하나로 묶이는지, trust proxy 설정 시 XFF 위조 우회 여부
+- **"모두 신뢰" 거부 규칙의 우회**: `/0`만 막으면 `/1` 두 개(0.0.0.0/1,128.0.0.0/1)로 같은 효과 — 목록 합집합 기준으로 확인(A2 Y-1)
+- **지연 생성 캐시(`??=` Promise)**: 첫 호출 비용 차이(타이밍 오라클)·reject가 영구 캐시되는지(A2 Y-2)
 
 - **마이그레이션 PR**: 선언(spec·스냅샷)만 검사되고 CHECK·복합 FK가 실제 DB에서 거부하는지는 적용해야 안다 → 병합 전 적용 실측 여부를 확인. drizzle-kit은 FK(ALTER)를 CREATE INDEX보다 먼저 붙여 FK 자동 인덱스가 생길 수 있음. `A > created_at` 같은 CHECK는 테스트 픽스처 함정
 
@@ -108,6 +111,7 @@
 - 런타임 확인: 루트에서 `PORT=<임의> node apps/api/dist/main.js` → `/health`, SIGTERM. production 분기는 `env -i NODE_ENV=production`
 
 ## 작업 로그
+- 2026-12-03 1-1 A2: typecheck --force 12·lint --force 10·test --force 10/10(api 415) 통과, e2e·DB 미실행(PM 지시). 스크래치 tsc 빌드로 production 기동 실패 5종 exit 1·비밀값 0회, Express trust proxy 4값 XFF 실측, argon2 운영 파라미터 타이밍(verify 12~13ms, 첫 dummy 23ms). 통과
 - 2026-12-03 B5 재검사 1: typecheck 12·lint 10·test 10(api 338)·api e2e 68(1회, academy_test 7→7) 통과. 스크래치 빌드 탐침 18종(Map 키/값·Set·클래스·URL·Buffer·getter 카운터·최상위 getter·Proxy·cause getter·배열 getter·심볼) json·text 유출 0·던짐 0. 통과
 - 2026-12-03 0-5 B5: typecheck --force 12·lint --force 10·test --force 10(api 327, shared 141)·api e2e 68(1회, academy_test 7→7, 이전 0개와 다름) 통과. 스크래치 tsc 빌드(`--outDir`·`--tsBuildInfoFile` 스크래치)로 AppLogger 경계 실측, shared 사본으로 test/ type-aware lint 동작 실측, turbo `--dry=json`으로 env·캐시 확인. 통과
 - 2026-12-01 Drizzle PoC 리뷰: typecheck·lint·test(17)·test:e2e(17) 모두 통과. 정식 코드(database/db.module/transaction/test setup/compose) 큰 결함 없음. PR 전 3건(src/poc dist 포함, 요구사항 변경 혼합 커밋, engines >=22.12), 설계 이슈 D-1(PoC 코드·마이그레이션 main 병합 여부) D-2(교차 학원 참조) D-3(login_id 대소문자)
