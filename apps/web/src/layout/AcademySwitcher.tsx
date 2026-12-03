@@ -2,9 +2,14 @@
  * L-W2 학원 전환 (00-layout 2.3) — 사이드 내비 맨 위 버튼 + 드롭다운(폭 280).
  * 전환 실행(토큰 재발급)은 1-1 → 지금은 다른 학원을 고르면 드롭다운 안 에러 자리에 "학원 전환은 준비 중이에요"(L-D1 규칙).
  */
-import { webMemberships, type Session, type SessionMembership } from '@academy/app-core';
+import { webMemberships } from '@academy/app-core';
 import { Badge, Menu, MenuItem, MenuSeparator, MenuTrigger, Pressable, Tag } from '@academy/ui';
-import { AcademyStatus, MemberStatus } from '@academy/shared';
+import {
+  AcademyStatus,
+  MemberStatus,
+  type SessionResponse,
+  type SessionMembership,
+} from '@academy/shared';
 import { useNavigate } from '@tanstack/react-router';
 import { Check, ChevronDown } from 'lucide-react';
 import { useState, type Key } from 'react';
@@ -38,7 +43,7 @@ export function AcademySwitcher({
   variant = 'full',
   onNavigate,
 }: {
-  session: Session;
+  session: SessionResponse;
   /** full: 사이드 상단 버튼(높이 64) / rail: 레일 맨 위 학원 심볼만 */
   variant?: 'full' | 'rail';
   /** 메뉴에서 다른 화면으로 이동할 때 (서랍 닫기) */

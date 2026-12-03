@@ -1,8 +1,9 @@
 /**
- * 모바일 세션 픽스처 (00-common 7.6 형태, product = MOBILE). MSW 개발 모드(`?mock=`)·테스트가 같은 값을 쓴다.
+ * 모바일 세션 픽스처 (shared `SessionResponseSchema`, 01-auth 3.4, product = MOBILE). MSW 개발 모드(`?mock=`)·테스트가 같은 값을 쓴다.
  * 이름·학원명은 프로토타입 예시(다온수학학원·별빛영어교실)를 따른다.
+ * `selectable`은 서버 계산(01-auth 2.6)을 손으로 적은 값이다 — 정지 학원은 false.
  */
-import type { ActiveAcademy, Session, SessionMembership } from '../../auth/contracts.js';
+import type { ActiveAcademy, SessionMembership, SessionResponse } from '@academy/shared';
 
 const daonParent: SessionMembership = {
   academyId: 3,
@@ -11,6 +12,7 @@ const daonParent: SessionMembership = {
   memberId: 52,
   role: 'PARENT',
   memberStatus: 'ACTIVE',
+  selectable: true,
 };
 const byeolbitParent: SessionMembership = {
   academyId: 7,
@@ -19,6 +21,7 @@ const byeolbitParent: SessionMembership = {
   memberId: 88,
   role: 'PARENT',
   memberStatus: 'ACTIVE',
+  selectable: true,
 };
 const daonStudent: SessionMembership = {
   academyId: 3,
@@ -27,12 +30,15 @@ const daonStudent: SessionMembership = {
   memberId: 53,
   role: 'STUDENT',
   memberStatus: 'ACTIVE',
+  selectable: true,
 };
 const daonChief: SessionMembership = { ...daonParent, memberId: 45, role: 'CHIEF' };
 
+/** 활성 학원 — `selectable`은 목록(`memberships[]`)에만 있다 */
 function active(membership: SessionMembership): ActiveAcademy {
+  const { selectable: _selectable, ...fields } = membership;
   return {
-    ...membership,
+    ...fields,
     rejectReason: null,
     appliedAt: null,
     reappliedAt: null,
@@ -62,13 +68,14 @@ const studentUser = {
   systemRole: 'USER',
 } as const;
 
-function mobileSession(partial: Omit<Session, 'product'>): Session {
+function mobileSession(partial: Omit<SessionResponse, 'product'>): SessionResponse {
   return { product: 'MOBILE', ...partial };
 }
 
 const suspended = (m: SessionMembership): SessionMembership => ({
   ...m,
   academyStatus: 'SUSPENDED',
+  selectable: false,
 });
 
 /** 모바일 세션 픽스처 — 개발 서버 `?mock=` 이름은 픽스처 키가 아니라 `mobileScenarios`(scenarios.ts)의 키를 쓴다 */
@@ -115,6 +122,23 @@ export const mobileSessions = {
     activeAcademy: active(suspended(daonParent)),
     memberships: [suspended(daonParent), byeolbitParent],
   }),
+  /**
+   * 학부모, 사용 중 소속 해제 (L-S6d — 학원명 있음). 해제된 학원은 `memberships`에 없다(01-auth 2.6).
+   * 선택 가능한 다른 소속 있음 → [다른 학원 선택](01-auth 화면 8.4 D-2)
+   */
+  parentInactive: mobileSession({
+    user: parentUser,
+    state: 'MEMBERSHIP_INACTIVE',
+    activeAcademy: active({ ...daonParent, memberStatus: 'LEFT' }),
+    memberships: [byeolbitParent],
+  }),
+  /** 소속 해제 방어 경우: `activeAcademy = null`(01-auth 3.4 — 학원명 없는 문장), 다른 소속 없음 */
+  membershipInactiveNull: mobileSession({
+    user: parentUser,
+    state: 'MEMBERSHIP_INACTIVE',
+    activeAcademy: null,
+    memberships: [],
+  }),
   /** 모바일에서 쓸 소속 없음 (L-S9 — 예: 원장이 앱에 로그인) */
   mobileNoAcademy: mobileSession({
     user: { ...parentUser, name: '김하늘', loginId: 'daon_chief' },
@@ -136,6 +160,6 @@ export const mobileSessions = {
     activeAcademy: active(daonChief),
     memberships: [daonChief],
   }),
-} satisfies Record<string, Session>;
+} satisfies Record<string, SessionResponse>;
 
 export type MobileSessionFixture = keyof typeof mobileSessions;

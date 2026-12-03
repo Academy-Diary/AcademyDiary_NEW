@@ -2,9 +2,9 @@
 import { http, HttpResponse, delay } from 'msw';
 import { setupServer } from 'msw/node';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { SessionResponseSchema } from '@academy/shared';
 import { z } from 'zod';
 
-import { SessionSchema } from '../auth/contracts.js';
 import { bodyTransport, cookieTransport, type RefreshTokenStorage } from '../auth/transport.js';
 import { webSessions } from '../mocks/fixtures/session.js';
 import { createApiClient, type ApiClientConfig } from './client.js';
@@ -42,6 +42,33 @@ function client(overrides: Partial<ApiClientConfig> = {}) {
   });
 }
 
+const ACCESS_EXPIRES = '2026-12-03T01:15:00.000Z';
+
+/** COOKIE 재발급 응답 본문 (01-auth 3.2 — refresh 필드는 null) */
+function cookieRefresh(accessToken: string, extra: Record<string, unknown> = {}) {
+  return {
+    accessToken,
+    accessTokenExpiresAt: ACCESS_EXPIRES,
+    refreshTransport: 'COOKIE',
+    refreshToken: null,
+    refreshTokenExpiresAt: null,
+    activeAcademyId: null,
+    ...extra,
+  };
+}
+
+/** BODY 재발급 응답 본문 (셸 — 회전된 refresh 포함) */
+function bodyRefresh(accessToken: string, refreshToken: string) {
+  return {
+    accessToken,
+    accessTokenExpiresAt: ACCESS_EXPIRES,
+    refreshTransport: 'BODY',
+    refreshToken,
+    refreshTokenExpiresAt: '2027-02-01T00:00:00.000Z',
+    activeAcademyId: null,
+  };
+}
+
 /** 재발급 성공 핸들러 — 호출 수를 센다. 발급하는 access 토큰은 `token-<n>` */
 function refreshOk(
   counter: { count: number; bodies: unknown[] },
@@ -50,11 +77,7 @@ function refreshOk(
   return http.post(`${BASE}/auth/refresh`, async ({ request }) => {
     counter.count += 1;
     counter.bodies.push(await request.json().catch(() => null));
-    return HttpResponse.json({
-      accessToken: `token-${counter.count}`,
-      accessTokenExpiresAt: '2026-12-03T01:15:00.000Z',
-      ...extra,
-    });
+    return HttpResponse.json(cookieRefresh(`token-${counter.count}`, extra));
   });
 }
 
@@ -97,10 +120,7 @@ describe('401 재발급 단일화', () => {
       http.post(`${BASE}/auth/refresh`, async ({ request }) => {
         contentType = request.headers.get('Content-Type');
         expect(await request.json()).toEqual({});
-        return HttpResponse.json({
-          accessToken: 't',
-          accessTokenExpiresAt: '2026-12-03T01:15:00.000Z',
-        });
+        return HttpResponse.json(cookieRefresh('t'));
       }),
     );
     await client().start();
@@ -131,10 +151,7 @@ describe('401 재발급 단일화', () => {
         refreshCount += 1;
         // 첫 재발급(시작)은 성공, 두 번째(사용 중)는 만료
         return refreshCount === 1
-          ? HttpResponse.json({
-              accessToken: 'token-1',
-              accessTokenExpiresAt: '2026-12-03T01:15:00.000Z',
-            })
+          ? HttpResponse.json(cookieRefresh('token-1'))
           : errorBody(401, 'AUTH_REFRESH_INVALID');
       }),
       http.get(`${BASE}/items/:id`, () => errorBody(401, 'AUTH_TOKEN_EXPIRED')),
@@ -171,10 +188,7 @@ describe('401 재발급 단일화', () => {
         attempts += 1;
         return attempts === 1
           ? errorBody(409, 'AUTH_REFRESH_CONCURRENT')
-          : HttpResponse.json({
-              accessToken: 'token-2',
-              accessTokenExpiresAt: '2026-12-03T01:15:00.000Z',
-            });
+          : HttpResponse.json(cookieRefresh('token-2'));
       }),
     );
     const api = client({ concurrentRetryDelayMs: 50 });
@@ -307,12 +321,7 @@ describe('셸 BODY 전송 (secureStore)', () => {
       http.post(`${BASE}/auth/refresh`, async ({ request }) => {
         sentBody = await request.json();
         log.push('server');
-        return HttpResponse.json({
-          accessToken: 'access-new',
-          accessTokenExpiresAt: '2026-12-03T01:15:00.000Z',
-          refreshToken: 'stored-2',
-          refreshTokenExpiresAt: '2027-02-01T00:00:00.000Z',
-        });
+        return HttpResponse.json(bodyRefresh('access-new', 'stored-2'));
       }),
     );
     const api = client({ transport: bodyTransport(storage) });
@@ -352,11 +361,7 @@ describe('셸 BODY 전송 (secureStore)', () => {
 
   it('BODY인데 응답에 새 refresh가 없으면 응답 오류로 본다 (옛 토큰은 이미 회전됨)', async () => {
     const { storage } = memoryStorage('stored-1');
-    server.use(
-      http.post(`${BASE}/auth/refresh`, () =>
-        HttpResponse.json({ accessToken: 'a', accessTokenExpiresAt: '2026-12-03T01:15:00.000Z' }),
-      ),
-    );
+    server.use(http.post(`${BASE}/auth/refresh`, () => HttpResponse.json(cookieRefresh('a'))));
     await expect(client({ transport: bodyTransport(storage) }).start()).rejects.toMatchObject({
       invalidResponse: true,
     });
@@ -493,7 +498,9 @@ describe('성공 응답 방어', () => {
         HttpResponse.json({ user: { id: 'x' }, state: 'NEW_STATE' }),
       ),
     );
-    await expect(client().get('/auth/session', { schema: SessionSchema })).rejects.toMatchObject({
+    await expect(
+      client().get('/auth/session', { schema: SessionResponseSchema }),
+    ).rejects.toMatchObject({
       invalidResponse: true,
     });
   });
@@ -508,7 +515,7 @@ describe('성공 응답 방어', () => {
         }),
       ),
     );
-    const session = await client().get('/auth/session', { schema: SessionSchema });
+    const session = await client().get('/auth/session', { schema: SessionResponseSchema });
     expect(session).toEqual(webSessions.chiefReady);
   });
 
@@ -676,10 +683,7 @@ describe('리뷰 1회차 (QA B-2·B-5·B-6·B-15, 경로 정규화)', () => {
         count += 1;
         await delay(30);
         active -= 1;
-        return HttpResponse.json({
-          accessToken: `t-${count}`,
-          accessTokenExpiresAt: '2026-12-03T01:15:00.000Z',
-        });
+        return HttpResponse.json(cookieRefresh(`t-${count}`));
       }),
     );
     const tabA = client({ locks: createLockRunner() });
@@ -687,5 +691,268 @@ describe('리뷰 1회차 (QA B-2·B-5·B-6·B-15, 경로 정규화)', () => {
     await Promise.all([tabA.start(), tabB.start()]);
     expect(count).toBe(2);
     expect(maxActive).toBe(1);
+  });
+});
+
+describe('1-1 재발급 보강 (01-auth 3.2, 계획 3.4)', () => {
+  /** 값을 바꿀 수 있는 셸 저장소 (get 호출 수를 센다) */
+  function storageWith(initial: string | null, overrides: Partial<RefreshTokenStorage> = {}) {
+    const state = { value: initial, gets: 0 };
+    const storage: RefreshTokenStorage = {
+      get: async () => {
+        state.gets += 1;
+        return state.value;
+      },
+      set: async (token) => {
+        state.value = token;
+      },
+      delete: async () => {
+        state.value = null;
+      },
+      ...overrides,
+    };
+    return { storage, state };
+  }
+
+  it.each([
+    ['COOKIE 앱에 BODY 응답(토큰이 본문에 실림)', bodyRefresh('a', 'leak')],
+    ['COOKIE 응답인데 refreshToken에 값', cookieRefresh('a', { refreshToken: 'leak' })],
+    ['refreshTransport 누락', { ...cookieRefresh('a'), refreshTransport: undefined }],
+    ['activeAcademyId 누락', { ...cookieRefresh('a'), activeAcademyId: undefined }],
+  ])('판별 유니온: %s → 응답 오류(L-S3a)', async (_name, body) => {
+    server.use(http.post(`${BASE}/auth/refresh`, () => HttpResponse.json(body)));
+    const api = client();
+    await expect(api.start()).rejects.toMatchObject({ invalidResponse: true });
+    expect(api.tokens.getAccessToken()).toBeNull();
+  });
+
+  it('응답 activeAcademyId가 보낸 academyId와 다르면 onActiveAcademyChanged를 1번 부른다', async () => {
+    const onActiveAcademyChanged = vi.fn();
+    server.use(refreshOk({ count: 0, bodies: [] }, { activeAcademyId: 7 }));
+    const api = client({ getActiveAcademyId: () => 3, onActiveAcademyChanged });
+    await expect(api.start()).resolves.toEqual({ status: 'signed-in' });
+    expect(onActiveAcademyChanged).toHaveBeenCalledTimes(1);
+    expect(onActiveAcademyChanged).toHaveBeenCalledWith(7);
+  });
+
+  it.each([
+    ['같은 학원', () => 3, 3],
+    ['보낸 학원 없음(앱 시작 — 어차피 세션을 받음)', () => null, 7],
+  ])('activeAcademyId: %s → 부르지 않는다', async (_name, getActiveAcademyId, returned) => {
+    const onActiveAcademyChanged = vi.fn();
+    server.use(refreshOk({ count: 0, bodies: [] }, { activeAcademyId: returned }));
+    await client({ getActiveAcademyId, onActiveAcademyChanged }).start();
+    expect(onActiveAcademyChanged).not.toHaveBeenCalled();
+  });
+
+  it('BODY 409 → 다시 보내기 전에 저장소를 다시 읽어 새 토큰으로 보낸다', async () => {
+    const { storage, state } = storageWith('rt-1');
+    const sent: unknown[] = [];
+    server.use(
+      http.post(`${BASE}/auth/refresh`, async ({ request }) => {
+        sent.push(await request.json());
+        if (sent.length === 1) {
+          state.value = 'rt-2'; // 그사이 다른 웹뷰가 회전해 저장함
+          return errorBody(409, 'AUTH_REFRESH_CONCURRENT');
+        }
+        return HttpResponse.json(bodyRefresh('access-2', 'rt-3'));
+      }),
+    );
+    const api = client({ transport: bodyTransport(storage) });
+    await expect(api.start()).resolves.toEqual({ status: 'signed-in' });
+    expect(state.gets).toBe(2);
+    expect(sent).toEqual([{ refreshToken: 'rt-1' }, { refreshToken: 'rt-2' }]);
+    expect(state.value).toBe('rt-3');
+  });
+
+  it('BODY 409 뒤 다시 읽은 값이 없으면(다른 곳에서 로그아웃) 다시 보내지 않고 로그인 화면', async () => {
+    const { storage, state } = storageWith('rt-1');
+    let count = 0;
+    server.use(
+      http.post(`${BASE}/auth/refresh`, () => {
+        count += 1;
+        state.value = null;
+        return errorBody(409, 'AUTH_REFRESH_CONCURRENT');
+      }),
+    );
+    await expect(client({ transport: bodyTransport(storage) }).start()).resolves.toEqual({
+      status: 'signed-out',
+      showExpiredBanner: true,
+    });
+    expect(count).toBe(1);
+  });
+
+  it('사용 중 재발급 403 → 로그아웃 안 함(토큰 유지), onRefreshRejected는 동시 요청이 여럿이어도 1번', async () => {
+    const onRefreshRejected = vi.fn();
+    const onSessionExpired = vi.fn();
+    let refreshCount = 0;
+    server.use(
+      http.post(`${BASE}/auth/refresh`, () => {
+        refreshCount += 1;
+        return errorBody(403, 'CSRF_REJECTED');
+      }),
+      http.get(`${BASE}/items/:id`, () => errorBody(401, 'AUTH_TOKEN_EXPIRED')),
+    );
+    const api = client({ onRefreshRejected, onSessionExpired });
+    api.tokens.setAccessToken('expired');
+
+    const results = await Promise.allSettled([api.get('/items/1'), api.get('/items/2')]);
+    expect(results.map((r) => r.status)).toEqual(['rejected', 'rejected']);
+    // 로그인 상태 유지 — 앱이 /login으로 보내지 않게 (QA F1 O-1, 화면 2.8)
+    expect(api.tokens.getAccessToken()).toBe('expired');
+    expect(onSessionExpired).not.toHaveBeenCalled();
+    expect(refreshCount).toBe(1);
+    expect(onRefreshRejected).toHaveBeenCalledTimes(1);
+    expect(onRefreshRejected.mock.calls[0]?.[0]).toBeInstanceOf(RefreshRejectedError);
+  });
+
+  it('거부 뒤 다음 요청은 만료된 access를 보내지 않고 재발급부터 한다 (R1-2), 알림은 쌓이지 않는다', async () => {
+    const onRefreshRejected = vi.fn();
+    let refreshCount = 0;
+    const authHeaders: (string | null)[] = [];
+    server.use(
+      http.post(`${BASE}/auth/refresh`, () => {
+        refreshCount += 1;
+        return errorBody(403, 'CSRF_REJECTED');
+      }),
+      http.get(`${BASE}/items/:id`, ({ request }) => {
+        authHeaders.push(request.headers.get('Authorization'));
+        return errorBody(401, 'AUTH_TOKEN_EXPIRED');
+      }),
+    );
+    const api = client({ onRefreshRejected });
+    api.tokens.setAccessToken('expired');
+    await api.get('/items/1').catch(() => undefined);
+    expect(authHeaders).toEqual(['Bearer expired']);
+
+    // 다음 요청: 원요청 없이 재발급 1번 → 또 403 → 그대로 실패(반복 없음)
+    await expect(api.get('/items/2')).rejects.toBeInstanceOf(RefreshRejectedError);
+    expect(authHeaders).toEqual(['Bearer expired']);
+    expect(refreshCount).toBe(2);
+    expect(onRefreshRejected).toHaveBeenCalledTimes(1);
+  });
+
+  it('거부 뒤 재발급이 성공하면 새 토큰으로 원요청을 보내고 거부 상태가 풀린다 (화면 2.8 "이동해 재발급 성공 → 사라짐")', async () => {
+    const onRefreshRejected = vi.fn();
+    let reject = true;
+    const authHeaders: (string | null)[] = [];
+    server.use(
+      http.post(`${BASE}/auth/refresh`, () =>
+        reject ? errorBody(403, 'CSRF_REJECTED') : HttpResponse.json(cookieRefresh('fresh')),
+      ),
+      http.get(`${BASE}/items/:id`, ({ request }) => {
+        const auth = request.headers.get('Authorization');
+        authHeaders.push(auth);
+        return auth === 'Bearer fresh'
+          ? HttpResponse.json({ ok: true })
+          : errorBody(401, 'AUTH_TOKEN_EXPIRED');
+      }),
+    );
+    const api = client({ onRefreshRejected });
+    api.tokens.setAccessToken('expired');
+    await api.get('/items/1').catch(() => undefined);
+
+    reject = false;
+    await expect(api.get('/items/2')).resolves.toEqual({ ok: true });
+    expect(authHeaders).toEqual(['Bearer expired', 'Bearer fresh']);
+    expect(api.tokens.getAccessToken()).toBe('fresh');
+
+    // 풀린 뒤 다시 거부되면 다시 알린다
+    reject = true;
+    api.tokens.setAccessToken('expired-again');
+    await api.get('/items/3').catch(() => undefined);
+    expect(onRefreshRejected).toHaveBeenCalledTimes(2);
+  });
+
+  it('거부 뒤 먼저 한 재발급이 401 → 로그인 만료(L-S8), 원요청은 보내지 않는다', async () => {
+    const onSessionExpired = vi.fn();
+    let refreshCount = 0;
+    let itemHits = 0;
+    server.use(
+      http.post(`${BASE}/auth/refresh`, () => {
+        refreshCount += 1;
+        return refreshCount === 1
+          ? errorBody(403, 'CSRF_REJECTED')
+          : errorBody(401, 'AUTH_REFRESH_INVALID');
+      }),
+      http.get(`${BASE}/items/:id`, () => {
+        itemHits += 1;
+        return errorBody(401, 'AUTH_TOKEN_EXPIRED');
+      }),
+    );
+    const api = client({ onSessionExpired });
+    api.tokens.setAccessToken('expired');
+    await api.get('/items/1').catch(() => undefined);
+
+    await expect(api.get('/items/2')).rejects.toMatchObject({
+      status: 401,
+      code: 'AUTH_REQUIRED',
+    });
+    expect(itemHits).toBe(1);
+    expect(api.tokens.getAccessToken()).toBeNull();
+    expect(onSessionExpired).toHaveBeenCalledWith({ showExpiredBanner: true });
+  });
+
+  it('거부 뒤에도 로그아웃 요청은 재발급 없이 보낸다 (재발급 제외 경로)', async () => {
+    let refreshCount = 0;
+    server.use(
+      http.post(`${BASE}/auth/refresh`, () => {
+        refreshCount += 1;
+        return errorBody(403, 'CSRF_REJECTED');
+      }),
+      http.get(`${BASE}/items`, () => errorBody(401, 'AUTH_TOKEN_EXPIRED')),
+      http.post(`${BASE}/auth/logout`, () => new HttpResponse(null, { status: 204 })),
+    );
+    const api = client();
+    api.tokens.setAccessToken('expired');
+    await api.get('/items').catch(() => undefined);
+    await expect(api.post('/auth/logout')).resolves.toBeUndefined();
+    expect(refreshCount).toBe(1);
+  });
+
+  it('앱 시작 때 재발급 403은 onRefreshRejected를 부르지 않는다 (로그인 화면, 배너 없음)', async () => {
+    const onRefreshRejected = vi.fn();
+    server.use(http.post(`${BASE}/auth/refresh`, () => errorBody(403, 'CSRF_REJECTED')));
+    await expect(client({ onRefreshRejected }).start()).resolves.toMatchObject({
+      status: 'signed-out',
+    });
+    expect(onRefreshRejected).not.toHaveBeenCalled();
+  });
+
+  it('BODY 회전 refresh 저장이 한 번 실패하면 다시 저장한다', async () => {
+    let attempts = 0;
+    const { storage, state } = storageWith('rt-1', {
+      set: async (token) => {
+        attempts += 1;
+        if (attempts === 1) throw new Error('keychain busy');
+        state.value = token;
+      },
+    });
+    server.use(
+      http.post(`${BASE}/auth/refresh`, () => HttpResponse.json(bodyRefresh('a', 'rt-2'))),
+    );
+    const onRefreshTokenSaveError = vi.fn();
+    await client({ transport: bodyTransport(storage), onRefreshTokenSaveError }).start();
+    expect(attempts).toBe(2);
+    expect(state.value).toBe('rt-2');
+    expect(onRefreshTokenSaveError).not.toHaveBeenCalled();
+  });
+
+  it('BODY 회전 refresh 저장이 두 번 실패하면 알리고 계속 쓴다 (☑️Q4 A)', async () => {
+    const failure = new Error('keychain unavailable');
+    const { storage } = storageWith('rt-1', {
+      set: async () => {
+        throw failure;
+      },
+    });
+    server.use(
+      http.post(`${BASE}/auth/refresh`, () => HttpResponse.json(bodyRefresh('a', 'rt-2'))),
+    );
+    const onRefreshTokenSaveError = vi.fn();
+    const api = client({ transport: bodyTransport(storage), onRefreshTokenSaveError });
+    await expect(api.start()).resolves.toEqual({ status: 'signed-in' });
+    expect(api.tokens.getAccessToken()).toBe('a');
+    expect(onRefreshTokenSaveError).toHaveBeenCalledTimes(1);
+    expect(onRefreshTokenSaveError).toHaveBeenCalledWith(failure);
   });
 });

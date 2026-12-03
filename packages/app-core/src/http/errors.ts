@@ -127,7 +127,7 @@ export class TimeoutError extends Error {
 /**
  * 재발급이 403으로 거부됨 (CSRF_REJECTED 등 — design-system 7.15.2).
  * ApiError가 아니므로 L-S4(권한 없음)로 가지 않고, 요청 ID도 보이지 않는다(콘텐츠 영역은 L-S3a).
- * 사용 중 거부를 "콘텐츠 영역 맨 위 배너"로 보이는 처리는 1-1에서 한다.
+ * 사용 중 거부는 클라이언트가 `onRefreshRejected`로 알린다(앱: 콘텐츠 영역 맨 위 배너 — 01-auth 화면 2.8).
  */
 export class RefreshRejectedError extends Error {
   override readonly name = 'RefreshRejectedError';

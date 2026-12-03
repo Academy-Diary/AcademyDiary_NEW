@@ -2,8 +2,7 @@
  * 사이드 내비 — 펼침 240 / 레일 72 / 서랍 안 (00-layout 2.1·2.4·2.5).
  * 맨 위: 학원 전환(운영자 영역은 "운영자" 표시), 가운데: 메뉴 그룹(넘치면 내비 안에서만 스크롤), 맨 아래: 학원 설정·접기/펼치기.
  */
-import type { Session } from '@academy/app-core';
-import type { MemberRole } from '@academy/shared';
+import type { MemberRole, SessionResponse } from '@academy/shared';
 import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { Pressable } from '@academy/ui';
 
@@ -12,7 +11,7 @@ import { NavList, type NavSection } from './NavList.tsx';
 import styles from './SideNav.module.css';
 
 export interface SideNavProps {
-  session: Session;
+  session: SessionResponse;
   area: 'academy' | 'admin';
   sections: NavSection[];
   footer: NavSection | null;

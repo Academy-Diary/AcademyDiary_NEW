@@ -4,8 +4,8 @@
  * L-S6a 반려(원장) · L-S6b 반려(강사) · L-S6c 이용 정지 · L-S9 웹에서 쓸 학원 없음
  * 아직 없는 기능의 버튼(로그아웃·다른 학원 선택·재신청·시작하기·합류 신청)은 전체 화면 L-D1로 간다(0-5 Q3).
  */
-import { formatDate, webMemberships, type Session } from '@academy/app-core';
-import { MemberRole, SessionState } from '@academy/shared';
+import { formatDate, webMemberships } from '@academy/app-core';
+import { MemberRole, SessionState, type SessionResponse } from '@academy/shared';
 import { Button, StateScreen } from '@academy/ui';
 import { Ban, Check, CircleX, Hourglass, Inbox } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
@@ -15,7 +15,7 @@ import { withObjectParticle, withTopicParticle } from './josa.ts';
 import styles from './states.module.css';
 
 export interface StatusScreenProps {
-  session: Session;
+  session: SessionResponse;
   /** [새로고침] — 세션을 다시 받는다 */
   onRefresh: () => Promise<unknown>;
   /** 아직 없는 기능 버튼 → 전체 화면 L-D1 */
@@ -44,7 +44,7 @@ function RefreshButton({ onRefresh }: { onRefresh: () => Promise<unknown> }) {
 }
 
 /** 활성 학원 말고 다른 웹 소속이 있는지 ([다른 학원 선택]은 소속이 더 있을 때만 — L-S5b·L-S6c) */
-function hasOtherMembership(session: Session): boolean {
+function hasOtherMembership(session: SessionResponse): boolean {
   const activeId = session.activeAcademy?.academyId;
   return webMemberships(session).some((m) => m.academyId !== activeId);
 }

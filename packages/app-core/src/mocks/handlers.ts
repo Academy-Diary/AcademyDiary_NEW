@@ -1,5 +1,6 @@
 /**
- * MSW 핸들러 — 00-common 7.3(재발급)·7.6(세션)·5.1(에러 본문) 계약을 흉내 낸다.
+ * MSW 핸들러 — 01-auth 3.2(재발급)·3.4(세션)·00-common 5.1(에러 본문) 계약을 흉내 낸다.
+ * 응답은 shared 스키마(`RefreshResponseSchema`·`SessionResponseSchema`)를 통과하는 모양이다(handlers.test.ts).
  * 실제 API(1-1)가 생기면 개발 서버 기본값은 실제 API다(`dev:mock` = `vite --mode mock`일 때만 가짜).
  * 경로는 `*\/api/v1/...` — 브라우저(상대 경로)·테스트(절대 주소) 모두 맞는다.
  */
@@ -59,10 +60,22 @@ export function createMockHandlers({
       } catch {
         body = null;
       }
-      const usesBody =
-        typeof body === 'object' &&
-        body !== null &&
-        typeof (body as { refreshToken?: unknown }).refreshToken === 'string';
+      const sent = (typeof body === 'object' && body !== null ? body : {}) as {
+        refreshToken?: unknown;
+        academyId?: unknown;
+      };
+      const usesBody = typeof sent.refreshToken === 'string';
+      // 보낸 학원은 그 학원의 소속 행이 있을 때만 유지한다(01-auth 2.6 "재발급 때 유지" — 시나리오 세션의 활성 학원·목록으로 흉내).
+      // 아니면 시나리오 세션의 활성 학원(기본 학원 규칙 흉내) → 앱은 activeAcademyId가 달라 세션을 다시 받는다
+      const fallbackAcademyId = scenario.data?.activeAcademy?.academyId ?? null;
+      const keepable = new Set([
+        ...(fallbackAcademyId === null ? [] : [fallbackAcademyId]),
+        ...(scenario.data?.memberships.map((m) => m.academyId) ?? []),
+      ]);
+      const activeAcademyId =
+        typeof sent.academyId === 'number' && keepable.has(sent.academyId)
+          ? sent.academyId
+          : fallbackAcademyId;
       const now = Date.now();
       rotation += 1;
       return HttpResponse.json(
@@ -71,10 +84,12 @@ export function createMockHandlers({
           accessTokenExpiresAt: new Date(now + ACCESS_TTL_MS).toISOString(),
           ...(usesBody
             ? {
+                refreshTransport: 'BODY',
                 refreshToken: `mock-refresh-${rotation}`,
                 refreshTokenExpiresAt: new Date(now + REFRESH_TTL_MS).toISOString(),
               }
-            : {}),
+            : { refreshTransport: 'COOKIE', refreshToken: null, refreshTokenExpiresAt: null }),
+          activeAcademyId,
         },
         { headers: { 'X-Request-Id': requestId() } },
       );

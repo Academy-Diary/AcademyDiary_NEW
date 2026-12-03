@@ -19,6 +19,8 @@
 - 2026-12-03: 0-5 PR C1-1(app-core 모바일 판정·픽스처, worktree feat-0-5-c1-mobile-web 미커밋) 검사 — 🔴0 🟠0 🟡3(Y-1 픽스처 주석 '키=시나리오 이름' 거짓, Y-2 모바일 운영자 NO_ACADEMY 픽스처 없음, Y-3 0-5 계획에 C 나누기·C1-1~4 구현 기록 없음) ⚪4(L-S6d·selectable은 F1 뒤 rebase, REJECTED 테스트, 내보내기 순서). **통과, 재검사 불필요.** 보고서 `docs/qa/reports/2026-12-03-0-5-c1-1-app-core.md`
 - 2026-12-03: C1-1 재검사 1 — Y-1~Y-3·I-3·I-4 해소, I-1·I-2는 F1 rebase로 이월(PM 결정, 0-5 계획 기록). 새 ⚪ R1-1 수정분 미스테이지(커밋 전 git add 필요). **통과, 재검사 불필요.** 같은 보고서 "재검사 1" 절
 - 2026-12-03: 1-1 PR A2(설정·해시, worktree `feat-1-1-a2-config-hash` 미커밋) 검사 — 🔴0 🟠0 🟡4(Y-1 `TRUST_PROXY` `/1` 두 개로 모두 신뢰 통과(production도, 실측 req.ip=위조값), Y-2 첫 `verifyDummy` 23ms vs 12ms(더미 해시 지연 생성)·reject 캐시, Y-3 `needsRehash`가 p 무시, Y-4 `TestController` `GET __test/ip` 미사용) ⚪6, 설계 이슈 S-1(CIDR 최소 접두사). A2a ~623 / A2b ~387줄(main.ts hunk 분할 필요). **통과, 재검사 불필요.** 보고서 `docs/qa/reports/2026-12-03-1-1-a2-config-hash.md`. A3: 설정 객체 로그(I-3), A5~A7: 컨트롤러 모듈은 정적 imports(I-4), A6: 더미 예열(Y-2)
+- 2026-12-03: 1-1 F1(app-core 계약 교체, worktree 미커밋) 검사 — 🔴0 🟠2(O-1 사용 중 재발급 403 뒤 access 삭제 → 다음 메뉴 이동이 재발급 없이 /login(화면 2.8 위반·회귀), O-2 web이 `onActiveAcademyChanged` 미연결) 🟡3 ⚪5, 설계 확인 Z-1(활성 학원 변경 시 캐시 비움 여부). 이월 0-5 B R1-2·C1-1 I-1·I-2 해소. PR 782줄(docs 제외). **수정 필요, 재검사 1회.** 보고서 `docs/qa/reports/2026-12-03-1-1-f1-contracts.md`
+- 2026-12-03: F1 재검사 1 — O-1(403 때 access 유지 + `accessStale`, 다음 요청은 재발급부터)·O-2/Z-1(캐시 비움 + 세션 재조회)·Y-1·Y-3 해소, Y-2 일부(403·409·429 MSW는 F2), Retry-After F2 이동 무변화 확인. 새 ⚪2, 설계 확인 Z-2(학원 바뀐 재발급 뒤 원요청 재전송 — aid 기준 변경 요청이 다른 학원에 반영될 수 있음, 첫 aid 기준 변경 API 전에 결정). 968줄. **통과, 재검사 불필요.** 새 파일 refresh-recovery.test.tsx 미추적(커밋 때 add)
 - C1-2~C1-4 때 확인: Y-1~Y-3 반영, F1 병합 순서(selectable·MEMBERSHIP_INACTIVE 픽스처), 모바일 원장·강사 전용 상태 → L-S9 방어(/status)
 - PR C·1-1 때 확인: B-3 병합 후 병렬 test, R1-2(사용 중 재발급 거부 배너·토큰 정리), D-1~D-5 designer 확정 반영, B-14 실기기 읽힘, N-2 Web Locks 대기
 - PR B·C 검사 때 확인: 로딩 라이브 영역(B-3), IconButton 툴팁 기본값(B-6), turbo test:e2e·Playwright 계산 스타일 비교(B-1), 글꼴 CSS 크기 결정(B-8), expo-doctor(react-dom 선언)
@@ -89,6 +91,11 @@
 - **픽스처·시나리오 이름 대응 주석**: 픽스처 키(camelCase)와 `?mock=` 시나리오 이름(케밥)이 1:1이라는 주석이 실제와 맞는지 — tester가 그대로 씀(C1-1 Y-1)
 - **PR 재분할**: 승인 계획의 PR 표와 실제 나눔이 다르면 계획 문서 구현 기록이 있는지(memory에만 있는 경우 많음)
 
+- **토큰을 지우는 수정의 부작용**: "로그인 상태 = 메모리 토큰 있음" 판정(web `auth.isSignedIn`·`requireSession`)이 있으면 토큰 삭제가 곧 로그아웃처럼 동작한다 → 삭제 뒤 경로 이동을 탐침(F1 O-1)
+- **app-core 콜백 추가 PR**: 새 콜백(`onXxx`)을 만들고 앱(web·mobile-web)에서 연결했는지 `createApiClient` 호출부 grep — 연결 담당 PR이 계획 표에 없으면 빠진다(F1 O-2)
+
+- **재발급 뒤 원요청 재전송**: 재발급이 다른 학원(`activeAcademyId`)을 돌려줘도 원요청(특히 POST)을 새 토큰으로 다시 보내는지 — 학원 경계(F1 Z-2)
+
 ## 검사 방법 메모
 - **web 탐침 테스트(제품 폴더 밖)**: scratchpad에 `node_modules` → 저장소 루트 심볼릭 링크, vitest 설정을 scratchpad에 두고 `root`=scratchpad, `server.fs.allow`=[저장소, scratchpad], `setupFiles`=`apps/web/src/test/setup.ts`. 제품 파일 import는 절대 경로, `@academy/app-core/mocks`는 `packages/app-core/dist/mocks/index.js` 절대 경로(스크래치에서 workspace 이름 해석 안 됨). `--silent=false --reporter=verbose`로 console 확인. node 환경 탐침은 setupFiles 없는 별도 설정(web setup이 window 사용)
 - **브라우저 실측**: `apps/web`에서 `pnpm exec vite --mode mock --port 5191 --strictPort`(백그라운드) → `node <scratch>/x.mjs`에서 `<repo>/node_modules/playwright/index.mjs`의 chromium. 끝나면 `pkill -f "vite --mode mock --port 5191"`
@@ -112,6 +119,8 @@
 
 ## 작업 로그
 - 2026-12-03 1-1 A2: typecheck --force 12·lint --force 10·test --force 10/10(api 415) 통과, e2e·DB 미실행(PM 지시). 스크래치 tsc 빌드로 production 기동 실패 5종 exit 1·비밀값 0회, Express trust proxy 4값 XFF 실측, argon2 운영 파라미터 타이밍(verify 12~13ms, 첫 dummy 23ms). 통과
+- 2026-12-03 F1 재검사 1: build·typecheck --force 12·lint --force 10·test --force 순차 10/10(app-core 155, web 52)·Playwright 7/7. 스크래치 탐침 P1~P5(P1·P2 해소 확인, P3 거부 뒤 401 → L-S8, P4 동시 3개 재발급 1·원요청 0, P5 학원 바뀐 뒤 POST 재전송). 통과
+- 2026-12-03 1-1 F1: install(frozen)·build·typecheck --force 12·lint --force 10(mobile-web 기존 경고 1)·test --force 순차 10/10(app-core 164, web 50)·web Playwright 7/7. 스크래치 vitest 탐침 P1(403 → 이동 = /login)·P2(activeAcademyId 999 → 세션 재조회 0회), shared dist ZodError 토큰 노출 4종 0회. DB 명령 안 함
 - 2026-12-03 B5 재검사 1: typecheck 12·lint 10·test 10(api 338)·api e2e 68(1회, academy_test 7→7) 통과. 스크래치 빌드 탐침 18종(Map 키/값·Set·클래스·URL·Buffer·getter 카운터·최상위 getter·Proxy·cause getter·배열 getter·심볼) json·text 유출 0·던짐 0. 통과
 - 2026-12-03 0-5 B5: typecheck --force 12·lint --force 10·test --force 10(api 327, shared 141)·api e2e 68(1회, academy_test 7→7, 이전 0개와 다름) 통과. 스크래치 tsc 빌드(`--outDir`·`--tsBuildInfoFile` 스크래치)로 AppLogger 경계 실측, shared 사본으로 test/ type-aware lint 동작 실측, turbo `--dry=json`으로 env·캐시 확인. 통과
 - 2026-12-01 Drizzle PoC 리뷰: typecheck·lint·test(17)·test:e2e(17) 모두 통과. 정식 코드(database/db.module/transaction/test setup/compose) 큰 결함 없음. PR 전 3건(src/poc dist 포함, 요구사항 변경 혼합 커밋, engines >=22.12), 설계 이슈 D-1(PoC 코드·마이그레이션 main 병합 여부) D-2(교차 학원 참조) D-3(login_id 대소문자)

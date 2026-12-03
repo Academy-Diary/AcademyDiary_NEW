@@ -1,8 +1,9 @@
 /**
- * 세션 픽스처 (00-common 7.6 형태). MSW 개발 모드(`?mock=`)·테스트가 같은 값을 쓴다.
+ * 세션 픽스처 (shared `SessionResponseSchema`, 01-auth 3.4). MSW 개발 모드(`?mock=`)·테스트가 같은 값을 쓴다.
  * 이름·학원명은 프로토타입 예시(다온수학학원 등)를 따른다.
+ * `selectable`은 서버 계산(01-auth 2.6)을 손으로 적은 값이다: 소속 ACTIVE ∧ (학원 APPROVED ∨ 원장의 PENDING·REJECTED 학원).
  */
-import type { Session, SessionMembership } from '../../auth/contracts.js';
+import type { ActiveAcademy, SessionMembership, SessionResponse } from '@academy/shared';
 
 const daonChief: SessionMembership = {
   academyId: 3,
@@ -11,6 +12,7 @@ const daonChief: SessionMembership = {
   memberId: 45,
   role: 'CHIEF',
   memberStatus: 'ACTIVE',
+  selectable: true,
 };
 const byeolbitTeacher: SessionMembership = {
   academyId: 7,
@@ -19,6 +21,7 @@ const byeolbitTeacher: SessionMembership = {
   memberId: 81,
   role: 'TEACHER',
   memberStatus: 'ACTIVE',
+  selectable: true,
 };
 const hanbitTeacherPending: SessionMembership = {
   academyId: 9,
@@ -27,6 +30,7 @@ const hanbitTeacherPending: SessionMembership = {
   memberId: 93,
   role: 'TEACHER',
   memberStatus: 'PENDING',
+  selectable: false,
 };
 const saessakSuspended: SessionMembership = {
   academyId: 11,
@@ -35,16 +39,16 @@ const saessakSuspended: SessionMembership = {
   memberId: 102,
   role: 'TEACHER',
   memberStatus: 'ACTIVE',
+  selectable: false,
 };
 
 const APPLIED_AT = '2026-11-30T01:20:00.000Z';
 
-function active(
-  membership: SessionMembership,
-  extra: Partial<Session['activeAcademy'] & object> = {},
-): NonNullable<Session['activeAcademy']> {
+/** 활성 학원 — `selectable`은 목록(`memberships[]`)에만 있다 */
+function active(membership: SessionMembership, extra: Partial<ActiveAcademy> = {}): ActiveAcademy {
+  const { selectable: _selectable, ...fields } = membership;
   return {
-    ...membership,
+    ...fields,
     rejectReason: null,
     appliedAt: APPLIED_AT,
     reappliedAt: null,
@@ -75,11 +79,11 @@ const adminUser = {
   systemRole: 'ADMIN',
 } as const;
 
-function webSession(partial: Omit<Session, 'product'>): Session {
+function webSession(partial: Omit<SessionResponse, 'product'>): SessionResponse {
   return { product: 'WEB', ...partial };
 }
 
-/** 웹 세션 픽스처 — 키는 `?mock=` 시나리오 이름과 같다 */
+/** 웹 세션 픽스처 — 개발 서버 `?mock=` 이름은 `webScenarios`(scenarios.ts)의 키를 쓴다 */
 export const webSessions = {
   /** 원장, 소속 1개 */
   chiefReady: webSession({
@@ -148,7 +152,7 @@ export const webSessions = {
     user: chiefUser,
     state: 'ACADEMY_SUSPENDED',
     activeAcademy: active({ ...daonChief, academyStatus: 'SUSPENDED' }),
-    memberships: [{ ...daonChief, academyStatus: 'SUSPENDED' }],
+    memberships: [{ ...daonChief, academyStatus: 'SUSPENDED', selectable: false }],
   }),
   /** 강사, 소속 승인 대기 (L-S5b, 다른 소속 없음) */
   teacherPending: webSession({
@@ -178,6 +182,23 @@ export const webSessions = {
     activeAcademy: active(saessakSuspended),
     memberships: [saessakSuspended],
   }),
+  /**
+   * 강사, 사용 중 소속 해제 (L-S6d — 학원명 있음). 해제된 학원은 `memberships`에 없다(01-auth 2.6).
+   * 다른 소속은 정지 학원뿐(`selectable = false`) → [다른 학원 선택] 없음(01-auth 화면 8.4 D-2)
+   */
+  teacherInactive: webSession({
+    user: teacherUser,
+    state: 'MEMBERSHIP_INACTIVE',
+    activeAcademy: active({ ...byeolbitTeacher, memberStatus: 'LEFT' }),
+    memberships: [saessakSuspended],
+  }),
+  /** 소속 해제 방어 경우: `activeAcademy = null`(01-auth 3.4 — 학원명 없는 문장). 선택 가능한 다른 소속 있음 */
+  membershipInactiveNull: webSession({
+    user: teacherUser,
+    state: 'MEMBERSHIP_INACTIVE',
+    activeAcademy: null,
+    memberships: [byeolbitTeacher],
+  }),
   /** 웹에서 쓸 소속 없음 (L-S9) */
   noAcademy: webSession({
     user: { ...teacherUser, name: '정민재', loginId: 'parent_jung' },
@@ -194,6 +215,6 @@ export const webSessions = {
     activeAcademy: active(daonChief),
     memberships: [daonChief],
   }),
-} satisfies Record<string, Session>;
+} satisfies Record<string, SessionResponse>;
 
 export type WebSessionFixture = keyof typeof webSessions;

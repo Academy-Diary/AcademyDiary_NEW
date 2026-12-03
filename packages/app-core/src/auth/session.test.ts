@@ -2,7 +2,13 @@
 import { describe, expect, it } from 'vitest';
 
 import { mobileSessions } from '../mocks/fixtures/mobile-session.js';
-import { canEnterMobileAcademy, isMobileRole, mobileMemberships } from './session.js';
+import { webSessions } from '../mocks/fixtures/session.js';
+import {
+  canEnterMobileAcademy,
+  canEnterWebAcademy,
+  isMobileRole,
+  mobileMemberships,
+} from './session.js';
 
 describe('모바일 세션 판정', () => {
   it('학부모·학생만 모바일 역할', () => {
@@ -26,6 +32,13 @@ describe('모바일 세션 판정', () => {
     expect(canEnterMobileAcademy(mobileSessions.mobileWrongRole)).toBe(false);
     // 운영자 + 소속 없음 → 모바일에는 운영자 영역이 없다(L-S9)
     expect(canEnterMobileAcademy(mobileSessions.admin)).toBe(false);
+  });
+
+  it('소속 해제(MEMBERSHIP_INACTIVE)는 학원명 유무와 관계없이 웹·모바일 모두 들어가지 않는다', () => {
+    expect(canEnterMobileAcademy(mobileSessions.parentInactive)).toBe(false);
+    expect(canEnterMobileAcademy(mobileSessions.membershipInactiveNull)).toBe(false);
+    expect(canEnterWebAcademy(webSessions.teacherInactive)).toBe(false);
+    expect(canEnterWebAcademy(webSessions.membershipInactiveNull)).toBe(false);
   });
 
   it('전환 목록은 모바일 역할 + 반려(REJECTED)·해제(LEFT) 아닌 소속만', () => {

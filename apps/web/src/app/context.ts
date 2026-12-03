@@ -2,6 +2,8 @@
  * 앱 전역 객체 조립: API 클라이언트(쿠키 재발급) + QueryClient + 라우터.
  * - 사용 중 로그인을 잃으면: 캐시 비움 → 로그인 화면(사용 중이었으면 L-S8 배너)
  * - 403 학원 상태 코드: 세션을 다시 받아 라우터를 다시 검사 → 전체 화면 상태(/status)
+ * - 재발급이 다른 활성 학원을 돌려줌(01-auth 3.2): 학원 전환처럼 쿼리 캐시를 비우고 세션을 다시 받아 다시 검사
+ *   (옛 학원 데이터가 새 학원 화면에 보이지 않게 — 계획 3.2 학원 경계, PM 결정 Z-1)
  */
 import {
   cookieTransport,
@@ -10,8 +12,8 @@ import {
   queryKeys,
   sessionQueryOptions,
   type ApiClient,
-  type Session,
 } from '@academy/app-core';
+import type { SessionResponse } from '@academy/shared';
 import type { QueryClient } from '@tanstack/react-query';
 
 import { createAppRouter, type AppRouter } from '../router.tsx';
@@ -42,7 +44,8 @@ export function createAppContext(options: AppContextOptions = {}): AppContext {
     baseUrl: options.baseUrl,
     transport: cookieTransport,
     getActiveAcademyId: () =>
-      queryClient.getQueryData<Session>(queryKeys.session())?.activeAcademy?.academyId ?? null,
+      queryClient.getQueryData<SessionResponse>(queryKeys.session())?.activeAcademy?.academyId ??
+      null,
     onSessionExpired: ({ showExpiredBanner }) => {
       queryClient.clear();
       void router?.navigate({
@@ -52,6 +55,10 @@ export function createAppContext(options: AppContextOptions = {}): AppContext {
       });
     },
     onAcademyStateError: () => {
+      void refetchSessionOnce();
+    },
+    onActiveAcademyChanged: () => {
+      queryClient.clear();
       void refetchSessionOnce();
     },
   });

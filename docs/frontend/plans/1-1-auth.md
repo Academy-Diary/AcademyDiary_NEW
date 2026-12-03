@@ -125,14 +125,14 @@
 
 | PR | 브랜치(안) | 내용 | 선행 | 예상 줄 수 | 생성물(별도) |
 |---|---|---|---|---|---|
-| **F1** app-core 계약 교체 | `feat/1-1-f1-contracts` | 임시 contracts 삭제 → shared 스키마, `MEMBERSHIP_INACTIVE`·`selectable`·판별 유니온, 재발급 보강 ①~④(3.4), MSW 픽스처 갱신, web이 쓰던 타입 import 경로 교체, web Vite `xfwd` | **backend A1** | 소스 ~300 + 테스트 ~350 = **~650** | — |
-| **F2** app-core 인증 동작 | `feat/1-1-f2-auth-core` | `login`·`switchAcademy`·`logout` 함수, `resolveEntry`, 목록 정렬·배지·D-2 조건, 429 문장, 조사 함수 이동, MSW 핸들러·시나리오(1.1 표) | F1 | 소스 ~400 + 테스트 ~450 = **~850** | — |
+| **F1** app-core 계약 교체 | `feat/1-1-f1-contracts` | 임시 contracts 삭제 → shared 스키마, `MEMBERSHIP_INACTIVE`·`selectable`·판별 유니온, 재발급 보강 ①~③(3.4 — ④ `Retry-After`는 F2로 옮김, PM 결정 2026-12-03), MSW 픽스처 갱신, web이 쓰던 타입 import 경로 교체, web Vite `xfwd` | **backend A1** | 소스 ~300 + 테스트 ~350 = **~650** | — |
+| **F2** app-core 인증 동작 | `feat/1-1-f2-auth-core` | `login`·`switchAcademy`·`logout` 함수, `resolveEntry`, 목록 정렬·배지·D-2 조건, 재발급 보강 ④ `Retry-After` 읽기(`ApiError.retryAfterSeconds` — F1에서 옮겨 옴, 1,000줄 규칙 PM 결정 2026-12-03), 429 문장, 조사 함수 이동, MSW 핸들러·시나리오(1.1 표) | F1 | 소스 ~400 + 테스트 ~450 = **~850** | — |
 | **U1** ui 폼·대화상자 | `feat/1-1-u1-ui-form` | `TextField`·`PasswordField`·`Dialog` + CSS Modules + 테스트(라벨 연결·에러 읽힘·보기 토글 포커스 유지·Caps Lock·Esc·포커스 가두기) | 없음(F1과 병렬) | 소스 ~380 + 테스트 ~300 = **~680** | — |
-| **W1** 웹 로그인·시작 | `feat/1-1-w1-login` | AU-W1, `/login` 판정 이동, AU-C1, 2.5 요청 제한 화면, F-1 복귀, `react-hook-form`·`@hookform/resolvers` 설치(catalog), 통합 테스트·Playwright(로그인 성공·실패·429) | F2, U1 | 소스 ~420 + 테스트 ~420 = **~840** | lockfile, routeTree.gen(소폭) |
+| **W1** 웹 로그인·시작 | `feat/1-1-w1-login` | AU-W1(아이디·비밀번호 칸 `maxLength` 30/128, 길이 초과 문구는 shared 상수 — 사용자 결정 2026-12-03), `/login` 판정 이동, AU-C1, 2.5 요청 제한 화면, F-1 복귀, `react-hook-form`·`@hookform/resolvers` 설치(catalog), 통합 테스트·Playwright(로그인 성공·실패·429) | F2, U1 | 소스 ~420 + 테스트 ~420 = **~840** | lockfile, routeTree.gen(소폭) |
 | **W2** 웹 학원 전환 | `feat/1-1-w2-switch` | L-W2 실행(4.3), AU-W4 모달(4.4), 전환 뒤 캐시 비움·토스트·h1 포커스 | W1 | 소스 ~380 + 테스트 ~380 = **~760** | — |
 | **W3** 웹 로그아웃·상태 보완 | `feat/1-1-w3-logout-status` | 로그아웃(6장), 내 계정 메뉴 머리 줄, L-S6d, D-2·D-3·D-4·D-5, 8.1 계정 표시, CSRF 거부 배너(2.8), 사용 중 429 | W2 | 소스 ~430 + 테스트 ~420 = **~850** | routeTree.gen(소폭) |
 | **M1** 셸 BODY·저장소·시작 | `feat/1-1-m1-shell-auth` | bridge 앱 버전 요청(Q6)·secureStore 키 허용 목록(P-1), 셸 handlers·스플래시 유지(Q5), mobile-web 저장소 어댑터·전송 방식 선택·시작 흐름·`xfwd`, 셸 탭 바 숨김(F-2) 연결 | C3, F2 | 소스 ~350 + 테스트 ~300 = **~650** | lockfile(셸 `expo install` 시) |
-| **M2** 모바일 로그인 | `feat/1-1-m2-login` | AU-M1, AU-C1(스플래시와 같은 모양), 로그인 뒤 저장 실패 처리(F-3), 키보드 스크롤 | M1, U1 | 소스 ~380 + 테스트 ~380 = **~760** | lockfile(RHF — W1과 같은 catalog) |
+| **M2** 모바일 로그인 | `feat/1-1-m2-login` | AU-M1(칸 `maxLength` 30/128·길이 초과 문구 shared 상수 — W1과 같음, 사용자 결정 2026-12-03), AU-C1(스플래시와 같은 모양), 로그인 뒤 저장 실패 처리(F-3), 키보드 스크롤 | M1, U1 | 소스 ~380 + 테스트 ~380 = **~760** | lockfile(RHF — W1과 같은 catalog) |
 | **M3** 모바일 전환·상태 보완 | `feat/1-1-m3-switch-status` | L-M3 실행(5.3), 상태 화면의 [다른 학원 선택] = 시트, L-S6d·D-2·D-3·8.1(모바일), `app.resumed` 재조회(8.1) | M2, C2 | 소스 ~400 + 테스트 ~400 = **~800** | — |
 | **M4** 내 정보·로그아웃 | `feat/1-1-m4-me-logout` | AU-M4, AU-M5(U1 `Dialog`), 셸·셸 밖 로그아웃(6장), 탭 기억 초기화, 앱 버전 줄 | M3 | 소스 ~300 + 테스트 ~300 = **~600** | — |
 
@@ -277,3 +277,5 @@ C1 ─▶ C2 ─▶ C3 ────────────────┴─▶
 |---|---|
 | 2026-12-03 | 초안 |
 | 2026-12-03 | ② 승인 결정 기록(9.2), backend 계획 PR 이름(A1·A6·A7·D1·D2)으로 0·4·5·8장 의존 표기 맞춤 |
+| 2026-12-03 | 구현 기록(F1 fix2): 1,000줄 규칙으로 재발급 보강 ④ `Retry-After`를 F2로 옮김(PM 결정 A) |
+| 2026-12-03 | 구현 기록(F1): Q4 저장 실패 처리를 F1에서 함(app-core `onRefreshTokenSaveError` — 앱이 로그). 웹 `MEMBERSHIP_INACTIVE` 화면(L-S6d)은 W3 범위라 F1은 픽스처·시나리오만. W1·M2 행에 로그인 칸 `maxLength` 결정 기록 |
