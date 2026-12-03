@@ -11,7 +11,13 @@
 - 로컬 DB: 컨테이너 `academy-diary-mariadb-1` 실행 중(127.0.0.1:3307). `academy_dev`·`academy_test` **비어 있음**(테이블 0, compose 초기화와 같은 상태), `academy_poc_scratch` 삭제·권한 회수
 - **Phase 0~1 초기 스키마 제안서 승인됨 (2026-12-02, U1~U13 모두 추천안)** — `docs/dba/changes/2026-12-01-phase1-initial-schema.md` (11.1 결정 기록). 스키마 TS·마이그레이션·DB 변경 아직 없음
 - **QA M1 해소 (2026-12-02, 브랜치 `feat/0-5-b2-db`, 미커밋)** — `drizzle.config.ts`가 `isMissingDatabaseConfigError`일 때만 빈 URL, 나머지(DB_NAME 형식 등)는 재throw. 연결 콜레이션 판단 주석 추가
-- 다음: backend shared ENUM 6개 + 1-1 인증 설계 승인 → 최신 main 위에서 ① `0000_account_core` generate. 이후 ②~⑤는 1-2·1-3·1-4·1-6 승인 때마다
+- **① `0000_account_core` generate·검토 완료, 미적용 (2026-12-03, 브랜치 `feat/1-1-d1-account-core`, 미커밋)** — 기록 `docs/dba/changes/2026-12-03-0000-account-core.md`
+  - 스키마 `schema/account.ts`(user·academy·family·academy_member), `schema/auth.ts`(auth_session·refresh_token), `schema.spec.ts`(규칙 검사 9건)
+  - `drizzle/0000_account_core.sql` + meta (`when` 1796259589973). 재generate 무변경, check 정상
+  - **academy_test 적용 완료(2026-12-03, PM 지시)**: 4.3 확인 통과, 제약 거부 실측 R1~R19·Y3 전부 기대대로(기록 4.4, 트랜잭션 ROLLBACK). **academy_dev 미적용 — PR 병합 직후 덤프 후 적용(사용자 결정)**
+  - Q-D1-1 결과: FK 자동 인덱스는 뒤이은 CREATE INDEX(같은 앞부분 열) 때 **제거됨** → 중복 없음, SQL 순서 조정·재적용 안 함
+  - 되돌리기 SQL `DROP FOREIGN KEY IF EXISTS`(agy Low), Y-3 만료 세션 픽스처 주의를 `auth.ts` 주석·기록 4.4에. Y-1 e2e 테스트는 `apps/api/test/`가 DBA 범위 밖 → tester에 표 이관 권고
+- 다음: PM 지시 시 ① 적용(test → 덤프 → dev), 이후 D2 시드. ②~⑤는 1-2·1-3·1-4·1-6 승인 때마다
 - 0-3 공통 API 규칙 `docs/backend/api/00-common.md` 승인됨, main 병합(PR #5)
 
 ## 결정 사항 (승인됨)
@@ -27,6 +33,11 @@
 
 - (2026-12-02 승인, 초기 스키마 U1~U13) 기능 단위 마이그레이션 5개, 학원 경계 = academy_id가 원래 있으면 복합 FK·없으면 서비스 검증+404 테스트, phone UNIQUE 없음, 가입 시 이메일 인증 없음·재설정 6자리 코드 HMAC, password_must_change, 감사 이력은 1-6, billing_mode는 Phase 5·academy_checkin_enabled는 Phase 3, academy_review_history, notification.type VARCHAR, 알림 보관 1년, 약관·동의 기록은 1-4 때 스키마 추가(요구사항 반영됨), 시드 경로 `apps/api/src/db/seed/**` DBA 범위(CLAUDE.md 반영됨)
 - (2026-12-02 승인) 소프트 삭제 없음, ON DELETE 기본 RESTRICT·CASCADE는 auth_session/refresh_token/email_token/device_token, 식별자 정규화(login_id·email 소문자, 코드류 대문자)+bin+CHECK, 연결 SET NAMES uca1400(Q-9), notification.academy_id NULL
+
+- (2026-12-03 PM 결정, D1) Q-D1-1 A(academy_test 적용 때 중복 인덱스 확인 후 필요 시 dev 적용 전 SQL 순서 조정 → 실측 결과 불필요), Q-D1-2 `schema.spec.ts` PR 포함, Q-D1-3 `refresh_token.used_at` 초 단위 유지 동의(backend 전달됨)
+- (2026-12-03 DBA 의견) api lint 범위에 `drizzle.config.ts` 포함(B5 Q4) 동의 — 단 tsx CJS 로더로 읽히므로 `import.meta.dirname` 강제·`./src/db/env.js` import를 바꾸는 규칙은 이 파일만 예외
+
+- (2026-12-03 사용자 결정, D1) academy_dev 적용은 **PR 병합 직후**(덤프 먼저, 기록 4.2), 제약 실측 22건(기록 4.4)의 e2e 이전은 **tester 담당**
 
 ## DBA 제안 (미승인)
 - 변경 제안 A(`bill_item` 중복 차감, 생성 컬럼 UNIQUE — D10에서 구현 가능 확인). 변경 제안 B는 초기 스키마로 대체·승인됨
@@ -53,6 +64,9 @@
 - (2026-12-02) **`drizzle-kit check`도 `drizzle/meta/_journal.json`(entries [])을 만든다** (generate뿐 아니라) → 실행 후 지울 것. 마이그레이션 폴더가 없으면 `migrate`는 "applying migrations..." 후 메시지 없이 exit 1, DB 변화 없음(academy_test 테이블 0 유지)
 - (2026-12-02) drizzle 마이그레이터는 대기 마이그레이션이 없어도 `CREATE TABLE IF NOT EXISTS __drizzle_migrations`를 먼저 실행한다(dialect.js) → 저널만 있고 항목 0이면 이력 테이블이 생긴다. globalSetup의 "적용할 것 없으면 건너뜀"이 이를 막는다
 - (2026-12-02) 연결 콜레이션(migrate·globalSetup은 SET NAMES 없음 → `utf8mb4_unicode_ci`): CREATE TABLE의 기본 콜레이션은 DB 기본(uca1400)을 따름, `컬럼 = '리터럴'`은 컬럼 콜레이션 우선(bin 값 vs 리터럴 비교가 대소문자 구분됨 실측). 영향은 리터럴끼리 비교·VIEW/TRIGGER/프로시저(생성 시 연결 콜레이션 저장)뿐 → 현재 조치 불필요, 그런 SQL은 COLLATE 명시
+- (2026-12-03) user↔academy 순환 FK: 같은 파일에 두고 설정 콜백 반환 타입을 `MySqlTableExtraConfigValue[]`로 명시해야 TS7022가 안 남. drizzle-kit은 CREATE TABLE 전부 → FK ALTER → CREATE INDEX 순으로 생성. PK는 `CONSTRAINT \`<테이블>_id\` PRIMARY KEY`(MariaDB는 이름 무시)
+- (2026-12-03) `uniqueConstraint.getName()` 타입이 `string | undefined`
+- (2026-12-03 academy_test 실측) FK ALTER가 먼저 만든 자동 인덱스(fk_ 이름)는 같은 앞부분 열의 CREATE INDEX가 생기면 InnoDB가 제거한다 → drizzle 생성 순서(FK → INDEX) 그대로 둬도 중복 없음. SHOW CREATE TABLE은 ON DELETE RESTRICT(기본)를 표시하지 않음. CHECK의 `테이블`.`컬럼` 한정자는 저장 시 제거됨
 - (이전 확인) innodb_snapshot_isolation 기본 ON(11.8), #6533은 MySQL 8만, MariaDB LTS 지원 기간
 
 ## 미해결 질문
@@ -75,3 +89,6 @@
 - 2026-12-02: Phase 0~1 초기 스키마 제안서 작성(11테이블, 분할 5개, ERD v1.1 변경안 25건, 질문 U1~U13). 로컬 DB는 SELECT·SET 세션 변수로 콜레이션·CHECK 식만 실측(테이블 0 유지)
 - 2026-12-02: U1~U13 결정(모두 추천안) 반영 — 제안서 승인됨·결정 기록 11.1, erd.md v1.1 갱신(공통 규칙·1장·5장·미결·변경 이력)
 - 2026-12-02: QA M1 수정(drizzle.config는 접속 정보 없음 오류만 빈 URL, 나머지 재throw). check·migrate 실측(check도 _journal.json 생성 → 삭제), academy_test 상태 변화 없음. 연결 콜레이션 unicode_ci가 DDL에 영향 없음 판단(세션 SELECT로 확인). 전체 typecheck·lint·test 통과
+- 2026-12-03: ① `0000_account_core` 스키마 6테이블·규칙 테스트 작성, generate·SQL 검토(제약 34개 이름·bin 5열·CHECK 13·순환 FK 순서 OK), 적용 계획·되돌리는 SQL 기록. migrate는 PM 지시로 보류. 전체 typecheck·lint·test 통과
+- 2026-12-03: (PM 지시) ① academy_test 적용·4.3 확인·제약 거부 실측 22건 통과, 중복 인덱스 없음(Q-D1-1 조치 불필요). 되돌리기 SQL IF EXISTS, Y-3 주석. academy_dev 미적용
+- 2026-12-03: (QA N-5) 이 브랜치 test:e2e 1회 — globalSetup 이력 1→1(no-op), 68 tests 통과. academy_dev 미접촉
