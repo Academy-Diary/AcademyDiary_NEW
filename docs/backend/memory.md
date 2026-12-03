@@ -15,6 +15,7 @@
 - **B2 구현 완료(미커밋, 브랜치 `feat/0-5-b2-db`, main b66c44b 기준)**: Q-9 `SESSION_SETTINGS_SQL`(`SET NAMES utf8mb4 COLLATE utf8mb4_uca1400_ai_ci, time_zone = ?`, `applySessionTimeZone`→`applySessionSettings`), Q-7 `POOL_DEFAULTS`(connectionLimit 10·maxIdle 2·queueLimit 100·connectTimeout 10s·idleTimeout 60s·keepAlive 10s·multipleStatements false, `buildPoolOptions`) + `verifyConnection`/`connectDatabase`(기동 시 `SELECT 1`, 실패 시 풀 닫고 `DatabaseConnectionError`(errno·code만, cause 없음) → Nest 종료 코드 1), M1 `MissingDatabaseConfigError`·`isMissingDatabaseConfigError`·`DB_CONFIG_MISSING`(env.ts), N5 `src/load-env.ts`(main.ts 첫 import). DBA의 `drizzle.config.ts` M1 수정 대기
 - **B3 구현 완료(미커밋, 브랜치 `feat/0-5-b3-http`, main 5d5210a 기준)**: `src/app.setup.ts`(`configureApp`: app.use 요청 컨텍스트→no-store→JSON 전용 검사, `/api/v1` 접두사(health 제외), 전역 `AllExceptionsFilter`·`AppValidationPipe`·`StandardSchemaSerializerInterceptor` / `initApp`: init 뒤 접두사 밖 404 평면 처리기), `src/common/{request-context,logging,errors,validation,http}/**`, `main.ts`(AppLogger·configureApp·initApp, CORS는 configureApp 뒤 — B4에서 이동), `db/database.ts` 세션 SET에 `max_statement_time = 10`, shared `positiveIntParam` R1-1(`'0'`·`'-1'` 문자열도 too_small), api `zod: catalog:` 추가(테스트 컨트롤러·spec용). e2e `test/support/test-app.ts`(createTestApp·captureOutput·TestController), `test/common-infra.e2e-spec.ts`. 단위 254·shared 141·e2e 51 통과
 - **B4 구현 완료(미커밋, 브랜치 `feat/0-5-b4-security`, main 203f8d6 기준)**: `src/config/app-config.ts`(Zod `loadAppConfig`: PORT·CORS_ORIGINS·LOG_FORMAT·NODE_ENV, 빈 값=기본값, 출처 정규화·중복 제거, `AppConfigError`는 변수 이름·규칙만), `configureApp(app, { corsOrigins })`(요청 컨텍스트→no-store→보안 훅(헤더→CSRF)→CORS(허용·노출 헤더)→JSON 전용), `@nestjs/throttler` 6.8.0 + `common/throttling/app-throttler.ts`(`AppThrottlerGuard`, 기본 throttler 수치 없음=@Throttle 필수, setHeaders:false, Retry-After 직접), `main.ts`는 AppConfig 사용, `resolveLogFormat` 삭제, `.env.example` 갱신, `test/security.e2e-spec.ts`. 단위 292·e2e 68 통과. **리뷰 반영(2026-12-03)**: production에서 `CORS_ORIGINS` 비면 기동 실패, `normalizeOrigin` `@`·포트 0 거부, `normalizeOriginList`(원래 위치 번호) 공용, `configureApp`이 `resolveCorsOrigins`로 재검증·정규화(CORS·CSRF 같은 목록), PORT `^[0-9]{1,5}$`+`.int({error})`, e2e W3 이름 정리, `src/app.setup.spec.ts` 신설. 단위 308·e2e 68 통과
+- **B5 구현 완료(미커밋, 브랜치 `chore/0-5-b5`, main 4783621 기준)**: turbo `test:e2e`(루트 cache false, env 통과 목록은 `apps/api/turbo.json`) + 루트 `pnpm test:e2e`, `test/setup/unit-env.ts`(Q-12: `DATABASE_URL`·`TEST_DATABASE_URL` → `127.0.0.1:1`), lint 범위(api `vitest.config*.ts`, shared lint 신설 + `.oxlintrc.json`·oxlint devDeps), `test/support/route-metadata.ts` + `test/route-metadata.spec.ts`(schema·`@Throttle` 메타데이터 검사, AppModule 트리 + TestController, 허용 목록), `AppLogger` 중첩 Error 재귀 정리(`redactNestedErrors` 깊이 5·순환 표식, 메시지 Error 요약은 `error` 키가 차 있으면 `messageError`), e2e `createTestApp` 통일(app·db e2e, fail fast 테스트만 모듈 컴파일), `docs/backend/conventions.md`(초안). 단위 327·shared 141, e2e 68 ×2회 + 루트 `pnpm test:e2e` 1회(api 68·web Playwright 7) 통과(PM 지시 후 실행)
 - main `9e45d3f` 기준: DBA Phase 0~1 스키마 제안서 승인(2026-12-02), ERD v1.1. 스키마 TS·마이그레이션은 아직 없음(① account_core는 1-1 설계 승인 후)
 
 - **1-1 인증 설계 초안 (2026-12-03, 브랜치 `feat/1-1-auth-design`, herdr 워크트리, 미커밋)**: `docs/backend/api/01-auth.md`(엔드포인트 5개·가드·세션 state·전환 규칙·요청 제한·형식 규칙·AppConfig·00-common 변경 제안 C1~C15·사용자 질문 Q1~Q12·designer 확인 D1~D14), `docs/backend/decisions/auth.md`(추천: jose 직접 + Node 내장 argon2id, `@nestjs/authentication` 0.1.8 미채택 — 동시 재발급 = family 폐기, 단일 refresh ttl + 절대 만료). 코드·00-common 변경 없음. 사용자 ① 설계 승인 대기
@@ -74,7 +75,7 @@
 - [x] B1 QA·agy 리뷰 반영(2026-12-02): B-2~B-6, agy 2·4·5·6·7, D-2(00-common 동기화 + 20장 변경 이력), D-3 → 00-common 18.1(1-1 이월)
 - [x] D-1 = A(2026-12-02): `positiveIntParam` 헬퍼(십진수 숫자열 `^[1-9][0-9]*$` / 양의 안전 정수 number만, issue 1개, 형식 invalid_format·타입 invalid_type·범위 too_small/too_big). B3: 빈 문자열·null은 원본 값 기준 REQUIRED
 - [ ] N-3(연도 1000 미만 통과, MariaDB DATE 하한 1000-01-01): 기능별 범위 검증으로 처리(1-4 생년월일 등)
-- [ ] B5: shared lint 스크립트(oxlint) 추가
+- [x] B5: shared lint 스크립트(oxlint) 추가 (2026-12-03)
 - [x] B3: optional 필드 빈 문자열 → INVALID_FORMAT (칸을 지운 입력으로 재검증해 필수/선택 판정)
 - [ ] B1 후속: DBA ENUM 6개 검토, frontend에 export 목록 전달. 🔎 #3(Zod issue·precision -1)·#6(zod 사본 1개, `node_modules/zod` 4.6.7만) B1에서 확인 — frontend zod 추가 후 #6 재확인
 - [x] B2(DB 기반) 구현 (2026-12-02) — DBA `drizzle.config.ts` M1 수정은 같은 브랜치에서 DBA가
@@ -82,18 +83,23 @@
 - [x] B3(QA B2-4): 풀 문구 3종(`Queue limit reached.`·`Pool is closed.`·`Can't add new command when connection is in closed state`) → 503, mysql2 소스 문구 고정 테스트. (`DatabaseConnectionError` reason 표시는 미착수)
 - [x] B3 사용자 결정(2026-12-02, 모두 추천안): 1969·1205 → 503, 임시 문구 3개(1-1 인증 설계 때 designer 확정), 본문 없음·객체 전체 검사 field `''`(폼 상단 배너), api `configureApp`에서 `z.config(z.locales.ko())`, api zod 의존성 B3에 둠. 00-common 5.1~5.5·변경 이력 반영
 - [x] (B4 완료) B4 메모: CORS는 B3 리뷰 반영으로 이미 `configureApp({ cors })` 안(요청 컨텍스트·no-store 뒤, JSON 전용 검사 앞) — 보안 훅·AppConfig 추가 시 이 순서 유지. `X-Powered-By`는 useSecurityHeaders로 제거, CSRF 판별은 필터에 이미 있음(e2e 실측만). `CORS_ORIGINS` 빈 값·공백 trim은 AppConfig에서
-- [ ] B5 conventions 메모(B3 리뷰): ① 요청 스키마에서 경로를 바꾸는 transform·pipe 금지, refine·transform 부작용(DB 조회 등) 금지(필수/선택 재검증으로 최대 50회 더 실행됨) ② `strictObject`를 쓰면 `unrecognized_keys` 문구 지정(기본 문구에 입력 키 이름) ③ shared 스키마 `error`에 입력값을 쓰는 함수형 문구 금지(직렬화 실패 메시지가 로그에 남음) ④ api `zod`를 dependencies로 둘지(지금은 spec·test만 import, 1-1부터 src 사용 예정) ⑤ 로그 params에 Error를 중첩해 넣지 않는다(AppLogger는 메시지·params 최상위 Error만 요약 — QA R1-C), 오류는 `summarizeErrorForLog()`를 거쳐 넣는다
+- [x] (B5 conventions.md 1.2~1.6·2.3·6장에 반영 2026-12-03) B5 conventions 메모(B3 리뷰): ① 요청 스키마에서 경로를 바꾸는 transform·pipe 금지, refine·transform 부작용(DB 조회 등) 금지(필수/선택 재검증으로 최대 50회 더 실행됨) ② `strictObject`를 쓰면 `unrecognized_keys` 문구 지정(기본 문구에 입력 키 이름) ③ shared 스키마 `error`에 입력값을 쓰는 함수형 문구 금지(직렬화 실패 메시지가 로그에 남음) ④ api `zod`를 dependencies로 둘지(지금은 spec·test만 import, 1-1부터 src 사용 예정) ⑤ 로그 params에 Error를 중첩해 넣지 않는다(AppLogger는 메시지·params 최상위 Error만 요약 — QA R1-C), 오류는 `summarizeErrorForLog()`를 거쳐 넣는다
 - [x] globalSetup·drizzle-kit migrate 연결 SET NAMES 없음 — DBA 판단: DDL 영향 없음(VIEW·TRIGGER 등은 COLLATE 명시), drizzle.config 주석에 기록
 - [x] 풀 수치 확정(사용자 승인 2026-12-02): connectionLimit 10·queueLimit 100·connectTimeout 10s·maxIdle 2·idleTimeout 60s·keepAlive 10s·multipleStatements false — 바꾸지 않는다. `buildPoolOptions`는 maxIdle < connectionLimit 강제(기본 min(2, limit-1), QA R1-2). mysql2 정리 타이머는 1초 고정 주기
 - [ ] 메모(QA R1-6): 세션 설정 실패 기록(`lastSessionSettingsError` WeakMap)은 풀 수명 동안 남는다 → `verifyConnection`을 헬스 체크 등에 재사용하면 다른 원인도 `SESSION_SETTINGS`로 표시될 수 있으니 기록 초기화·시각 비교 필요
 - [ ] 메모(QA R1-4): 실서버(원격 DB·TLS) 이전 시 URL `?ssl=`는 거부됨 → 앱은 `buildPoolOptions`에 `ssl` 옵션, drizzle-kit은 `dbCredentials`를 URL 대신 host/user/password/database/ssl 객체로(DBA 소유)
 - 참고: `packages/shared/dist/index.cjs`는 11-30자 오래된 산출물(git 무시, exports가 가리키지 않음) — 정리 여부 PM 판단
 - [x] B4 계획 편차 사용자 결정(2026-12-03): ① 수치 없는 default throttler 승인, ②③⑤ 유지, ④ AppConfig DI는 1-1 첫 소비자 때 등록(nodeEnv는 그때까지 검증·production CORS 필수 판정만)
-- [ ] B5(B4 리뷰 이월, 계획 5장 B5 행·4.5 표에 기록): agy B4 #2 `AppLogger` 중첩 Error 재귀 정리(+`params.error` 덮어쓰기), QA B4 Y3 `@Throttle` 메타데이터 검사
+- [x] (B5 반영 2026-12-03) B5(B4 리뷰 이월, 계획 5장 B5 행·4.5 표에 기록): agy B4 #2 `AppLogger` 중첩 Error 재귀 정리(+`params.error` 덮어쓰기), QA B4 Y3 `@Throttle` 메타데이터 검사
 - [ ] 1-1 (B4 리뷰 이월): QA S-1 개발 중 Vite 프록시로 모든 요청이 127.0.0.1 → IP 기준 제한이 한 버킷(개발 완화 방법 제안 → 사용자 결정, `trust proxy`는 X-Forwarded-For 위조 주의) / QA W7 로그인 "실패만 세기"·한 경로 키 2종(아이디·IP) — 이름 붙은 throttler 추가(모든 가드 경로가 그 이름 수치도 지정) 또는 실패 카운터 직접 구현 / QA W2 보안 헤더 `Cross-Origin-Resource-Policy: same-origin` — 파일 제공(공지 첨부·프로필 이미지) 설계 때 경로별 `cross-origin` 필요 여부
 - [x] 1-1 메모: 실패 횟수 제한 → 01-auth 6.2 직접 카운터(`LoginFailureLimiter`, throttler 저장소에 확인·초기화 API 없음 실측), SessionResponse·형식 규칙 → 01-auth 3.4·7장
 - [x] QA Q-1(B3): 예외 필터 + `summarizeErrorForLog`, 1062 회귀 e2e(로그 전체 검사). Q-14는 B5
-- [ ] 코딩 규칙 문서화, turbo에 `test:e2e`(DB 필요) 분리, e2e 격리(TRUNCATE) 검토
+- [x] 코딩 규칙 문서화(conventions.md 초안), turbo `test:e2e` 분리 — B5 (2026-12-03)
+- [ ] e2e 격리(TRUNCATE) 검토 — ① 적용 PR에서
+- [x] B5 결정(PM 2026-12-03): Q1 e2e 실행 완료 / Q2 루트 `pnpm test:e2e`가 web Playwright도 실행 — 유지 / Q4 `drizzle.config.ts` lint 포함은 B5에서 제외(DBA 동의는 D1 쪽에서)
+- [ ] (B5 Q3 보류) 메타데이터 검사를 `@SerializeOptions` 누락까지 확장 — 1-1 A6(첫 응답 있는 운영 경로) 때 제외 목록과 함께 결정
+- [ ] (B5 Q4) `drizzle.config.ts`를 api lint 범위에 추가 — D1에서 DBA 동의 받은 뒤
+- [ ] (B5 Q5) `docs/backend/conventions.md` — QA 검사 뒤 승인(PM)
 - [x] globalSetup "건너뜀" 경로 실제 실행 확인 (drizzle/ 없음 → `적용할 마이그레이션 없음`, 2026-12-01)
 - [ ] DBA 요청: PoC 임시 ENUM 13개를 shared `domain/`으로 이동(backend 작업, DBA 검토)
 - [x] 루트 `engines` `>=22.12` 명시 검토 — 반영 확인(루트 package.json `engines.node` `>=22.12`, `.nvmrc` `22.12`)
@@ -101,6 +107,9 @@
 - [ ] ERD 지적: `bill_item` UNIQUE(`session_id`, 청구 학생) → DBA A2(생성 컬럼)로 구현 가능 확인됨, 정책 결정 대기
 
 ## 작업 로그
+- 2026-12-03: B5 QA(2026-12-03-0-5-b5-tests) 반영 — Y1 Map·Set 재귀·클래스 인스턴스 `[객체: 이름]`·Date/RegExp 유지, Y2 getter 미호출(`getContextAndMessagesToPrint` 재정의로 최상위도)·읽기 실패 표식·정리/출력 실패 시 고정 문구(로그 호출 무예외), W2 기본 ThrottlerGuard 직접 사용 검사, conventions 2.3·3장·근거(QA B5, `.claude/agents/backend.md`). 단위 338. e2e는 이번 지시에 없어 미실행. W3(Docker 끈 확인)은 unit-env spec으로 갈음 — 사용자 보고 대상(PM)
+- 2026-12-03: B5 e2e 실행(PM 지시, 워크트리 루트 .env 복사본 사용) — api e2e 68 ×2회, 루트 test:e2e(api 68·web 7) 통과, probe 잔여 0. PM 결정 Q2 유지·Q3 A6 보류·Q4 제외·Q5 QA 뒤 승인 기록
+- 2026-12-03: 0-5 B5 구현 — test:e2e·unit-env·lint 범위·메타데이터 검사(변이 확인: schema·@Throttle 제거 시 실패)·AppLogger 중첩 Error·createTestApp 통일·conventions.md. typecheck·lint·test 통과, e2e 미실행(DB 변경 금지 지시). 변경 ~520줄(lockfile 제외)
 - 2026-12-03: 1-1 ② 계획 승인(Q1~Q5 A, 1,000줄에 테스트 포함) — plans/1-1-auth.md 8.1 결정·8.2 frontend 요청(.env.example 안내·TRUST_PROXY 예시는 A2, 상태별 시드는 D2에서 DBA와 확정). 다음: A1 shared 인증 스키마
 - 2026-12-03: 1-1 구현 계획 초안 `docs/backend/plans/1-1-auth.md` — A1 shared → (B5·D1·A2 병행) → A3 토큰·카운터 → A4 세션 계산 → A5 가드 → A6 로그인·세션·로그아웃 → A7 재발급·전환, dba D1(0000_account_core)·D2(시드). 새 의존성 jose 6.2.19. 질문 Q1~Q5
 - 2026-12-03: 1-1 승인 후 00-common에 01-auth C1~C15 반영(7.3~7.6·7.10·5.3·6·8·14·16·18.1·20장), C12 throttler는 B4 방식(default + @Throttle)으로 표현, 01-auth 12장 반영 완료 표시. C16·C17은 1-6
