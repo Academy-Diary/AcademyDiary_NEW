@@ -223,6 +223,7 @@
 | `DUPLICATE` | (서버 업무 검증) | 이미 사용 중인 아이디 |
 | `INVALID` | 그 밖 | |
 
+- **공백만 있는 문자열도 빈 문자열로 본다**: 필수 칸이면 `REQUIRED`, 선택 칸이면 `INVALID_FORMAT`(trim하는 칸은 trim 뒤 `too_small`이 나도 `TOO_SHORT`가 아님 — 사용자 결정 2026-12-03, 1-1 QA Y-1).
 - 변환은 api의 `exceptionFactory`(11.3) 한 곳에서 한다. Zod issue 코드 이름은 🔎 구현 때 Zod 4.6 타입으로 다시 확인.
 - 스키마가 문구를 지정하지 않은 issue는 Zod **한국어 기본 문구**(`z.config(z.locales.ko())`, api `configureApp`에서 호출 — shared는 호출하지 않음)로 나간다. 기본 문구에는 입력값이 들어가지 않는다(사용자 승인 2026-12-02).
 
@@ -685,3 +686,4 @@ packages/shared/src/
 | 2026-12-03 | **1-1 인증 명세 반영**(01-auth 12장 C1~C15, 승인 2026-12-03): 7.3 refresh 필드 `null`+판별 유니온·재발급 `activeAcademyId`·로그아웃 `@Public`과 세션 찾는 순서, 7.4 재사용·폐기·transport 불일치·쿠키 삭제·`LEFT` 학원 유지, 7.5 소속 구분·`selectable`만 전환(404/409), 7.6 `MEMBERSHIP_INACTIVE`·WEB `CONSENT_PENDING` 건너뜀·`memberships` 규칙, 5.3 `ACADEMY_NOT_SELECTABLE`·임시 문구 3개 확정, 6장 분기 추가, 7.10 jose+argon2id, 8장 가드 세부, 14장 수치·실패 카운터·`TRUST_PROXY`, 16장 환경변수, 18.1 1-1 이월 종결. 비밀번호 변경 관련(C16·C17)은 1-6 |
 | 2026-12-03 | **0-5 B4 반영**: 7.8 `CORS_ORIGINS` 검증·정규화 위치(AppConfig + `configureApp` 재검증)와 production 빈 값 기동 실패, 14장 수치 없는 `default` throttler + `@Throttle` 필수(계획 편차 ① 승인), 18.1 🔎 목록에서 CSRF 예외 구분 제거(B4 e2e로 종결) |
 | 2026-12-02 | **사용자 승인 반영 (0-5 B3)**: 5.1 `field: ''`(본문 없음·객체 전체 검사 → 폼 상단 배너)·fieldErrors 최대 50개, 5.2 503에 DB 쿼리 시간 초과(10초)·잠금 대기 초과, 5.3 멱등 키 2개·`AUTH_REFRESH_CONCURRENT` 임시 문구(1-1 인증 설계 때 designer 확정), 5.4 Zod 한국어 기본 문구(`z.locales.ko()`), 5.5 신설(DB 오류 → 응답, `max_statement_time` 10초·적용 범위) |
+| 2026-12-03 | **1-1 A1 사용자 결정(F1-P1)**: 5.4 공백만 있는 문자열도 빈 문자열로 봄(필수 `REQUIRED` / 선택 `INVALID_FORMAT`) |

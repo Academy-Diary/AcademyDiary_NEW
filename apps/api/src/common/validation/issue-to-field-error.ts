@@ -5,8 +5,8 @@
  * | 조건 | code |
  * |---|---|
  * | 원본 값이 `undefined` | REQUIRED |
- * | 원본 값이 `null`·`''` 이고 그 칸이 **필수** | REQUIRED |
- * | 원본 값이 `''` 이고 그 칸이 **선택**(예: `?cursor=`) | INVALID_FORMAT (빈 값을 "보냈다" = 형식이 틀림) |
+ * | 원본 값이 `null`·`''`·**공백뿐인 문자열** 이고 그 칸이 **필수** | REQUIRED |
+ * | 원본 값이 `''`·공백뿐인 문자열 이고 그 칸이 **선택**(예: `?cursor=`) | INVALID_FORMAT (빈 값을 "보냈다" = 형식이 틀림) |
  * | 원본 값이 `null` 이고 그 칸이 선택(nullable 아님) | issue 코드대로 (보통 INVALID_TYPE) |
  * | `invalid_type` | INVALID_TYPE |
  * | `invalid_format`·`invalid_value`(enum)·`custom` | INVALID_FORMAT |
@@ -14,6 +14,8 @@
  * | `too_small`/`too_big` + origin 숫자·bigint·날짜 | OUT_OF_RANGE |
  * | 그 밖 (`not_multiple_of`·`unrecognized_keys`·`invalid_union`·`invalid_key`·`invalid_element` …) | INVALID |
  *
+ * - 공백뿐인 문자열(`'   '`)은 `''`과 같게 본다(1-1 QA Y-1): trim하는 칸(아이디 등)은 trim 뒤 `''`이라 `too_small`이 나는데,
+ *   원본 값만 보면 TOO_SHORT가 되어 01-auth 3.1 "`REQUIRED`"와 어긋난다. trim하지 않는 칸에서 공백뿐인 값이 통과하면 issue 자체가 없어 영향 없음.
  * - REQUIRED 판정은 **원본 값**으로 한다: Zod 4의 Standard Schema `validate`는 issue에서 `input`을 지운다(B1 확인).
  * - 필수/선택 판정: 그 칸을 지운 입력으로 한 번 더 검증해 같은 칸에 issue가 남으면 필수(스키마 구조를 해석하지 않는 방식 —
  *   `.optional()`·`.default()`·`.nullish()` 어느 것이든 동작). 실패한 요청에서 `''`·`null` 칸이 있을 때만 실행된다.
@@ -134,6 +136,11 @@ export interface IssueConversionContext {
   parameterName?: string;
 }
 
+/** `''` 또는 공백 문자(`String.prototype.trim`이 지우는 문자)뿐인 문자열 */
+function isBlankString(value: unknown): value is string {
+  return typeof value === 'string' && value.trim() === '';
+}
+
 export async function issuesToFieldErrors(
   issues: readonly StandardIssue[],
   { schema, input, parameterName }: IssueConversionContext,
@@ -153,11 +160,11 @@ export async function issuesToFieldErrors(
     let code = fieldCodeOfIssue(issue);
     if (original === undefined) {
       code = FieldErrorCode.REQUIRED;
-    } else if (original === null || original === '') {
+    } else if (original === null || isBlankString(original)) {
       const optional = await isOptionalField(schema, input, path);
       if (!optional) {
         code = FieldErrorCode.REQUIRED;
-      } else if (original === '') {
+      } else if (original !== null) {
         code = FieldErrorCode.INVALID_FORMAT;
       }
     }

@@ -14,6 +14,8 @@
 - 2026-12-03: PR B 재검사 1회차 — B-1·B-2·B-4~B-15·agy 4건 해소 확인(탐침 P1~P12 재실행, 빌드 MSW 0건). B-3은 PR #11 `8254ab7`(병합 후 병렬 `pnpm test` 확인 필요). 새 ⚪ R1-1 web tsconfig Prettier, R1-2 사용 중 재발급 403 뒤 옛 토큰 남아 다시 시도 반복(1-1), R1-3 재조회 실패 시 세션 요청 4회, R1-4 승인 계획 문서에 구현 기록 추가(turbo "PM 결정" 확인 필요). **통과.** 같은 보고서 "재검사 1회차" 절
 - 2026-12-03: 1-1 D1 `0000_account_core`(worktree feat-1-1-d1-account-core 미커밋) 검사 — 🔴0 🟠0 🟡3(Y-1 DB 제약 거부 실측 테스트 없음, Y-2 FK 자동 인덱스가 ix_와 중복 남는지 확인 필요, Y-3 `ck_auth_session_expiry` 때문에 만료 세션 픽스처는 created_at 명시) ⚪5, 설계 이슈 S-1(병합 전 academy_test 적용 실측 여부) S-2(전화번호 CHECK 범위·8자리 대표번호). **통과, 코드 재검사 불필요**(적용 후 4.3 출력 대조). 보고서 `docs/qa/reports/2026-12-03-1-1-d1-account-core.md`
 - 2026-12-03: D1 재검사 1 — DBA가 academy_test에 ① 적용·실측(R1~R19). QA 읽기 전용 조회로 CHECK 13·FK 9(CASCADE 2)·bin 5·인덱스(중복 FK 인덱스 없음)·행 0·이력 1 확인. Y-2·Y-3·S-1 해소, Y-1은 e2e 회귀 테스트만 tester 이관, N-5(globalSetup migrate 경로 미실행) 확인 필요. **통과.** 새 ⚪ CHECK 괄호 정규화(왼쪽 결합이라 같은 뜻), 롤백 후 AUTO_INCREMENT 증가
+- 2026-12-03: 1-1 PR A1(shared 인증 스키마, worktree `feat-1-1-a1-shared-auth` 미커밋) 검사 — 🔴0 🟠0 🟡3(Y-1 공백만 loginId → TOO_SHORT vs 명세 REQUIRED, Y-2 테스트 누락 BODY expiresAt null·중첩 session, Y-3 refreshToken `''` 있음/없음 판정) ⚪6, 설계 이슈 S-1(로그인 30/128자 초과 문구 = Zod 기본 "string이 너무 큽니다"). 708줄. **통과, 재검사 불필요.** 보고서 `docs/qa/reports/2026-12-03-1-1-a1-shared.md`. A6·A7 때 Y-1·Y-3·W-3(빈 본문 undefined) 확인, F1 때 8장 차이표(selectable·refreshTransport·activeAcademyId 픽스처) 확인
+- 2026-12-03: A1 재검사 1 — Y-1(파이프 공통: 공백뿐=빈 문자열, 00-common 5.4)·Y-2·Y-3(''=본문에 있음)·S-1(30/128 초과 문구)·W-3(prefault) 해소, 804줄. 새 ⚪ R1-a REQUIRED+다른 검사 문구, R1-b S-1 문구·maxLength가 designer·frontend 계획에 없음(PM), R1-c 이력 순서, R1-d z.input undefined. **통과, 재검사 불필요.** A6·A7: '' 토큰·빈 본문 e2e
 - PR C·1-1 때 확인: B-3 병합 후 병렬 test, R1-2(사용 중 재발급 거부 배너·토큰 정리), D-1~D-5 designer 확정 반영, B-14 실기기 읽힘, N-2 Web Locks 대기
 - PR B·C 검사 때 확인: 로딩 라이브 영역(B-3), IconButton 툴팁 기본값(B-6), turbo test:e2e·Playwright 계산 스타일 비교(B-1), 글꼴 CSS 크기 결정(B-8), expo-doctor(react-dom 선언)
 - 2026-12-02: 0-5 backend B3(HTTP 기반, 메인 폴더 feat/0-5-b3-http) 검사 — 🟠1(B3-1 필수/선택 재검증 O(n²): null 2만 개 100KB 본문 → 130초 이벤트 루프 정지, fieldErrors 상한 없음) 🟡4 ⚪6, 설계 이슈 3(S-1 1969→503, S-2 임시 문구 3개, S-3 root field ''). **수정 필요.** 보고서 `docs/qa/reports/2026-12-02-0-5-b3-http.md`. 이월 Q-1·B2-3·B2-4·R1-1 처리 확인
@@ -72,6 +74,12 @@
 - **마이그레이션 PR**: 선언(spec·스냅샷)만 검사되고 CHECK·복합 FK가 실제 DB에서 거부하는지는 적용해야 안다 → 병합 전 적용 실측 여부를 확인. drizzle-kit은 FK(ALTER)를 CREATE INDEX보다 먼저 붙여 FK 자동 인덱스가 생길 수 있음. `A > created_at` 같은 CHECK는 테스트 픽스처 함정
 
 - **MariaDB CHECK 정규화**: `information_schema.CHECK_CONSTRAINTS.CHECK_CLAUSE`가 괄호를 빼고 저장 → 결합 순서로 뜻이 바뀌지 않는지 보고, 위반 실측으로 확인
+- **trim + min(1)의 공백만 입력**: api 변환은 원본 값으로 REQUIRED 판정 → `'   '`는 TOO_SHORT. 명세가 REQUIRED라 쓰면 어긋남(1-1 A1 Y-1)
+- **변환 뒤 검사하는 형식 규칙**: `toLowerCase()` 후 ASCII 정규식이면 켈빈 기호(U+212A)→k 통과. 정규화 순서 확인
+- **shared 응답 스키마 교체 시 MSW 픽스처**: 새 필수 필드(판별 키 등)가 기존 픽스처를 파싱 실패시키는지 — 교체 PR에 픽스처 갱신 포함 여부
+
+- **파이프 공통 규칙 변경**: 한 기능 때문에 바꾼 변환 규칙이 다른 칸(경로 변수·enum·number)의 코드를 바꾸는지 표로 실측(A1 R1-2)
+- **사용자 결정 문구**가 api 명세에만 들어가고 designer 문구표·frontend 계획에 빠지는지 grep
 
 ## 검사 방법 메모
 - **web 탐침 테스트(제품 폴더 밖)**: scratchpad에 `node_modules` → 저장소 루트 심볼릭 링크, vitest 설정을 scratchpad에 두고 `root`=scratchpad, `server.fs.allow`=[저장소, scratchpad], `setupFiles`=`apps/web/src/test/setup.ts`. 제품 파일 import는 절대 경로, `@academy/app-core/mocks`는 `packages/app-core/dist/mocks/index.js` 절대 경로(스크래치에서 workspace 이름 해석 안 됨). `--silent=false --reporter=verbose`로 console 확인. node 환경 탐침은 setupFiles 없는 별도 설정(web setup이 window 사용)
@@ -112,6 +120,8 @@
 - 2026-12-02~03 0-5 B4: typecheck --force 10·lint --force 7·test(api 292, shared 141, ui 88)·e2e 68(2회)·build 통과, e2e 전후 두 DB 0개. 설정 오류 7종 값 노출 0·exit 1, CSRF 경계 10종·XFF/대소문자/끝 슬래시 throttle 우회 불가, 실서버 설정 반영 확인. 통과
 - 2026-12-03 B4 재검사 1회차: typecheck --force 10·lint --force 7(오류 0)·test(api 308)·e2e 68(2회)·build 통과, 전후 두 DB 0개. 설정 오류 8종 실서버 실측 SECRET 0회·exit 1, 정규화 출처 CORS/CSRF 정상. 서버 종료는 PID로(SIGTERM 시 exit 143은 Nest 종료 훅의 재신호 — 정상). 통과
 - 2026-12-03 0-5 PR B: install(frozen)·build 7·typecheck 12·lint 9(mobile-web 기존 경고 1)·test 순차 10/10(app-core 76, web 39, ui 95, api 275, shared 141, mobile-web 2)·병렬 3회 중 2회 api 실패·e2e 5/5. 탐침 P1~P10(리다이렉트 반복·사용 중 만료·403 학원 상태·Web Locks 탭 2개·본문 시간 초과·CSRF 403·제목 수준), 스크린샷 7장, 스크롤 실측. 기본 dist MSW 0건, 절대 outDir은 워커 잔존. 수정 필요
+- 2026-12-03 1-1 A1 shared: build·typecheck --force 12·lint --force 9·test --force 10/10(shared 249, api 312) 통과, DB 명령 안 함(PM 지시). dist 실측(COOKIE 토큰 누출 거부·strip·ko 기본 문구·켈빈·공백만). 문구 4+3개 designer와 글자 일치. 통과
+- 2026-12-03 A1 재검사 1: typecheck --force 12·lint --force 9·test --force 10/10(shared 256, api 316). tsx로 api `issue-to-field-error.ts`를 스크래치에서 직접 import해 공백·NBSP·ZWSP·enum·ID·prefault(undefined/null/[]) 실측
 - 2026-12-03 PR B 재검사 1회차: build 7·typecheck 12·lint 9·test 순차 10/10(app-core 85, web 50, ui 96)·e2e 7/7·vite build(기본·절대 outDir 워커 0). 기존 탐침 재사용 + P11(403 + 재조회 5xx)·P12(사용 중 재발급 403). 통과
 - 2026-12-03 1-1 D1: typecheck --force 12·lint --force 9·test 10/10(api 318, schema.spec 9) 통과. 스크래치 generate 2종(무변경·빈 폴더 재생성 SQL 동일)·check 정상, 작업 폴더 무변경. 제안서 3장·ERD v1.1·01-auth 9장 대조 일치, PR 약 494줄(생성물 964줄 제외). e2e·migrate 미실행(PM 지시). 통과
 - 2026-12-03 D1 재검사 1: api typecheck·lint·test 318 통과, SQL 무변경. academy_test는 `docker exec academy-diary-mariadb-1 sh -c 'exec mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" academy_test'`로 information_schema·COUNT만(비밀값 출력 없음). 통과

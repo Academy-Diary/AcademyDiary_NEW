@@ -22,6 +22,8 @@
   - (맞추기 1회차, 2026-12-03) designer `screens/01-auth.md` B-1~B-13 답: 비밀번호 변경 `POST /me/password`·`user.passwordMustChange`·403 `PASSWORD_CHANGE_REQUIRED`(`@AllowPasswordChangeRequired`) 추가(Q1 추천 = 1-1 포함), MEMBERSHIP_INACTIVE → L-S6d 화면(Q3 추천 변경, 재발급은 소속 행 있으면 LEFT도 유지), `selectable` = APPROVED∧ACTIVE(원장 예외 삭제)·정렬은 화면, WEB은 NO_ACADEMY가 CONSENT_PENDING보다 먼저, 변경 후 지금 세션 유지(C16), 현재 비밀번호 실패 userId 15분 5회, 임시 문구 3개 designer안 채택. 남은 확인: D4·D6·D10·D13·`switchable`→`selectable` 이름
   - (2회차) 사용자 결정 2026-12-03 → 01-auth 13.1. Q1 = 1-6 결정(2026-12-03) → 01-auth 16장 이월. 1-1 사용자 질문 없음
 
+- **1-1 A1 shared 인증 스키마 구현 완료(미커밋, 브랜치 `feat/1-1-a1-shared-auth`, main 4783621 기준)**: `api/common/session.ts`(`SessionState.MEMBERSHIP_INACTIVE` NO_ACADEMY 다음, `SessionUserSchema`·`ActiveAcademySchema`·`SessionMembershipSchema`(`selectable`)·`SessionResponseSchema`), `api/common/entity-id.ts`(내부, `EntityId`), `api/auth/{token-fields(내부),login,refresh,switch-academy,logout,index}.ts`(판별 유니온 COOKIE → `z.null()`), `validation/{login-id,password,index}.ts`(7장 문구·도움말), `ACADEMY_NOT_SELECTABLE`(ErrorCode 30개), api `error-messages.ts` 신규 코드 + 멱등 문구 2개 확정안. 루트 진입점에서만 export(하위 진입점 추가 없음). shared 249·api 312 통과. 줄 수 ~700
+
 ## 결정 사항 (승인됨)
 - (2026-12-01) 0-3 공통 API 규칙: 토큰 활성 학원+재발급에 academyId / access 15분·refresh 웹 7일·앱 60일 / 셸 secureStore+BODY / envelope 없음 / 평면 에러(code 분기) / 문구는 서버 기본+프론트 code 덮어쓰기, 필드 문구는 shared 스키마 / Zod 4 shared 공유+pnpm catalog / 응답 스키마+직렬화 인터셉터 / 오프셋+누적 목록 커서 / 요청 ID 5xx만 / throttler 도입 / 인증 라이브러리는 1-1(잠정 jose)
 - API 명세는 백엔드가 `docs/backend/api/<기능>.md`로 설계 → 승인 후 구현
@@ -63,6 +65,10 @@
 - drizzle-kit 0.31은 설정 파일을 tsx CJS 로더로 읽음 → `import.meta.dirname` undefined, `import.meta.url`은 있음 (2026-12-01 실측)
 
 ## 미해결 / 할 일
+- [x] A1 질문 해소(2026-12-03 사용자): S-1 = maxLength + 문구 지정(반영), 켈빈 기호 = 그대로. (원문) 로그인 `loginId` 30자·`password` 128자 초과 문구 미지정 → Zod 한국어 기본 문구("string이 너무 큽니다: 30문자 이하여야 합니다")가 나감. designer 문구 필요 여부 / `loginIdSchema`가 소문자 변환 뒤 검사라 켈빈 기호(U+212A)가 `k`로 바뀌어 통과(저장값은 ASCII라 무해) — 변환 전 ASCII 검사 추가 여부
+- [x] (A1 리뷰 반영) 빈 본문 → 재발급·로그아웃 스키마 `.prefault({})`, 공백뿐 문자열 → 파이프가 `''`과 같게(REQUIRED/선택이면 INVALID_FORMAT)
+- [ ] A6·A7: `refreshToken: ''`는 "본문에 있음" → 재발급 401 `AUTH_REFRESH_INVALID`(쿠키로 넘어가지 않음), 로그아웃은 ①에서 못 찾음 → ② 쿠키 → ③ Bearer 순서 계속, 결과 204. e2e로 고정
+- [x] 00-common 5.4 "공백만 있는 문자열 = 빈 문자열" 반영(사용자 결정 F1-P1 2026-12-03)
 - [ ] 이후 검토: 다른 기기 로그아웃(세션 목록·개별 폐기) — Q2 메모
 - [x] 1-1 설계 초안: `decisions/auth.md`·`api/01-auth.md` 작성(2026-12-03) — ① 승인 대기. Q1~Q12(범위·전환 허용·MEMBERSHIP_INACTIVE state·refresh null·요청 제한 수치·실패 카운터·Vite xfwd·TRUST_PROXY·아이디/비밀번호 규칙·라이브러리·정리 배치·해시)
 - [ ] 1-1 승인 후: 00-common 반영(C1~C15, B4 담당과 충돌 주의), designer D1~D14 답 반영, DBA ① account_core generate 요청, frontend에 Vite `xfwd: true`·`activeAcademyId` 비교·셸 409 재읽기 전달
@@ -110,6 +116,10 @@
 - 2026-12-03: B5 QA(2026-12-03-0-5-b5-tests) 반영 — Y1 Map·Set 재귀·클래스 인스턴스 `[객체: 이름]`·Date/RegExp 유지, Y2 getter 미호출(`getContextAndMessagesToPrint` 재정의로 최상위도)·읽기 실패 표식·정리/출력 실패 시 고정 문구(로그 호출 무예외), W2 기본 ThrottlerGuard 직접 사용 검사, conventions 2.3·3장·근거(QA B5, `.claude/agents/backend.md`). 단위 338. e2e는 이번 지시에 없어 미실행. W3(Docker 끈 확인)은 unit-env spec으로 갈음 — 사용자 보고 대상(PM)
 - 2026-12-03: B5 e2e 실행(PM 지시, 워크트리 루트 .env 복사본 사용) — api e2e 68 ×2회, 루트 test:e2e(api 68·web 7) 통과, probe 잔여 0. PM 결정 Q2 유지·Q3 A6 보류·Q4 제외·Q5 QA 뒤 승인 기록
 - 2026-12-03: 0-5 B5 구현 — test:e2e·unit-env·lint 범위·메타데이터 검사(변이 확인: schema·@Throttle 제거 시 실패)·AppLogger 중첩 Error·createTestApp 통일·conventions.md. typecheck·lint·test 통과, e2e 미실행(DB 변경 금지 지시). 변경 ~520줄(lockfile 제외)
+- 2026-12-03: F1-P1 결정 반영 — 00-common 5.4·20장, 01-auth 15장 S-1 이력
+- 2026-12-03: A1 리뷰 반영 2 — S-1 길이 초과 문구 2개(shared 스키마)·01-auth 3.1 문구·maxLength 줄, 테스트. F1-P1(공백뿐=REQUIRED)은 사용자 결정 대기, 구현 유지
+- 2026-12-03: A1 리뷰 반영 — agy(빈 본문 `prefault({})`), QA Y-1(파이프: 공백뿐 문자열 = 빈 문자열), Y-2(테스트 4건), Y-3(`''` = 본문에 있음, 스키마 유지 + 고정 테스트). shared 256·api 315 통과
+- 2026-12-03: 1-1 A1 shared 인증 스키마 — 세션·로그인·재발급·전환·로그아웃 스키마, 형식 규칙 2개, `ACADEMY_NOT_SELECTABLE`, 임시 문구 교체. 실측: Zod 4 스키마 수준 `error` 문자열은 `.max()` 등 검사 issue에도 적용됨 → 타입 오류에만 필수 문구를 주는 함수형 `error`로 바꿈. typecheck·lint·test 통과
 - 2026-12-03: 1-1 ② 계획 승인(Q1~Q5 A, 1,000줄에 테스트 포함) — plans/1-1-auth.md 8.1 결정·8.2 frontend 요청(.env.example 안내·TRUST_PROXY 예시는 A2, 상태별 시드는 D2에서 DBA와 확정). 다음: A1 shared 인증 스키마
 - 2026-12-03: 1-1 구현 계획 초안 `docs/backend/plans/1-1-auth.md` — A1 shared → (B5·D1·A2 병행) → A3 토큰·카운터 → A4 세션 계산 → A5 가드 → A6 로그인·세션·로그아웃 → A7 재발급·전환, dba D1(0000_account_core)·D2(시드). 새 의존성 jose 6.2.19. 질문 Q1~Q5
 - 2026-12-03: 1-1 승인 후 00-common에 01-auth C1~C15 반영(7.3~7.6·7.10·5.3·6·8·14·16·18.1·20장), C12 throttler는 B4 방식(default + @Throttle)으로 표현, 01-auth 12장 반영 완료 표시. C16·C17은 1-6

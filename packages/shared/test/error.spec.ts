@@ -18,7 +18,7 @@ describe('ErrorCode', () => {
     }
   });
 
-  it('00-common 5.3 공통 코드와 0-5 Q4의 CSRF_REJECTED를 모두 포함한다', () => {
+  it('00-common 5.3 공통 코드(0-5 Q4 CSRF_REJECTED, 1-1 ACADEMY_NOT_SELECTABLE 포함)를 모두 포함한다', () => {
     expect(Object.values(ErrorCode)).toEqual(
       expect.arrayContaining([
         'VALIDATION_FAILED',
@@ -42,6 +42,7 @@ describe('ErrorCode', () => {
         'MEMBERSHIP_INACTIVE',
         'CONSENT_PENDING',
         'NOT_FOUND',
+        'ACADEMY_NOT_SELECTABLE',
         'STATE_CONFLICT',
         'IDEMPOTENCY_KEY_REUSED',
         'IDEMPOTENCY_IN_PROGRESS',
@@ -52,7 +53,7 @@ describe('ErrorCode', () => {
         'SERVICE_UNAVAILABLE',
       ]),
     );
-    expect(Object.keys(ErrorCode)).toHaveLength(29);
+    expect(Object.keys(ErrorCode)).toHaveLength(30);
   });
 
   it('학원 상태 403 코드는 좁은 리터럴 타입이다', () => {
