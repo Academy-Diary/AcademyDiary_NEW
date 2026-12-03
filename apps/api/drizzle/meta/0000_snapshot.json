@@ -1,0 +1,834 @@
+{
+  "version": "5",
+  "dialect": "mysql",
+  "id": "449c12f6-dc99-4f5b-8e9f-cff21dd16ac8",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "tables": {
+    "academy": {
+      "name": "academy",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "name": {
+          "name": "name",
+          "type": "varchar(100)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "address": {
+          "name": "address",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "phone": {
+          "name": "phone",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "teacher_join_key": {
+          "name": "teacher_join_key",
+          "type": "varchar(20) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "teacher_join_key_issued_at": {
+          "name": "teacher_join_key_issued_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "enum('PENDING','APPROVED','REJECTED','SUSPENDED')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'PENDING'"
+        },
+        "reviewed_by_user_id": {
+          "name": "reviewed_by_user_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "reviewed_at": {
+          "name": "reviewed_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "reject_reason": {
+          "name": "reject_reason",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "reapplied_at": {
+          "name": "reapplied_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      },
+      "indexes": {
+        "ix_academy_status_created_at": {
+          "name": "ix_academy_status_created_at",
+          "columns": [
+            "status",
+            "created_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "fk_academy_reviewed_by_user_id": {
+          "name": "fk_academy_reviewed_by_user_id",
+          "tableFrom": "academy",
+          "tableTo": "user",
+          "columnsFrom": [
+            "reviewed_by_user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "academy_id": {
+          "name": "academy_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "uq_academy_teacher_join_key": {
+          "name": "uq_academy_teacher_join_key",
+          "columns": [
+            "teacher_join_key"
+          ]
+        }
+      },
+      "checkConstraint": {
+        "ck_academy_teacher_join_key_upper": {
+          "name": "ck_academy_teacher_join_key_upper",
+          "value": "`academy`.`teacher_join_key` IS NULL OR `academy`.`teacher_join_key` = UPPER(`academy`.`teacher_join_key`)"
+        },
+        "ck_academy_review_state": {
+          "name": "ck_academy_review_state",
+          "value": "(`academy`.`status` = 'PENDING') = (`academy`.`reviewed_at` IS NULL) AND (`academy`.`reviewed_at` IS NULL) = (`academy`.`reviewed_by_user_id` IS NULL)"
+        },
+        "ck_academy_reject_reason": {
+          "name": "ck_academy_reject_reason",
+          "value": "`academy`.`status` = 'REJECTED' OR `academy`.`reject_reason` IS NULL"
+        }
+      }
+    },
+    "academy_member": {
+      "name": "academy_member",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "academy_id": {
+          "name": "academy_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "role": {
+          "name": "role",
+          "type": "enum('CHIEF','TEACHER','PARENT','STUDENT')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "enum('PENDING','ACTIVE','REJECTED','LEFT')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "family_id": {
+          "name": "family_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "joined_at": {
+          "name": "joined_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "left_at": {
+          "name": "left_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "academy_approval_acked_at": {
+          "name": "academy_approval_acked_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      },
+      "indexes": {
+        "ix_academy_member_family_id_academy_id_role": {
+          "name": "ix_academy_member_family_id_academy_id_role",
+          "columns": [
+            "family_id",
+            "academy_id",
+            "role"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "fk_academy_member_academy_id": {
+          "name": "fk_academy_member_academy_id",
+          "tableFrom": "academy_member",
+          "tableTo": "academy",
+          "columnsFrom": [
+            "academy_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "fk_academy_member_user_id": {
+          "name": "fk_academy_member_user_id",
+          "tableFrom": "academy_member",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "fk_academy_member_family_id_academy_id": {
+          "name": "fk_academy_member_family_id_academy_id",
+          "tableFrom": "academy_member",
+          "tableTo": "family",
+          "columnsFrom": [
+            "family_id",
+            "academy_id"
+          ],
+          "columnsTo": [
+            "id",
+            "academy_id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "academy_member_id": {
+          "name": "academy_member_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "uq_academy_member_academy_id_user_id": {
+          "name": "uq_academy_member_academy_id_user_id",
+          "columns": [
+            "academy_id",
+            "user_id"
+          ]
+        }
+      },
+      "checkConstraint": {
+        "ck_academy_member_family_role": {
+          "name": "ck_academy_member_family_role",
+          "value": "(`academy_member`.`role` IN ('PARENT', 'STUDENT') AND `academy_member`.`family_id` IS NOT NULL) OR (`academy_member`.`role` IN ('CHIEF', 'TEACHER') AND `academy_member`.`family_id` IS NULL)"
+        },
+        "ck_academy_member_status_dates": {
+          "name": "ck_academy_member_status_dates",
+          "value": "(`academy_member`.`status` IN ('ACTIVE', 'LEFT')) = (`academy_member`.`joined_at` IS NOT NULL) AND (`academy_member`.`status` = 'LEFT') = (`academy_member`.`left_at` IS NOT NULL)"
+        },
+        "ck_academy_member_approval_ack": {
+          "name": "ck_academy_member_approval_ack",
+          "value": "`academy_member`.`role` = 'CHIEF' OR `academy_member`.`academy_approval_acked_at` IS NULL"
+        }
+      }
+    },
+    "family": {
+      "name": "family",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "academy_id": {
+          "name": "academy_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "code": {
+          "name": "code",
+          "type": "varchar(12) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "label": {
+          "name": "label",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "code_issued_at": {
+          "name": "code_issued_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "fk_family_academy_id": {
+          "name": "fk_family_academy_id",
+          "tableFrom": "family",
+          "tableTo": "academy",
+          "columnsFrom": [
+            "academy_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "family_id": {
+          "name": "family_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "uq_family_code": {
+          "name": "uq_family_code",
+          "columns": [
+            "code"
+          ]
+        },
+        "uq_family_id_academy_id": {
+          "name": "uq_family_id_academy_id",
+          "columns": [
+            "id",
+            "academy_id"
+          ]
+        }
+      },
+      "checkConstraint": {
+        "ck_family_code_upper": {
+          "name": "ck_family_code_upper",
+          "value": "`family`.`code` = UPPER(`family`.`code`)"
+        }
+      }
+    },
+    "user": {
+      "name": "user",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "login_id": {
+          "name": "login_id",
+          "type": "varchar(30) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "password_hash": {
+          "name": "password_hash",
+          "type": "varchar(255)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "varchar(50)",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "birth_date": {
+          "name": "birth_date",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "phone": {
+          "name": "phone",
+          "type": "varchar(20)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "email": {
+          "name": "email",
+          "type": "varchar(255) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "profile_image_url": {
+          "name": "profile_image_url",
+          "type": "varchar(500)",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "enum('PENDING_CONSENT','ACTIVE','WITHDRAWN')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "system_role": {
+          "name": "system_role",
+          "type": "enum('USER','ADMIN')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'USER'"
+        },
+        "password_must_change": {
+          "name": "password_must_change",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "last_web_academy_id": {
+          "name": "last_web_academy_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "last_mobile_academy_id": {
+          "name": "last_mobile_academy_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "CURRENT_TIMESTAMP"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "fk_user_last_web_academy_id": {
+          "name": "fk_user_last_web_academy_id",
+          "tableFrom": "user",
+          "tableTo": "academy",
+          "columnsFrom": [
+            "last_web_academy_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        },
+        "fk_user_last_mobile_academy_id": {
+          "name": "fk_user_last_mobile_academy_id",
+          "tableFrom": "user",
+          "tableTo": "academy",
+          "columnsFrom": [
+            "last_mobile_academy_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "user_id": {
+          "name": "user_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "uq_user_login_id": {
+          "name": "uq_user_login_id",
+          "columns": [
+            "login_id"
+          ]
+        },
+        "uq_user_email": {
+          "name": "uq_user_email",
+          "columns": [
+            "email"
+          ]
+        }
+      },
+      "checkConstraint": {
+        "ck_user_login_id_lower": {
+          "name": "ck_user_login_id_lower",
+          "value": "`user`.`login_id` = LOWER(`user`.`login_id`)"
+        },
+        "ck_user_email_lower": {
+          "name": "ck_user_email_lower",
+          "value": "`user`.`email` IS NULL OR `user`.`email` = LOWER(`user`.`email`)"
+        },
+        "ck_user_phone_digits": {
+          "name": "ck_user_phone_digits",
+          "value": "`user`.`phone` IS NULL OR `user`.`phone` REGEXP '^[0-9]{9,11}$'"
+        }
+      }
+    },
+    "auth_session": {
+      "name": "auth_session",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "product": {
+          "name": "product",
+          "type": "enum('WEB','MOBILE')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "refresh_transport": {
+          "name": "refresh_transport",
+          "type": "enum('COOKIE','BODY')",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "last_used_at": {
+          "name": "last_used_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "revoke_reason": {
+          "name": "revoke_reason",
+          "type": "enum('LOGOUT','PASSWORD_CHANGED','PASSWORD_RESET','PASSWORD_RESET_BY_CHIEF','PASSWORD_RESET_BY_PARENT','REFRESH_REUSED','WITHDRAWN')",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      },
+      "indexes": {
+        "ix_auth_session_user_id_revoked_at": {
+          "name": "ix_auth_session_user_id_revoked_at",
+          "columns": [
+            "user_id",
+            "revoked_at"
+          ],
+          "isUnique": false
+        },
+        "ix_auth_session_expires_at": {
+          "name": "ix_auth_session_expires_at",
+          "columns": [
+            "expires_at"
+          ],
+          "isUnique": false
+        },
+        "ix_auth_session_revoked_at": {
+          "name": "ix_auth_session_revoked_at",
+          "columns": [
+            "revoked_at"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "fk_auth_session_user_id": {
+          "name": "fk_auth_session_user_id",
+          "tableFrom": "auth_session",
+          "tableTo": "user",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "auth_session_id": {
+          "name": "auth_session_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraint": {
+        "ck_auth_session_revoke": {
+          "name": "ck_auth_session_revoke",
+          "value": "(`auth_session`.`revoked_at` IS NULL) = (`auth_session`.`revoke_reason` IS NULL)"
+        },
+        "ck_auth_session_expiry": {
+          "name": "ck_auth_session_expiry",
+          "value": "`auth_session`.`expires_at` > `auth_session`.`created_at`"
+        }
+      }
+    },
+    "refresh_token": {
+      "name": "refresh_token",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "session_id": {
+          "name": "session_id",
+          "type": "bigint",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "varchar(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "used_at": {
+          "name": "used_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "datetime",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "CURRENT_TIMESTAMP"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "fk_refresh_token_session_id": {
+          "name": "fk_refresh_token_session_id",
+          "tableFrom": "refresh_token",
+          "tableTo": "auth_session",
+          "columnsFrom": [
+            "session_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "refresh_token_id": {
+          "name": "refresh_token_id",
+          "columns": [
+            "id"
+          ]
+        }
+      },
+      "uniqueConstraints": {
+        "uq_refresh_token_token_hash": {
+          "name": "uq_refresh_token_token_hash",
+          "columns": [
+            "token_hash"
+          ]
+        }
+      },
+      "checkConstraint": {
+        "ck_refresh_token_hash_len": {
+          "name": "ck_refresh_token_hash_len",
+          "value": "CHAR_LENGTH(`refresh_token`.`token_hash`) = 64"
+        }
+      }
+    }
+  },
+  "views": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "tables": {},
+    "indexes": {}
+  }
+}
