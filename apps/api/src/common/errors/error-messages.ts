@@ -1,7 +1,7 @@
 /**
  * 에러 코드 → HTTP 상태·기본 문구 (00-common 5.3). 문구는 서버 기본값이고, 프론트는 code별 문구로 덮어쓸 수 있다.
  * `satisfies Record<ErrorCode, …>`: shared에 코드가 추가되면 여기 누락이 컴파일 오류가 된다.
- * 멱등 키 2개·재발급 동시 요청의 문구는 **임시**(사용자 승인 2026-12-02, 00-common 5.3) — 1-1 인증 설계 때 designer가 확정한다.
+ * 멱등 키 2개·재발급 동시 요청의 문구는 designer 01-auth 7.1 확정안(01-auth 10장, 00-common 5.3 C14).
  */
 import { ErrorCode } from '@academy/shared';
 
@@ -36,9 +36,16 @@ export const ERROR_DEFINITIONS = {
   MEMBERSHIP_INACTIVE: { status: 403, message: '이 학원을 더 이상 이용할 수 없어요.' },
   CONSENT_PENDING: { status: 403, message: '보호자 동의를 기다리고 있어요.' },
   NOT_FOUND: { status: 404, message: '찾을 수 없는 항목이에요.' },
+  ACADEMY_NOT_SELECTABLE: { status: 409, message: '지금은 이 학원으로 전환할 수 없어요.' },
   STATE_CONFLICT: { status: 409, message: STATE_CHANGED },
-  IDEMPOTENCY_KEY_REUSED: { status: 409, message: STATE_CHANGED },
-  IDEMPOTENCY_IN_PROGRESS: { status: 409, message: '요청을 처리하고 있어요. 잠시 후 다시 시도해 주세요.' },
+  IDEMPOTENCY_KEY_REUSED: {
+    status: 409,
+    message: '이미 처리된 요청이 있어요. 새로고침해서 결과를 확인한 뒤 다시 시도해 주세요.',
+  },
+  IDEMPOTENCY_IN_PROGRESS: {
+    status: 409,
+    message: '요청을 처리하고 있어요. 잠시 뒤 새로고침해서 결과를 확인해 주세요.',
+  },
   PAYLOAD_TOO_LARGE: { status: 413, message: '파일이 너무 커요.' },
   RATE_LIMITED: { status: 429, message: '요청이 많아 잠시 막혔어요. 잠시 후 다시 시도해 주세요.' },
   INTERNAL_ERROR: { status: 500, message: TEMPORARY_FAILURE },
