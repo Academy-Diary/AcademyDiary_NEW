@@ -21,6 +21,8 @@
 - 2026-12-02: B3 재검사 2회차 — R1-1 캐시 제거 확인(4케이스 정상), 1969·1205→503(1205 재시도 대상 아님 — 충돌 없음), 임시 문구·field ''·ko 로캘(입력값 0건 실측)·00-common 5.5 일치. **통과, 재검사 불필요.** 새 ⚪ record 키가 field에 노출, ko 문구 영문 타입명
 - 2026-12-02~03: 0-5 B4(보안 기반, feat/0-5-b4-security 미커밋) 검사 — 🔴0 🟠0 🟡4(Y1 큰 PORT 영문·중복 issue, Y2 CORS 항목 번호가 빈 항목 제외, Y3 @Throttle 누락이 요청 때만 500 → B5 메타데이터 검사, Y4 AppConfig DI 미등록·nodeEnv 미사용) ⚪7, 설계 이슈 S-1(Vite 프록시로 개발 중 IP 제한 한 버킷) S-2(계획 편차 ①~⑤ 승인 기록). **통과.** 보고서 `docs/qa/reports/2026-12-02-0-5-b4-security.md`. B3-8 해소
 - 2026-12-03: B4 재검사 1회차 — Y1·Y2·W3·W6·agy#1·#3·#4 해소(실서버 실측), Y4·편차 ①~⑤ 계획에 기록. 새 ⚪ R1-1(NODE_ENV trim: AppConfig는 trim, env.ts는 정확 비교 → ' production '이면 .env 읽음) R1-2(00-common 상단 상태 표기 미갱신 — PM) R1-3(spec try/catch). **통과, 재검사 불필요.** B5 확인: Y3 @Throttle 메타데이터 검사, agy#2 AppLogger 중첩 Error
+- 2026-12-03: 0-5 B5(테스트·규칙, worktree chore-0-5-b5 미커밋) 검사 — 🔴0 🟠0 🟡2(Y1 AppLogger가 Map·Set·클래스 인스턴스 안 Error를 Nest inspect로 원문 출력(json도), Y2 getter 던지는 plain object 로그 시 로거가 예외 — B5 회귀) ⚪6. Q-12·Q-14·B4 Y3·B3-10·R2-A·agy B4 #2 해소. **통과, 재검사 불필요.** 보고서 `docs/qa/reports/2026-12-03-0-5-b5-tests.md`. PM 확인: Docker 끈 pnpm test 기준(W3), academy_test 테이블 7개 출처(W5), conventions 승인
+- 2026-12-03: B5 재검사 1 — Y1(Map·Set 재귀, 그 밖 인스턴스 `[객체: 이름]`)·Y2(getter 미호출·최상위 getter는 getContextAndMessagesToPrint 재정의·로그 호출 무예외)·W2(기본 ThrottlerGuard 검사)·W6 해소 실측. 새 ⚪ R1-1(최상위 Proxy params 표식 없이 빠짐) R1-2(심볼 키 미출력). **통과, 재검사 불필요.** 같은 보고서 "재검사 1" 절
 - 1-1 검사 때 확인: throttler 실패만 세기·키 2종(W7), trust proxy를 켜면 XFF 우회 회귀 테스트, AppConfig 주입(Y4), 파일 제공 시 CORP same-origin(W2)
 - (B3에서 확인 완료 — R1-1 통일, 같은 칸 첫 issue만, 원본 값 기준 REQUIRED 판정 동작) 기존 메모: R1-1 코드 불일치, 같은 칸 중복 fieldErrors(B1 B-2), REQUIRED 판정이 coerce 스키마의 ''/null(→0→too_small)을 원본 값으로 판정하는지
 - 미해결로 추적할 것 (정식 구현 첫 PR에서 재검사): Q-1(B3에서 필터 경로 해소, Nest 내부 로그 경로는 B3-2로 추적), N5(main.ts loadLocalEnv가 ESM import 평가 뒤 실행 — 모듈 최상위 env 읽기 금지), Q-7(풀 설정·기동 확인), Q-12(단위 테스트 DB 차단), M1(drizzle.config가 DB_NAME 오류를 삼킴)
@@ -64,6 +66,7 @@
 - **설정 검증 오류 경로**: 앱 로캘(`configureZodLocale`) 설정 전에 도는 Zod 검증은 `error` 없는 검사가 영문으로 나온다(B4 Y1). 값 대신 번호로 알리는 오류는 번호 기준(필터 전/후)을 확인(B4 Y2)
 - **"실수하면 500" 장치**: 요청 시점에만 드러나는지 → 메타데이터 검사로 기동/테스트 때 잡게 권장(B4 Y3)
 - **같은 환경변수를 두 곳에서 판정**(예: NODE_ENV — AppConfig vs env.ts): trim·대소문자 규칙이 같은지 확인(B4 R1-1)
+- **로그 방어선 재귀 정리**: plain object만 재귀하면 Map·Set·클래스 인스턴스는 Nest ConsoleLogger가 json 형식에서도 `util.inspect` 문자열로 넣어 Error 원문이 샌다. `Object.entries` 재귀는 getter를 호출해 로거가 예외를 던질 수 있음(기본 ConsoleLogger는 안 던짐) — 둘 다 실측(B5 Y1·Y2)
 - **레이트 리밋 키**: `req.ip`가 프록시(Vite·실서버) 뒤에서 하나로 묶이는지, trust proxy 설정 시 XFF 위조 우회 여부
 
 - **마이그레이션 PR**: 선언(spec·스냅샷)만 검사되고 CHECK·복합 FK가 실제 DB에서 거부하는지는 적용해야 안다 → 병합 전 적용 실측 여부를 확인. drizzle-kit은 FK(ALTER)를 CREATE INDEX보다 먼저 붙여 FK 자동 인덱스가 생길 수 있음. `A > created_at` 같은 CHECK는 테스트 픽스처 함정
@@ -92,6 +95,8 @@
 - 런타임 확인: 루트에서 `PORT=<임의> node apps/api/dist/main.js` → `/health`, SIGTERM. production 분기는 `env -i NODE_ENV=production`
 
 ## 작업 로그
+- 2026-12-03 B5 재검사 1: typecheck 12·lint 10·test 10(api 338)·api e2e 68(1회, academy_test 7→7) 통과. 스크래치 빌드 탐침 18종(Map 키/값·Set·클래스·URL·Buffer·getter 카운터·최상위 getter·Proxy·cause getter·배열 getter·심볼) json·text 유출 0·던짐 0. 통과
+- 2026-12-03 0-5 B5: typecheck --force 12·lint --force 10·test --force 10(api 327, shared 141)·api e2e 68(1회, academy_test 7→7, 이전 0개와 다름) 통과. 스크래치 tsc 빌드(`--outDir`·`--tsBuildInfoFile` 스크래치)로 AppLogger 경계 실측, shared 사본으로 test/ type-aware lint 동작 실측, turbo `--dry=json`으로 env·캐시 확인. 통과
 - 2026-12-01 Drizzle PoC 리뷰: typecheck·lint·test(17)·test:e2e(17) 모두 통과. 정식 코드(database/db.module/transaction/test setup/compose) 큰 결함 없음. PR 전 3건(src/poc dist 포함, 요구사항 변경 혼합 커밋, engines >=22.12), 설계 이슈 D-1(PoC 코드·마이그레이션 main 병합 여부) D-2(교차 학원 참조) D-3(login_id 대소문자)
 - 2026-12-01 재검사 1회차: typecheck·lint·test(42)·test:e2e(11, 4회 연속)·build 통과, e2e 전후 두 DB 테이블 0개. Q-2·Q-3·Q-5·Q-6·Q-8·Q-11·agy#1~#10 해소, Q-4 조건부(미커밋 requirements 변경 N3). 새 🟡 N1(check가 journal 생성) N2(probe 잔여) N3(요구사항 혼입) N4(문서 상태·.nvmrc) N5(env 로드 순서). PR 가능
 - 2026-12-01 재검사 2회차: typecheck·lint·test(61)·test:e2e(11, 2회)·build 통과, 전후 두 DB 0개. 잔여 probe 재현→globalSetup 1개 삭제 실측. N2·N4 해소, N1 대부분 해소, N3 재발(requirements +1줄·designer 미추적). 새 🟡 M1(drizzle.config catch) M2(backend memory 해시 오기). 커밋 가능
