@@ -30,7 +30,7 @@ import {
 import { getDbErrno, runInTransaction } from '../src/db/transaction.js';
 import { countAppliedMigrations } from './setup/global-setup.js';
 import { deadlockProbeTableName, MIGRATIONS_FOLDER, MIGRATIONS_TABLE } from './setup/test-database-url.js';
-import { createTestApp } from './support/test-app.js';
+import { createTestApp, testAppConfig } from './support/test-app.js';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -323,7 +323,7 @@ describe('DB 연결 기반 (실제 테스트 DB)', () => {
     async function compileAppWith(url: string): Promise<unknown> {
       vi.stubEnv('DATABASE_URL', url);
       try {
-        const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+        const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(testAppConfig())] }).compile();
         // 여기까지 오면 실패 — 만든 앱은 닫는다
         await moduleRef.close();
         return undefined;

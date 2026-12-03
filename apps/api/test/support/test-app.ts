@@ -16,6 +16,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import { Test } from '@nestjs/testing';
 import { CursorQuerySchema, IdParamSchema } from '@academy/shared';
+import { AuthProduct } from '@academy/shared/domain';
 import { sql } from 'drizzle-orm';
 import type { App } from 'supertest/types.js';
 import { z } from 'zod';
@@ -25,6 +26,7 @@ import { configureApp, initApp } from '../../src/app.setup.js';
 import { AppLogger, type LogFormat } from '../../src/common/logging/app-logger.js';
 import { APP_THROTTLER, AppThrottlerGuard } from '../../src/common/throttling/app-throttler.js';
 import { getRequestContext } from '../../src/common/request-context/request-context.js';
+import type { AppConfig } from '../../src/config/app-config.js';
 import type { Database } from '../../src/db/database.js';
 import { InjectDb } from '../../src/db/db.module.js';
 
@@ -128,14 +130,42 @@ export class TestController {
 /** e2e CORS 허용 출처 = CSRF 신뢰 출처 (AppConfig 기본값의 웹 출처) */
 export const TEST_CORS_ORIGIN = 'http://localhost:5173';
 
+/** 테스트 전용 JWT 비밀키 (운영 값 아님, 32바이트 이상) */
+export const TEST_JWT_ACCESS_SECRET = 'test-only-jwt-access-secret-0123456789abcdef';
+
+type ConfigOverrides = Partial<Omit<AppConfig, 'auth'>> & { auth?: Partial<AppConfig['auth']> };
+
+/** e2e 기본 설정 (환경변수를 읽지 않는다). 필요한 항목만 덮어쓴다 */
+export function testAppConfig(overrides: ConfigOverrides = {}): AppConfig {
+  const { auth, ...rest } = overrides;
+  return {
+    port: 0,
+    corsOrigins: [TEST_CORS_ORIGIN],
+    logFormat: 'json',
+    nodeEnv: 'test',
+    trustProxy: false,
+    ...rest,
+    auth: {
+      jwtAccessSecret: TEST_JWT_ACCESS_SECRET,
+      accessTokenTtlSeconds: 900,
+      refreshTokenTtlSeconds: { [AuthProduct.WEB]: 604_800, [AuthProduct.MOBILE]: 5_184_000 },
+      cookieSecure: true,
+      ...auth,
+    },
+  };
+}
+
 export interface TestAppOptions {
   logFormat?: LogFormat;
+  /** 설정 덮어쓰기 (운영 `main.ts`처럼 같은 값이 AppConfig DI와 `configureApp`에 같이 들어간다) */
+  config?: ConfigOverrides;
 }
 
 export async function createTestApp(options: TestAppOptions = {}): Promise<INestApplication<App>> {
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule], controllers: [TestController] }).compile();
+  const config = testAppConfig(options.config);
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(config)], controllers: [TestController] }).compile();
   const app = moduleRef.createNestApplication<INestApplication<App>>({ logger: new AppLogger(options.logFormat ?? 'json') });
-  configureApp(app, { corsOrigins: [TEST_CORS_ORIGIN] });
+  configureApp(app, { corsOrigins: config.corsOrigins, trustProxy: config.trustProxy });
   await initApp(app);
   return app;
 }

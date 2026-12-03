@@ -5,6 +5,7 @@
  * 순서
  * 0. Zod 기본 오류 문구를 한국어로 (`configureZodLocale`)
  * 1. 요청 단계 미들웨어 — 모두 `init()` 때 등록되는 본문 파서보다 **앞**에서 실행된다:
+ *    (그 전에 Express `trust proxy` 설정 — throttler·로그인 실패 카운터가 같은 `req.ip`를 보게, 01-auth 6.3)
  *    요청 컨텍스트(요청 ID·접근 로그) → `/api` no-store → **보안 훅**(보안 헤더 → CSRF 검사) → **CORS** → JSON 전용 검사
  *    - 요청 컨텍스트가 맨 앞: CSRF 거부·CORS 사전 요청·JSON 전용 400·404에도 `X-Request-Id`가 붙는다.
  *    - 보안 훅(`useSecurityHeaders`·`enableCsrfProtection`은 Nest가 한 훅으로 묶어 **처음 호출한 위치**에 `app.use()`로 등록)이
@@ -26,7 +27,7 @@ import { noStoreMiddleware } from './common/http/no-store.middleware.js';
 import { requestContextMiddleware } from './common/request-context/request-context.middleware.js';
 import { AppValidationPipe } from './common/validation/validation.pipe.js';
 import { configureZodLocale } from './common/validation/zod-locale.js';
-import { normalizeOriginList, ORIGIN_MESSAGE } from './config/app-config.js';
+import { isValidTrustProxy, normalizeOriginList, ORIGIN_MESSAGE, TRUST_PROXY_MESSAGE, type TrustProxy } from './config/app-config.js';
 
 export const API_PREFIX = 'api/v1';
 /** 접두사 밖에 두는 경로 */
@@ -45,6 +46,11 @@ export interface ConfigureAppOptions {
    * `configureApp`이 다시 검증·정규화(중복 제거)해 CORS·CSRF에 같은 목록을 넘긴다 — 형식이 틀리면 오류(값 없이 위치만).
    */
   corsOrigins: readonly string[];
+  /**
+   * Express `trust proxy` (01-auth 6.3). `AppConfig.trustProxy`를 넘긴다. `configureApp`이 다시 검사한다 — `true` 등 틀린 값이면 오류(값 없음).
+   * 개발 `loopback`: Vite 프록시(`xfwd: true`)가 덧붙인 `X-Forwarded-For` 오른쪽 끝(실제 주소)이 `req.ip`가 된다.
+   */
+  trustProxy: TrustProxy;
 }
 
 /** CORS 설정 (00-common 7.8): 정확한 출처 목록(와일드카드·출처 반사 없음), 쿠키 허용, 허용·노출 헤더 */
@@ -69,8 +75,19 @@ export function resolveCorsOrigins(origins: readonly string[]): string[] {
   return normalized;
 }
 
+/** `configureApp`에 넘어온 `trust proxy` 값을 다시 검사해 Express 설정 값으로 바꾼다. 오류 메시지에 값은 넣지 않는다 */
+export function resolveTrustProxy(value: TrustProxy): false | string | number | string[] {
+  if (!isValidTrustProxy(value)) {
+    throw new Error(`trustProxy: ${TRUST_PROXY_MESSAGE}`);
+  }
+  return typeof value === 'object' ? [...value] : value;
+}
+
 export function configureApp(app: INestApplication, options: ConfigureAppOptions): INestApplication {
   const corsOrigins = resolveCorsOrigins(options.corsOrigins);
+  const trustProxy = resolveTrustProxy(options.trustProxy);
+  // Express는 요청마다 이 설정으로 `req.ip`를 계산한다(앱 설정 값 — 등록 순서와 무관). 검사가 끝난 뒤 맨 앞에서 한 번
+  (app.getHttpAdapter().getInstance() as { set(name: string, value: unknown): unknown }).set('trust proxy', trustProxy);
   // Zod 기본 오류 문구 한국어 (스키마가 문구를 지정하지 않은 경우, 사용자 결정 2026-12-02)
   configureZodLocale();
   app.use(requestContextMiddleware(options.logger ?? new Logger('Access')));

@@ -4,10 +4,17 @@ import {
   AppConfigError,
   DEFAULT_CORS_ORIGINS,
   DEFAULT_PORT,
-  loadAppConfig,
+  type Env,
+  isTrustedProxyAddress,
+  loadAppConfig as loadAppConfigRaw,
   normalizeOrigin,
   normalizeOriginList,
+  parseTrustProxy,
 } from './app-config.js';
+
+/** 필수 `JWT_ACCESS_SECRET`을 채운 채로 읽는다 (다른 변수 테스트용). 비밀키 자체 테스트는 `loadAppConfigRaw` */
+const TEST_SECRET = 'unit-test-secret-SECRET-0123456789abcdef';
+const loadAppConfig = (env: Env = {}) => loadAppConfigRaw({ JWT_ACCESS_SECRET: TEST_SECRET, ...env });
 
 function expectConfigError(run: () => unknown): AppConfigError {
   try {
@@ -20,17 +27,36 @@ function expectConfigError(run: () => unknown): AppConfigError {
 }
 
 describe('loadAppConfig', () => {
-  it('아무것도 없으면 기본값', () => {
+  it('비밀키 말고 아무것도 없으면 기본값', () => {
     expect(loadAppConfig({})).toEqual({
       port: DEFAULT_PORT,
       corsOrigins: DEFAULT_CORS_ORIGINS,
       logFormat: 'text',
       nodeEnv: 'development',
+      trustProxy: false,
+      auth: {
+        jwtAccessSecret: TEST_SECRET,
+        accessTokenTtlSeconds: 900,
+        refreshTokenTtlSeconds: { WEB: 604_800, MOBILE: 5_184_000 },
+        cookieSecure: true,
+      },
     });
   });
 
   it('빈 문자열·공백만 = 미설정 → 기본값', () => {
-    expect(loadAppConfig({ PORT: '', CORS_ORIGINS: '   ', LOG_FORMAT: ' ', NODE_ENV: '' })).toEqual(loadAppConfig({}));
+    expect(
+      loadAppConfig({
+        PORT: '',
+        CORS_ORIGINS: '   ',
+        LOG_FORMAT: ' ',
+        NODE_ENV: '',
+        ACCESS_TOKEN_TTL_SECONDS: ' ',
+        REFRESH_TOKEN_TTL_WEB_SECONDS: '',
+        REFRESH_TOKEN_TTL_APP_SECONDS: '',
+        AUTH_COOKIE_SECURE: ' ',
+        TRUST_PROXY: '',
+      }),
+    ).toEqual(loadAppConfig({}));
   });
 
   it('값 해석: 앞뒤 공백 trim', () => {
@@ -148,11 +174,131 @@ describe('loadAppConfig', () => {
 
   it('인자가 없으면 process.env를 읽는다', () => {
     vi.stubEnv('PORT', '4321');
+    vi.stubEnv('JWT_ACCESS_SECRET', TEST_SECRET);
     try {
-      expect(loadAppConfig().port).toBe(4321);
+      expect(loadAppConfigRaw().port).toBe(4321);
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+});
+
+describe('loadAppConfig — 인증 (01-auth 8장)', () => {
+  describe('JWT_ACCESS_SECRET', () => {
+    it.each([undefined, '', '   '])('없으면(%j) 기동 실패 — 기본값 없음', (secret) => {
+      const error = expectConfigError(() => loadAppConfigRaw({ JWT_ACCESS_SECRET: secret }));
+      expect(error.issues).toEqual([{ variable: 'JWT_ACCESS_SECRET', message: expect.stringContaining('32바이트') }]);
+    });
+
+    it('UTF-8 32바이트 이상만 — 31바이트는 실패, 값은 오류에 없음', () => {
+      const short = 'LEAKME-'.padEnd(31, 'x');
+      const error = expectConfigError(() => loadAppConfigRaw({ JWT_ACCESS_SECRET: short }));
+      expect(error.issues.map((issue) => issue.variable)).toEqual(['JWT_ACCESS_SECRET']);
+      expect(inspect(error, { showHidden: true, depth: 10 })).not.toContain('LEAKME');
+      expect(loadAppConfigRaw({ JWT_ACCESS_SECRET: 'x'.repeat(32) }).auth.jwtAccessSecret).toBe('x'.repeat(32));
+    });
+
+    it('글자 수가 아니라 바이트 수로 센다 (한글 11자 = 33바이트 통과)', () => {
+      expect(loadAppConfigRaw({ JWT_ACCESS_SECRET: '가'.repeat(11) }).auth.jwtAccessSecret).toBe('가'.repeat(11));
+      expect(() => loadAppConfigRaw({ JWT_ACCESS_SECRET: '가'.repeat(10) + 'x' })).toThrow(AppConfigError);
+    });
+
+    it('다른 변수 오류와 함께 모아 알린다', () => {
+      const error = expectConfigError(() => loadAppConfigRaw({ PORT: 'x' }));
+      expect(error.issues.map((issue) => issue.variable).sort()).toEqual(['JWT_ACCESS_SECRET', 'PORT']);
+    });
+  });
+
+  it.each([
+    ['ACCESS_TOKEN_TTL_SECONDS', '60', '3600', ['59', '3601']],
+    ['REFRESH_TOKEN_TTL_WEB_SECONDS', '3600', '7776000', ['3599', '7776001']],
+    ['REFRESH_TOKEN_TTL_APP_SECONDS', '3600', '7776000', ['3599', '7776001']],
+  ] as const)('%s: %s~%s 정수 초만', (variable, min, max, outOfRange) => {
+    const read = (value: string) => {
+      const auth = loadAppConfig({ [variable]: value }).auth;
+      if (variable === 'ACCESS_TOKEN_TTL_SECONDS') return auth.accessTokenTtlSeconds;
+      return auth.refreshTokenTtlSeconds[variable === 'REFRESH_TOKEN_TTL_WEB_SECONDS' ? 'WEB' : 'MOBILE'];
+    };
+    expect(read(min)).toBe(Number(min));
+    expect(read(` ${max} `)).toBe(Number(max));
+    for (const bad of [...outOfRange, '900.5', '-900', '15m', '1e3', '9'.repeat(400)]) {
+      const error = expectConfigError(() => loadAppConfig({ [variable]: bad }));
+      expect(error.issues).toEqual([{ variable, message: `${min}~${max} 사이의 정수(초)여야 해요` }]);
+    }
+  });
+
+  it('제품별 refresh 수명은 따로 (WEB ↔ _WEB_, MOBILE ↔ _APP_)', () => {
+    expect(
+      loadAppConfig({ REFRESH_TOKEN_TTL_WEB_SECONDS: '7200', REFRESH_TOKEN_TTL_APP_SECONDS: '86400' }).auth.refreshTokenTtlSeconds,
+    ).toEqual({ WEB: 7_200, MOBILE: 86_400 });
+  });
+
+  describe('AUTH_COOKIE_SECURE', () => {
+    it('소문자 true·false만, 기본 true', () => {
+      expect(loadAppConfig({}).auth.cookieSecure).toBe(true);
+      expect(loadAppConfig({ AUTH_COOKIE_SECURE: 'false' }).auth.cookieSecure).toBe(false);
+      expect(loadAppConfig({ AUTH_COOKIE_SECURE: ' true ' }).auth.cookieSecure).toBe(true);
+      for (const bad of ['TRUE', 'False', '0', '1', 'yes']) {
+        expect(expectConfigError(() => loadAppConfig({ AUTH_COOKIE_SECURE: bad })).issues).toEqual([
+          { variable: 'AUTH_COOKIE_SECURE', message: 'true 또는 false여야 해요' },
+        ]);
+      }
+    });
+
+    it('production에서 false면 기동 실패 (다른 오류와 함께)', () => {
+      const error = expectConfigError(() => loadAppConfig({ NODE_ENV: 'production', AUTH_COOKIE_SECURE: ' false ' }));
+      expect(error.issues.map((issue) => issue.variable).sort()).toEqual(['AUTH_COOKIE_SECURE', 'CORS_ORIGINS']);
+      const ok = loadAppConfig({ NODE_ENV: 'production', CORS_ORIGINS: 'https://app.example', AUTH_COOKIE_SECURE: 'true' });
+      expect(ok.auth.cookieSecure).toBe(true);
+    });
+
+    it('development·test에서는 false 허용 (LAN http·Safari localhost 개발용)', () => {
+      expect(loadAppConfig({ NODE_ENV: 'test', AUTH_COOKIE_SECURE: 'false' }).auth.cookieSecure).toBe(false);
+    });
+  });
+
+  describe('TRUST_PROXY', () => {
+    it('false·loopback·홉 수·IP·CIDR 목록', () => {
+      expect(loadAppConfig({}).trustProxy).toBe(false);
+      expect(loadAppConfig({ TRUST_PROXY: 'false' }).trustProxy).toBe(false);
+      expect(loadAppConfig({ TRUST_PROXY: ' loopback ' }).trustProxy).toBe('loopback');
+      expect(loadAppConfig({ TRUST_PROXY: '1' }).trustProxy).toBe(1);
+      expect(loadAppConfig({ TRUST_PROXY: '5' }).trustProxy).toBe(5);
+      expect(loadAppConfig({ TRUST_PROXY: '10.0.0.1, 172.16.0.0/12,::1,fd00::/16' }).trustProxy).toEqual([
+        '10.0.0.1',
+        '172.16.0.0/12',
+        '::1',
+        'fd00::/16',
+      ]);
+    });
+
+    it('true·0·6 이상·모두 신뢰(/0)·이름·틀린 주소는 기동 실패, 값은 오류에 없음', () => {
+      for (const bad of ['true', 'TRUE', '0', '6', '01', '1.5', 'Loopback', 'loopback,10.0.0.1', '0.0.0.0/0', '::/0', '0.0.0.0/1,128.0.0.0/1', '::/1,8000::/1', '10.0.0.0/33', '10.0.0.0/08', '10.0.0.0/255.0.0.0', '10.0.0.1,', 'fe80::1%eth0', 'SECRET.example', '10.0.0.256']) {
+        const error = expectConfigError(() => loadAppConfig({ TRUST_PROXY: bad }));
+        expect(error.issues.map((issue) => issue.variable), bad).toEqual(['TRUST_PROXY']);
+        expect(inspect(error, { showHidden: true, depth: 10 })).not.toContain('SECRET');
+      }
+    });
+  });
+});
+
+describe('isTrustedProxyAddress · parseTrustProxy', () => {
+  it('주소·접두사 길이 경계 (IPv4 /8~/32, IPv6 /16~/128 — S-1)', () => {
+    expect(isTrustedProxyAddress('10.0.0.0/8')).toBe(true);
+    expect(isTrustedProxyAddress('10.0.0.0/7')).toBe(false);
+    expect(isTrustedProxyAddress('10.0.0.0/1')).toBe(false);
+    expect(isTrustedProxyAddress('10.0.0.0/32')).toBe(true);
+    expect(isTrustedProxyAddress('fd00::/16')).toBe(true);
+    expect(isTrustedProxyAddress('fd00::/15')).toBe(false);
+    expect(isTrustedProxyAddress('::/1')).toBe(false);
+    expect(isTrustedProxyAddress('::1/128')).toBe(true);
+    expect(isTrustedProxyAddress('::1/129')).toBe(false);
+    expect(isTrustedProxyAddress('::ffff:10.0.0.1')).toBe(true);
+    expect(isTrustedProxyAddress('')).toBe(false);
+  });
+
+  it('빈 항목은 틀린 값 (쉼표 실수를 조용히 넘기지 않음)', () => {
+    expect(parseTrustProxy('10.0.0.1,,10.0.0.2')).toBeNull();
   });
 });
 
