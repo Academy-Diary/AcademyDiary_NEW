@@ -56,6 +56,21 @@
   - QA 반영(fix1, 2026-12-03, `docs/qa/reports/2026-12-03-0-5-c1-1-app-core.md`): Y-1 픽스처 주석 정정, Y-2 모바일 `admin` 픽스처·시나리오(운영자 소속 없음 → L-S9), Y-3 0-5 계획 6장에 C 나누기 구현 기록, I-3 REJECTED·TEACHER·undefined 테스트, I-4 import·내보내기 순서. **병합 순서: C1-1 먼저, F1이 rebase(PM 결정)** → L-S6d 픽스처·`selectable`은 F1 rebase 때
   - 결정: WebKit 설치 허용(사용자 캐시), 모바일 원장·강사 전용 상태 → L-S9 방어 유지, 모바일 [다시 시도] Primary 유지
 
+- **1-1 F1 app-core 계약 교체 구현 (2026-12-03, worktree `feat-1-1-f1-contracts`, 미커밋 — qa 대기)**
+  - `auth/contracts.ts` 삭제 → shared `SessionResponseSchema`·`RefreshResponseSchema`(판별 유니온) 사용. app-core는 세션 타입을 다시 내보내지 않음 → web은 `SessionResponse`·`SessionMembership`을 `@academy/shared`에서 import
+  - client: 응답 `refreshTransport` ≠ 앱 전송 방식 → 응답 오류, `onActiveAcademyChanged`(보낸 academyId가 있고 다를 때만), BODY 409 재시도 전 저장소 다시 읽기(값 없으면 signed-out), 사용 중 403 → access 삭제 + `onRefreshRejected`(토큰 다시 받기 전까지 1번), 회전 refresh 저장 실패 → 1회 재시도 후 `onRefreshTokenSaveError`·계속(Q4 A)
+  - errors: `ApiError.retryAfterSeconds`, `parseRetryAfter`(정수 초만, 그 밖 null)
+  - 픽스처 `selectable`(2.6 규칙 검사 테스트), L-S6d 픽스처·시나리오 웹 `teacher-inactive`·`membership-inactive-null` / 모바일 `parent-inactive`·`membership-inactive-null`, MSW 재발급 응답 판별 유니온 + `activeAcademyId`(보낸 학원 유지)
+  - web Vite 프록시 `xfwd: true`. 웹 L-S6d 화면은 W3(지금은 StatusScreens `default` → L-S9 표시)
+  - app-core 테스트 164, web 50, Playwright 7. 약 780줄(삭제 72 포함, docs 제외)
+  - PM 답(2026-12-03): Q1 웹 L-S6d는 계획대로 W3(그때까지 L-S9로 보이는 공백 허용, tester 전달은 PM) / Q2 403 뒤 재시도 동작은 W3 때 designer·qa 확인 / Q3 app-core `Session` 내보내기 제거 영향(C1-2~, `backup/c1-full` 코드 → shared `SessionResponse`)은 C1-2 지시 때 PM이 전달. 리뷰 대기 중 수정 금지(→ 아래 fix1에서 해제)
+  - **리뷰 1회차 반영(fix1, 2026-12-03)** — 입력 QA `2026-12-03-1-1-f1-contracts.md`(O-1·O-2·Y-1~3·Z-1), agy High(=O-1)
+    - O-1: 사용 중 재발급 403 때 access를 **지우지 않고** `accessStale` 표시 → 다음 요청은 만료 access를 보내지 않고 재발급부터(성공 → 계속·거부 풀림 / 403 → 그대로 실패·알림 1번 / 401 → L-S8). 로그인 상태(토큰 있음) 유지라 화면 이동이 /login으로 가지 않음. R1-2(옛 토큰으로 401→403 되풀이)도 만족. 재발급 제외 경로(로그아웃)는 그대로 보냄
+    - O-2·Z-1: web `onActiveAcademyChanged` = `queryClient.clear()` + `refetchSessionOnce()`(PM 결정: 학원 전환처럼 캐시 비움)
+    - Y-1 shared import 합침, Y-3 web `app/refresh-recovery.test.tsx`(예전 동작에서 실패 확인), Y-2 일부: MSW 재발급이 소속 행 있는 학원만 유지(2.6). 재발급 403·409·429·사용 중 만료 시나리오는 F2로
+    - 테스트 app-core 168, web 52, e2e 7. **줄 수 1,033(docs 제외) — 1,000 초과, PM 보고**(Retry-After를 F2로 옮기면 약 957)
+  - **fix2 (2026-12-03, PM 결정 A)**: 재발급 보강 ④ `Retry-After`(`retryAfterSeconds`·`parseRetryAfter`·`toError` 헤더 전달·테스트)를 F1에서 빼고 **F2로** 옮김(계획 F1·F2 행·10장 기록). 최종 968줄(소스 440·테스트 528), app-core 155, web 52, e2e 7. 빼 둔 코드 참고: 1-1 계획 3.4 ④·01-auth 6.1(정수 초만, 그 밖 null)
+
 ## 결정 사항 (승인됨)
 - 2026-12-02 0-5 계획 ② 승인 (plans/0-5 9.1): Q1 Vite 프록시 / **Q2 jsdom 29.1.1 + 루트 engines >=24.11 유지(사용자 결정, 추천과 다름)** / Q3 "준비 중" 자리 화면 / **Q4 web·mobile-web react·react-dom 19.3.0 정확 고정(catalog)** — 19.3.0 취약점 0건, 19.3.1은 react-server-dom RCE(GHSA-xqc2-xf4c-x3h3) 패치라 SPA 무관, Dependabot 19.3.1 알림은 이 근거로 무시, react-dom 보안 패치가 Expo보다 먼저 나오면 웹 분리 재검토·PM 보고 / Q5 packages/app-core / Q6 셸 포함(출처 검사·callShell 타임아웃) / Q7 개발 MSW / Q8 tokens 분리 안 함 / Q9 user-scalable=no 제거 / catalog는 backend B1이 먼저 만들고 frontend는 항목만 추가
 - 2026-12-01 사용자 결정 → `docs/frontend/decisions/frontend-stack.md` **승인됨 (2026-12-01)**, 10장 결정 기록
@@ -67,6 +82,7 @@
   - Q7 혼합안 B: RAC + CSS 변수·CSS Modules, shadcn 관례(코드 소유·variant/size·data-slot)만 차용, Lucide, 토스트 직접 구현, optimize-locales-plugin(ko-KR)
 
 ## 미해결 질문
+- (F1, 2026-12-03) 사용 중 재발급 403 뒤 동작 — fix1에서 access 유지 + 다음 요청 먼저 재발급으로 바꿈. 배너 표시·해제는 W3 때 designer·qa 확인(PM)
 - (1-1 계획, 2026-12-03) Q1~Q7 결정됨(9.2). 남은 backend 요청(backend 계획에 없음 → PM 전달): shared 스키마 PR 먼저, 개발 `AUTH_COOKIE_SECURE=false` 안내(셸 밖 LAN IP·Safari localhost), 상태별 시드 계정
 - 결제 앱 호출 시 Android `intent://` 처리 (결제 기능 때)
 - designer 확인 요청(plans 10.2): L-S8 배너 표시 시점, 탭 이동 후 마지막 화면 유지 여부, 메뉴·탭 Lucide 아이콘 지정, 7.15 요청 ID 갱신
@@ -125,3 +141,6 @@
 - 2026-12-03: 1-1 ② 승인 결정 9.2 기록, backend 계획과 PR 이름·의존 대조(A1 → F1, A6·A7·D1·D2 → 통합 확인 일치)
 - 2026-12-03: C1을 4개 PR로 나눔(사용자 결정). C1-1(app-core 모바일 판정·픽스처) 워크트리에 준비, typecheck·lint·test 통과, 커밋 안 함
 - 2026-12-03: C1-1 QA 반영(Y-1~Y-3, I-3·I-4 일부). typecheck·lint·test 통과, 커밋 안 함
+- 2026-12-03: F1 fix2 — Retry-After를 F2로 옮김(PM 결정 A), 968줄. 전체 검증 통과, 커밋 안 함
+- 2026-12-03: F1 리뷰 1회차 반영(O-1 access 유지·먼저 재발급, O-2·Z-1 캐시 비움 재조회, Y-1·Y-3, Y-2 일부). 전체 검증 통과, 1,033줄 초과 보고, 커밋 안 함
+- 2026-12-03: 1-1 F1 구현(shared 스키마 교체·재발급 보강 ①~④·Q4·픽스처 selectable/L-S6d·xfwd, QA C1-1 I-1·I-2 반영). typecheck·lint·test·e2e 통과, 커밋 안 함
