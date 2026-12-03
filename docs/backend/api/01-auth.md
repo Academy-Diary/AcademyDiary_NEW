@@ -417,6 +417,7 @@
 | C. 그대로 | | 위 문제 |
 
 **실서버 (☑️Q8)**: `TRUST_PROXY`에 홉 수(`1`) 또는 프록시 주소·CIDR. 기본 `false`, `true`는 AppConfig가 거부(누구나 `X-Forwarded-For`로 제한 회피). 값은 배포 결정 때.
+- ☑️ (사용자 결정 S-1 = A, 2026-12-03) CIDR은 **IPv4 `/8`·IPv6 `/16`보다 넓으면 거부** — `/1` 두 개처럼 넓은 대역을 합쳐 `true`와 같아지는 설정 방지(`/0`도 같은 이유로 거부).
 - 구현: `configureApp`에서 Express `set('trust proxy', config.trustProxy)`. throttler(`req.ip`)·실패 카운터가 같은 값.
 
 ---
@@ -620,6 +621,7 @@ B4의 `src/config/app-config.ts`(Zod로 env 1회 파싱, 실패 시 기동 중�
 | 2026-12-03 | 사용자 결정 Q1 = 1-6 반영: 비밀번호 변경 API(3.6)·`user.passwordMustChange`·`PASSWORD_CHANGE_REQUIRED`·`@AllowPasswordChangeRequired`·현재 비밀번호 실패 제한·me/password 테스트·C16·C17·dba ③을 16장 "1-6 이월"로 옮김(내용 보존), 엔드포인트 5개, "Q1 = 1-1일 때/1-6일 때" 문장 정리, 13.1에 Q1 기록 |
 | 2026-12-03 | 맞추기 2회차(사용자 결정 반영): Q2 원장 본인 대기·반려 학원 선택 가능 복원, Q3 L-S6d 확정·자동 이동·배너 없음·null 방어 문구, B-4 WEB은 `CONSENT_PENDING` 건너뜀, Q4~Q12 확정(13.1), Q1 영향 표기를 designer와 같은 "Q1 = 1-1일 때 / Q1 = 1-6일 때"로 통일, 10.1 구현 순서(shared 세션·재발급 스키마 1단계) |
 | 2026-12-03 | designer 화면 명세와 맞추기 1회차: 비밀번호 변경 API(3.6)·`passwordMustChange`·`PASSWORD_CHANGE_REQUIRED` 추가(Q1 추천을 1-1 포함으로 변경), `MEMBERSHIP_INACTIVE` → 상태 화면 L-S6d(Q3 추천 변경)·재발급의 `LEFT` 학원 유지, `selectable` 규칙을 `APPROVED ∧ ACTIVE`로 단순화(원장 대기 학원 예외 삭제)·정렬은 화면, WEB에서 `NO_ACADEMY`가 `CONSENT_PENDING`보다 먼저, 비밀번호 변경 후 지금 세션 유지(C16), 현재 비밀번호 실패 제한, 임시 문구 3개 designer 확정안 채택, 11장을 B-1~B-13 답으로 교체 |
+| 2026-12-03 | 사용자 결정 S-1(A2 리뷰, QA Y-1): 6.3 `TRUST_PROXY` CIDR 접두사 하한 IPv4 `/8`·IPv6 `/16` |
 | 2026-12-03 | 사용자 결정 S-1(A1 리뷰): 3.1 로그인 길이 초과 문구("아이디는 30자 이하로 입력해 주세요" / "비밀번호는 128자 이하로 입력해 주세요") 지정, 프론트 입력 칸 `maxLength` 30/128 |
 
 ---

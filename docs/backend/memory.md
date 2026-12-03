@@ -24,6 +24,9 @@
 
 - **1-1 A1 shared 인증 스키마 구현 완료(미커밋, 브랜치 `feat/1-1-a1-shared-auth`, main 4783621 기준)**: `api/common/session.ts`(`SessionState.MEMBERSHIP_INACTIVE` NO_ACADEMY 다음, `SessionUserSchema`·`ActiveAcademySchema`·`SessionMembershipSchema`(`selectable`)·`SessionResponseSchema`), `api/common/entity-id.ts`(내부, `EntityId`), `api/auth/{token-fields(내부),login,refresh,switch-academy,logout,index}.ts`(판별 유니온 COOKIE → `z.null()`), `validation/{login-id,password,index}.ts`(7장 문구·도움말), `ACADEMY_NOT_SELECTABLE`(ErrorCode 30개), api `error-messages.ts` 신규 코드 + 멱등 문구 2개 확정안. 루트 진입점에서만 export(하위 진입점 추가 없음). shared 249·api 312 통과. 줄 수 ~700
 
+- **1-1 A2 설정·비밀번호 해시 구현 완료(미커밋, 브랜치 `feat/1-1-a2-config-hash`, main 99f704b 기준)**: `AppConfig`를 필드만 있는 추상 클래스(= DI 토큰)로, `trustProxy`·`auth{jwtAccessSecret, accessTokenTtlSeconds, refreshTokenTtlSeconds{WEB,MOBILE}, cookieSecure}` 추가(01-auth 8장 검증), `AppConfigModule.forRoot`(@Global, 깊은 freeze 복사본), `AppModule.forRoot(config)`(정적 @Module은 유지 — 메타데이터 검사용), `configureApp({ corsOrigins, trustProxy })`(재검사 후 Express `set('trust proxy')`), `auth/password/password-hasher.ts`(`PasswordHasher`·`hashPassword`·`assertArgon2Available`), `createTestApp({ config })`·`testAppConfig()`, TestController `GET __test/ip`, `.env.example`. **jose 설치 안 함(계획상 A3)**. 단위 415 통과, e2e 미실행. **변경 1,006줄 → 분할 보고(A2a 설정·DI·trust proxy ~620 / A2b 해시 ~385)**
+- A2 사실: Node 24 `crypto.argon2`는 namespace로 접근(이름 import는 없는 빌드에서 링크 오류), 빈 message 허용, memory 최소 8·p. proxy-addr은 `/0`·틀린 주소를 **값이 든 메시지**로 던짐 → AppConfig가 먼저 거부. `@Ip()`는 Express `req.ip`(trust proxy 반영). Nest 12 `HttpServer.getInstance()`는 타입 인자 없음
+
 ## 결정 사항 (승인됨)
 - (2026-12-01) 0-3 공통 API 규칙: 토큰 활성 학원+재발급에 academyId / access 15분·refresh 웹 7일·앱 60일 / 셸 secureStore+BODY / envelope 없음 / 평면 에러(code 분기) / 문구는 서버 기본+프론트 code 덮어쓰기, 필드 문구는 shared 스키마 / Zod 4 shared 공유+pnpm catalog / 응답 스키마+직렬화 인터셉터 / 오프셋+누적 목록 커서 / 요청 ID 5xx만 / throttler 도입 / 인증 라이브러리는 1-1(잠정 jose)
 - API 명세는 백엔드가 `docs/backend/api/<기능>.md`로 설계 → 승인 후 구현
@@ -113,6 +116,8 @@
 - [ ] ERD 지적: `bill_item` UNIQUE(`session_id`, 청구 학생) → DBA A2(생성 컬럼)로 구현 가능 확인됨, 정책 결정 대기
 
 ## 작업 로그
+- 2026-12-03: A2 리뷰 반영(QA 2026-12-03-1-1-a2-config-hash) — S-1=A TRUST_PROXY CIDR 하한 v4 /8·v6 /16(01-auth 6.3·이력), Y-2 `PasswordHasher.warmUp()`(A6 `AuthModule.onModuleInit`에서 await할 것, 실패 시 캐시 비움), Y-3 needsRehash 병렬도 차이, Y-4 `__test/ip` 제거(단위 trust-proxy 유지), I-1·I-2(v=19만)·I-5. I-3(설정 객체 로그 금지)은 A3, I-4는 A5~A7 확인. 분할 A2a/A2b 승인, jose는 A3. 단위 419 통과
+- 2026-12-03: 1-1 A2 구현 — AppConfig 인증·TRUST_PROXY 항목, 전역 DI, trust proxy(실제 Express 단위 테스트), argon2id 해시(PHC·needsRehash·더미 검증·저장 해시 범위 상한). typecheck·lint·test 통과. 1,006줄로 기준 초과 → 커밋 경계 분할안 PM 보고. 개발자 `.env`에 `JWT_ACCESS_SECRET` 필요(없으면 기동 실패)
 - 2026-12-03: B5 QA(2026-12-03-0-5-b5-tests) 반영 — Y1 Map·Set 재귀·클래스 인스턴스 `[객체: 이름]`·Date/RegExp 유지, Y2 getter 미호출(`getContextAndMessagesToPrint` 재정의로 최상위도)·읽기 실패 표식·정리/출력 실패 시 고정 문구(로그 호출 무예외), W2 기본 ThrottlerGuard 직접 사용 검사, conventions 2.3·3장·근거(QA B5, `.claude/agents/backend.md`). 단위 338. e2e는 이번 지시에 없어 미실행. W3(Docker 끈 확인)은 unit-env spec으로 갈음 — 사용자 보고 대상(PM)
 - 2026-12-03: B5 e2e 실행(PM 지시, 워크트리 루트 .env 복사본 사용) — api e2e 68 ×2회, 루트 test:e2e(api 68·web 7) 통과, probe 잔여 0. PM 결정 Q2 유지·Q3 A6 보류·Q4 제외·Q5 QA 뒤 승인 기록
 - 2026-12-03: 0-5 B5 구현 — test:e2e·unit-env·lint 범위·메타데이터 검사(변이 확인: schema·@Throttle 제거 시 실패)·AppLogger 중첩 Error·createTestApp 통일·conventions.md. typecheck·lint·test 통과, e2e 미실행(DB 변경 금지 지시). 변경 ~520줄(lockfile 제외)
