@@ -1,6 +1,6 @@
 # 백엔드 코딩 규칙 (apps/api · packages/shared)
 
-> 문서 상태: 초안 · 담당: backend · 작성: 2026-12-03 (0-5 B5)
+> 문서 상태: **승인됨 (2026-12-03)** · 담당: backend · 작성: 2026-12-03 (0-5 B5)
 > 근거: `docs/backend/plans/0-5-common-infra.md`(승인 2026-12-02) 2.1-19·4.5·5장 B5, `docs/backend/api/00-common.md`, QA 보고서 `docs/qa/reports/2026-12-02-0-5-b3-http.md`(B3-5·B3-6·B3-7·B3-10·R1-C·R2-A)·`2026-12-02-0-5-b4-security.md`(Y3)·`2026-12-03-0-5-b5-tests.md`(Y1·Y2·W2), `docs/backend/decisions/orm.md` 부록 C2, backend 에이전트 정의 `.claude/agents/backend.md`(엔드포인트별 단위 테스트·권한·다른 학원 차단 테스트 — 5장).
 > 이 문서는 **이미 승인된 설계를 코드에서 지키는 방법**만 모은다. 새 동작·엔드포인트를 정하지 않는다. 충돌하면 00-common·기능 명세가 우선한다.
 
