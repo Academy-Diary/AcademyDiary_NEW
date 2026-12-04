@@ -22,6 +22,7 @@
 - 2026-12-03: 1-1 F1(app-core 계약 교체, worktree 미커밋) 검사 — 🔴0 🟠2(O-1 사용 중 재발급 403 뒤 access 삭제 → 다음 메뉴 이동이 재발급 없이 /login(화면 2.8 위반·회귀), O-2 web이 `onActiveAcademyChanged` 미연결) 🟡3 ⚪5, 설계 확인 Z-1(활성 학원 변경 시 캐시 비움 여부). 이월 0-5 B R1-2·C1-1 I-1·I-2 해소. PR 782줄(docs 제외). **수정 필요, 재검사 1회.** 보고서 `docs/qa/reports/2026-12-03-1-1-f1-contracts.md`
 - 2026-12-03: F1 재검사 1 — O-1(403 때 access 유지 + `accessStale`, 다음 요청은 재발급부터)·O-2/Z-1(캐시 비움 + 세션 재조회)·Y-1·Y-3 해소, Y-2 일부(403·409·429 MSW는 F2), Retry-After F2 이동 무변화 확인. 새 ⚪2, 설계 확인 Z-2(학원 바뀐 재발급 뒤 원요청 재전송 — aid 기준 변경 요청이 다른 학원에 반영될 수 있음, 첫 aid 기준 변경 API 전에 결정). 968줄. **통과, 재검사 불필요.** 새 파일 refresh-recovery.test.tsx 미추적(커밋 때 add)
 - 2026-12-03: 1-1 PR D2 개발용 시드(worktree feat-1-1-d1-account-core, 브랜치 feat/1-1-d2-seed 미커밋) 검사 — 🔴0 🟠0 🟡5(Y-1 teacher_leaving 수동 SQL·상태표 문서 없음, Y-2 시각 순서(joined<ack, created_at=실행 시각), Y-3 seedAdmin 역할 미검사·고정 이메일 1062 안내 없음, Y-4 기대 state 판정 함수 대조 테스트 없음(A4), Y-5 역할 리터럴) ⚪8, 설계 이슈 S-1(샘플 '일부만 있으면 오류' 편차 기록) S-2(동의 대기 학생 소속 상태 — 1-4). 15계정 기대 state 재계산 전부 일치. ~775줄. **통과, 재검사 불필요.** 보고서 `docs/qa/reports/2026-12-03-1-1-d2-seed.md`. A4 때 Y-4 확인
+- 2026-12-03: 1-1 F2b(app-core 진입 판정·학원 목록·조사, worktree `feat-1-1-f2b-entry` 미커밋) 검사 — 🔴0 🟠0 🟡3(Y-1 `canChooseOtherAcademy`가 중복 소속 제거 안 함 → academyOptions와 불일치, Y-2 운영자 판정 2 목록 경로 테스트 없음, Y-3 F2a·b·c 분할·조사 함수 이동 이월이 계획 문서에 없음(PM)) ⚪5, 설계 확인 S-1(운영자 '웹 소속' 범위·L-S6d 갇힘) S-2(방어 문구·강사 ack). 694줄. **통과, 재검사 불필요.** 보고서 `docs/qa/reports/2026-12-03-1-1-f2b-entry.md`. W2·W3: web 판정·배지·josa 두 벌 제거, web `assertAcademyReady`가 판정 2(웹 소속 운영자) 반영하는지
 - C1-2~C1-4 때 확인: Y-1~Y-3 반영, F1 병합 순서(selectable·MEMBERSHIP_INACTIVE 픽스처), 모바일 원장·강사 전용 상태 → L-S9 방어(/status)
 - 2026-12-03: 0-5 PR C1-2(mobile-web 기반·시작 흐름, worktree feat-0-5-c1-mobile-web 미커밋, 안 G — 오류 화면은 C1-3) 검사 — 🔴0 🟠0 🟡2(Y-1 C1-3·C1-4용 도우미 미사용 코드, Y-2 ROLE_LABEL·isMobileRoleValue 중복) ⚪8, 설계 확인 Z-1(/status 자리 문구 '학원 상태 안내 … Phase 0-5'). F1 콜백 3개 웹과 동일 연결, 탐침 P1로 onActiveAcademyChanged 확인. 946줄. **통과, 재검사 불필요.** 보고서 `docs/qa/reports/2026-12-03-0-5-c1-2-mobile-base.md`
 - C1-3 때 확인: TanStack 기본 오류 화면 해소(_app·/status 경로 errorComponent·[다시 시도]·한국어 — C1-2 I-1), refresh-recovery 회귀 테스트 복원(I-4), Y-1 도우미 실제 사용. M1: mobile-web Vite `xfwd`(I-2). M2: 시작 로딩 AU-C1(I-3 — 지금은 _app 카드 스켈레톤)
@@ -99,6 +100,8 @@
 - **app-core 콜백 추가 PR**: 새 콜백(`onXxx`)을 만들고 앱(web·mobile-web)에서 연결했는지 `createApiClient` 호출부 grep — 연결 담당 PR이 계획 표에 없으면 빠진다(F1 O-2)
 
 - **재발급 뒤 원요청 재전송**: 재발급이 다른 학원(`activeAcademyId`)을 돌려줘도 원요청(특히 POST)을 새 토큰으로 다시 보내는지 — 학원 경계(F1 Z-2)
+- **같은 목록을 쓰는 함수 쌍**(목록 만들기 ↔ 버튼 표시 조건): 한쪽만 중복 제거·필터를 하면 "버튼은 보이는데 모달은 빈" 불일치 — 파생 함수는 같은 목록에서 계산하는지(F2b Y-1)
+- **공용 함수로 옮기는 PR의 두 벌 기간**: 앱 쪽 옛 함수(web josa·blockedBadge·canEnterWebAcademy) 삭제가 다음 PR로 미뤄지면 계획 문서에 기록됐는지, 그 PR에서 실제로 지웠는지
 
 - **시드·운영 스크립트 가드**: production·DB 이름·호스트 검사를 빌드한 CLI로 실측(대소문자 NODE_ENV, 인코딩된 DB 이름 `%5F`, `localhost.`·`127.1`·IPv4-mapped, URL 쿼리). 호스트 검사는 SSH 터널을 못 막음. "멱등"은 같은 키의 다른 역할 행·고정 UNIQUE 값(이메일) 충돌까지 확인(D2 Y-3)
 - **샘플 데이터 시각**: DB 기본값 created_at(실행 시각)과 상대 시각(joined_at 등)이 섞이면 순서가 뒤집힘(D2 Y-2)
@@ -130,6 +133,7 @@
 
 ## 작업 로그
 - 2026-12-03 0-5 C1-2: install(frozen)·build --force 7(dist MSW 0·워커 삭제, index gzip 146.7KB)·typecheck --force 12·lint --force 10(mobile-web 기존 경고 1)·test 순차 10/10(mobile-web 13)·병렬 7회 중 2회 변경 밖 실패(web layout·api B3-1). 스크래치 탐침 P1~P7, 브라우저 mock 390 시나리오 7개·만료 배너·700폭. DB 명령 안 함. 통과
+- 2026-12-03 1-1 F2b: build·typecheck --force 12·lint --force 10(mobile-web 기존 경고 1)·test --force 순차 10/10(app-core 206)·prettier 통과, dist에 test/ 없음. 빌드 dist를 스크래치 .mjs로 호출한 탐침 P1~P10(운영자 판정 경로·Collator 정렬·조사 겹받침/괄호/공백·중복 소속). DB 명령 안 함. 통과
 - 2026-12-03 1-1 A2: typecheck --force 12·lint --force 10·test --force 10/10(api 415) 통과, e2e·DB 미실행(PM 지시). 스크래치 tsc 빌드로 production 기동 실패 5종 exit 1·비밀값 0회, Express trust proxy 4값 XFF 실측, argon2 운영 파라미터 타이밍(verify 12~13ms, 첫 dummy 23ms). 통과
 - 2026-12-03 F1 재검사 1: build·typecheck --force 12·lint --force 10·test --force 순차 10/10(app-core 155, web 52)·Playwright 7/7. 스크래치 탐침 P1~P5(P1·P2 해소 확인, P3 거부 뒤 401 → L-S8, P4 동시 3개 재발급 1·원요청 0, P5 학원 바뀐 뒤 POST 재전송). 통과
 - 2026-12-03 1-1 F1: install(frozen)·build·typecheck --force 12·lint --force 10(mobile-web 기존 경고 1)·test --force 순차 10/10(app-core 164, web 50)·web Playwright 7/7. 스크래치 vitest 탐침 P1(403 → 이동 = /login)·P2(activeAcademyId 999 → 세션 재조회 0회), shared dist ZodError 토큰 노출 4종 0회. DB 명령 안 함
