@@ -116,6 +116,9 @@ importers:
       drizzle-orm:
         specifier: 0.45.4
         version: 0.45.4(mysql2@3.24.6(@types/node@24.19.4))
+      jose:
+        specifier: 6.2.19
+        version: 6.2.19
       mysql2:
         specifier: 3.24.6
         version: 3.24.6(@types/node@24.19.4)
@@ -3752,6 +3755,9 @@ packages:
   jiti@2.7.0:
     resolution: {integrity: sha512-AC/7JofJvZGrrneWNaEnJeOLUx+JlGt7tNa0wZiRPT4MY1wmfKjt2+6O2p2uz2+skll8OZZmJMNqeke7kKbNgQ==}
     hasBin: true
+
+  jose@6.2.19:
+    resolution: {integrity: sha512-NnThKzdK4dJTUQOBoMB0bF3Xmw4EtbFTo4xzeLaoBwcuOdBVDQcKB3/86DUTWjVMXkZOdaqZVo2OU6DllhS+9Q==}
 
   js-tokens@10.0.2:
     resolution: {integrity: sha512-DXL98F5NsFBwDz7kcb4UUlrg9ePDgBCPjK4inUYi5gahxsTrKNW8Oh6F3WAuh7hntbP41EL/DkUYccRsDfLQLQ==}
@@ -8437,6 +8443,8 @@ snapshots:
   jimp-compact@0.16.1: {}
 
   jiti@2.7.0: {}
+
+  jose@6.2.19: {}
 
   js-tokens@10.0.2: {}
 
