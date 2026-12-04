@@ -235,6 +235,9 @@ importers:
 
   apps/mobile-web:
     dependencies:
+      '@academy/app-core':
+        specifier: workspace:*
+        version: link:../../packages/app-core
       '@academy/bridge':
         specifier: workspace:*
         version: link:../../packages/bridge
@@ -244,13 +247,31 @@ importers:
       '@academy/ui':
         specifier: workspace:*
         version: link:../../packages/ui
+      '@tanstack/react-query':
+        specifier: 'catalog:'
+        version: 5.108.4(@types/react@19.3.3)(react@19.3.0)
+      '@tanstack/react-router':
+        specifier: 'catalog:'
+        version: 1.170.46(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0)
+      lucide-react:
+        specifier: 'catalog:'
+        version: 1.85.0(@types/react@19.3.3)(react@19.3.0)
       react:
         specifier: 'catalog:'
         version: 19.3.0
       react-dom:
         specifier: 'catalog:'
         version: 19.3.0(react@19.3.0)
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
     devDependencies:
+      '@react-aria/optimize-locales-plugin':
+        specifier: 'catalog:'
+        version: 2.1.0
+      '@tanstack/router-plugin':
+        specifier: 'catalog:'
+        version: 1.170.0(@tanstack/react-router@1.170.46(@types/react@19.3.3)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))(esbuild@0.28.2)(rolldown@1.3.4)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15))
       '@testing-library/dom':
         specifier: 'catalog:'
         version: 10.4.2
@@ -275,6 +296,9 @@ importers:
       jsdom:
         specifier: 'catalog:'
         version: 29.1.1(@noble/hashes@1.8.0)
+      msw:
+        specifier: 'catalog:'
+        version: 3.0.8(@types/node@24.19.4)(typescript@6.0.3)(vite@8.4.0(@types/node@24.19.4)(esbuild@0.28.2)(jiti@2.7.0)(terser@5.51.4)(tsx@4.23.15))
       oxlint:
         specifier: 'catalog:'
         version: 1.96.0(oxlint-tsgolint@7.0.2009)

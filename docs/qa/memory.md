@@ -23,6 +23,9 @@
 - 2026-12-03: F1 재검사 1 — O-1(403 때 access 유지 + `accessStale`, 다음 요청은 재발급부터)·O-2/Z-1(캐시 비움 + 세션 재조회)·Y-1·Y-3 해소, Y-2 일부(403·409·429 MSW는 F2), Retry-After F2 이동 무변화 확인. 새 ⚪2, 설계 확인 Z-2(학원 바뀐 재발급 뒤 원요청 재전송 — aid 기준 변경 요청이 다른 학원에 반영될 수 있음, 첫 aid 기준 변경 API 전에 결정). 968줄. **통과, 재검사 불필요.** 새 파일 refresh-recovery.test.tsx 미추적(커밋 때 add)
 - 2026-12-03: 1-1 PR D2 개발용 시드(worktree feat-1-1-d1-account-core, 브랜치 feat/1-1-d2-seed 미커밋) 검사 — 🔴0 🟠0 🟡5(Y-1 teacher_leaving 수동 SQL·상태표 문서 없음, Y-2 시각 순서(joined<ack, created_at=실행 시각), Y-3 seedAdmin 역할 미검사·고정 이메일 1062 안내 없음, Y-4 기대 state 판정 함수 대조 테스트 없음(A4), Y-5 역할 리터럴) ⚪8, 설계 이슈 S-1(샘플 '일부만 있으면 오류' 편차 기록) S-2(동의 대기 학생 소속 상태 — 1-4). 15계정 기대 state 재계산 전부 일치. ~775줄. **통과, 재검사 불필요.** 보고서 `docs/qa/reports/2026-12-03-1-1-d2-seed.md`. A4 때 Y-4 확인
 - C1-2~C1-4 때 확인: Y-1~Y-3 반영, F1 병합 순서(selectable·MEMBERSHIP_INACTIVE 픽스처), 모바일 원장·강사 전용 상태 → L-S9 방어(/status)
+- 2026-12-03: 0-5 PR C1-2(mobile-web 기반·시작 흐름, worktree feat-0-5-c1-mobile-web 미커밋, 안 G — 오류 화면은 C1-3) 검사 — 🔴0 🟠0 🟡2(Y-1 C1-3·C1-4용 도우미 미사용 코드, Y-2 ROLE_LABEL·isMobileRoleValue 중복) ⚪8, 설계 확인 Z-1(/status 자리 문구 '학원 상태 안내 … Phase 0-5'). F1 콜백 3개 웹과 동일 연결, 탐침 P1로 onActiveAcademyChanged 확인. 946줄. **통과, 재검사 불필요.** 보고서 `docs/qa/reports/2026-12-03-0-5-c1-2-mobile-base.md`
+- C1-3 때 확인: TanStack 기본 오류 화면 해소(_app·/status 경로 errorComponent·[다시 시도]·한국어 — C1-2 I-1), refresh-recovery 회귀 테스트 복원(I-4), Y-1 도우미 실제 사용. M1: mobile-web Vite `xfwd`(I-2). M2: 시작 로딩 AU-C1(I-3 — 지금은 _app 카드 스켈레톤)
+- C1-4 때 확인: 모바일 원장·강사 전용 상태 → L-S9 방어(/status), Z-1 자리 문구 교체
 - PR C·1-1 때 확인: B-3 병합 후 병렬 test, R1-2(사용 중 재발급 거부 배너·토큰 정리), D-1~D-5 designer 확정 반영, B-14 실기기 읽힘, N-2 Web Locks 대기
 - PR B·C 검사 때 확인: 로딩 라이브 영역(B-3), IconButton 툴팁 기본값(B-6), turbo test:e2e·Playwright 계산 스타일 비교(B-1), 글꼴 CSS 크기 결정(B-8), expo-doctor(react-dom 선언)
 - 2026-12-02: 0-5 backend B3(HTTP 기반, 메인 폴더 feat/0-5-b3-http) 검사 — 🟠1(B3-1 필수/선택 재검증 O(n²): null 2만 개 100KB 본문 → 130초 이벤트 루프 정지, fieldErrors 상한 없음) 🟡4 ⚪6, 설계 이슈 3(S-1 1969→503, S-2 임시 문구 3개, S-3 root field ''). **수정 필요.** 보고서 `docs/qa/reports/2026-12-02-0-5-b3-http.md`. 이월 Q-1·B2-3·B2-4·R1-1 처리 확인
@@ -100,8 +103,11 @@
 - **시드·운영 스크립트 가드**: production·DB 이름·호스트 검사를 빌드한 CLI로 실측(대소문자 NODE_ENV, 인코딩된 DB 이름 `%5F`, `localhost.`·`127.1`·IPv4-mapped, URL 쿼리). 호스트 검사는 SSH 터널을 못 막음. "멱등"은 같은 키의 다른 역할 행·고정 UNIQUE 값(이메일) 충돌까지 확인(D2 Y-3)
 - **샘플 데이터 시각**: DB 기본값 created_at(실행 시각)과 상대 시각(joined_at 등)이 섞이면 순서가 뒤집힘(D2 Y-2)
 - **코드 주석이 가리키는 문서**("보고서의 …")가 실제로 있는지 grep(D2 Y-1)
+- **병렬 테스트 부하**: 앱 테스트 수가 늘면(예: mobile-web 2→13) 변경 밖 web·api 시간 의존 테스트가 turbo 병렬에서 간헐 실패 — 병렬 여러 회 실행해 변경 밖 실패인지 구분(C1-2 I-5)
+- **PR 분할 뒤 남은 도우미**: 경계를 옮긴 PR(안 G 등)에서 옮긴 화면이 쓰던 도우미(라벨 표·onBack·reset 등)가 남아 미사용인지 grep(C1-2 Y-1)
 
 ## 검사 방법 메모
+- **mobile-web 탐침**: web 방식과 같음 — 스크래치 vitest `setupFiles`=`apps/mobile-web/src/test/setup.ts`, `renderApp`·`setMockScenario`를 절대 경로 import. 브라우저는 `apps/mobile-web`에서 `pnpm exec vite --mode mock --port 5192 --strictPort` + chromium 390×844, `?mock=<시나리오>`
 - **web 탐침 테스트(제품 폴더 밖)**: scratchpad에 `node_modules` → 저장소 루트 심볼릭 링크, vitest 설정을 scratchpad에 두고 `root`=scratchpad, `server.fs.allow`=[저장소, scratchpad], `setupFiles`=`apps/web/src/test/setup.ts`. 제품 파일 import는 절대 경로, `@academy/app-core/mocks`는 `packages/app-core/dist/mocks/index.js` 절대 경로(스크래치에서 workspace 이름 해석 안 됨). `--silent=false --reporter=verbose`로 console 확인. node 환경 탐침은 setupFiles 없는 별도 설정(web setup이 window 사용)
 - **브라우저 실측**: `apps/web`에서 `pnpm exec vite --mode mock --port 5191 --strictPort`(백그라운드) → `node <scratch>/x.mjs`에서 `<repo>/node_modules/playwright/index.mjs`의 chromium. 끝나면 `pkill -f "vite --mode mock --port 5191"`
 - Node 24는 `navigator.locks`가 있어 Web Locks 탭 간 직렬화를 실제 잠금으로 단위 검증 가능(가짜 fetch에 공유 쿠키 변수로 회전·409 흉내)
@@ -123,6 +129,7 @@
 - 런타임 확인: 루트에서 `PORT=<임의> node apps/api/dist/main.js` → `/health`, SIGTERM. production 분기는 `env -i NODE_ENV=production`
 
 ## 작업 로그
+- 2026-12-03 0-5 C1-2: install(frozen)·build --force 7(dist MSW 0·워커 삭제, index gzip 146.7KB)·typecheck --force 12·lint --force 10(mobile-web 기존 경고 1)·test 순차 10/10(mobile-web 13)·병렬 7회 중 2회 변경 밖 실패(web layout·api B3-1). 스크래치 탐침 P1~P7, 브라우저 mock 390 시나리오 7개·만료 배너·700폭. DB 명령 안 함. 통과
 - 2026-12-03 1-1 A2: typecheck --force 12·lint --force 10·test --force 10/10(api 415) 통과, e2e·DB 미실행(PM 지시). 스크래치 tsc 빌드로 production 기동 실패 5종 exit 1·비밀값 0회, Express trust proxy 4값 XFF 실측, argon2 운영 파라미터 타이밍(verify 12~13ms, 첫 dummy 23ms). 통과
 - 2026-12-03 F1 재검사 1: build·typecheck --force 12·lint --force 10·test --force 순차 10/10(app-core 155, web 52)·Playwright 7/7. 스크래치 탐침 P1~P5(P1·P2 해소 확인, P3 거부 뒤 401 → L-S8, P4 동시 3개 재발급 1·원요청 0, P5 학원 바뀐 뒤 POST 재전송). 통과
 - 2026-12-03 1-1 F1: install(frozen)·build·typecheck --force 12·lint --force 10(mobile-web 기존 경고 1)·test --force 순차 10/10(app-core 164, web 50)·web Playwright 7/7. 스크래치 vitest 탐침 P1(403 → 이동 = /login)·P2(activeAcademyId 999 → 세션 재조회 0회), shared dist ZodError 토큰 노출 4종 0회. DB 명령 안 함
