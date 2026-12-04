@@ -76,6 +76,14 @@
   - F1 반영: 세션 타입 = shared `SessionResponse`, context에 `onActiveAcademyChanged`(캐시 비움 + 세션 재조회, 웹과 같음). `onRefreshRejected` 배너는 1-1 M3, `onRefreshTokenSaveError`는 BODY(M1)
   - 처음 1,326줄 → **사용자 결정 안 G**(fix1): 공통 오류 화면(CommonStates·RouteErrorState·OfflineBanner)·오류 테스트·`refresh-recovery.test.tsx`·`test/user.ts`(+ user-event 의존성)를 **C1-3으로**. 옮긴 파일 사본: PM 스크래치 `c12-moved/`(refresh-recovery·startup 전체본은 backup에 없음). C1-2 동안 경로 오류는 TanStack 기본 오류 화면(영문 — 임시, 0-5 계획 6장 기록)
   - 최종 913줄(docs 9 포함, 생성물 제외). mobile-web 테스트 13, 전체 검증 통과
+- **1-1 F2b 판정·목록·조사 구현 (2026-12-03, worktree `feat-1-1-f2b-entry`, 미커밋 — qa 대기)** — F2는 사용자 결정으로 F2a(통신, 병렬 다른 작업자)·F2b(이것)·F2c(MSW, 나중)
+  - `auth/entry.ts` `resolveEntry(session, product)` → `admin | status(L-S5a~c·L-S6a~d·L-S9) | ack | first(role)`. 판정 2 "웹 소속 있음" = 활성 학원 또는 목록 중 웹 역할. 모바일 7~10(원장·강사 전용)·READY 역할 불일치·알 수 없는 state → L-S9
+  - `auth/academy-options.ts` `academyOptions`(현재 → selectable 가나다(`Intl.Collator ko-KR`, 같으면 academyId) → 불가 가나다, 중복 academyId 1개, 제품 역할·REJECTED·LEFT 방어 제외), `academyBadge`(D-1 하나), `unselectableReason`, `canChooseOtherAcademy`(D-2)
+  - `format/josa.ts` `withTopicParticle`·`withObjectParticle`·`withDirectionParticle`((으)로: 받침 없음·ㄹ → 로). 한글 아니면 두 형태. web `states/josa.ts` 교체는 W3
+  - 테스트 도우미 `src/test/session-builder.ts`(tsconfig exclude `src/test` — dist 제외). app-core 테스트 206(+51). 684줄(소스 ~295·테스트 ~390)
+  - 아직 web(`canEnterWebAcademy`·AcademySwitcher `blockedBadge`)은 새 함수로 안 바꿈 → W2·W3
+  - **QA 반영(fix1, 2026-12-03, `docs/qa/reports/2026-12-03-1-1-f2b-entry.md` 통과)**: Y-1 `canChooseOtherAcademy` = `academyOptions` 기준(중복 제거 같게), Y-2 판정 2 목록 경로 테스트, I-2 `Intl.Collator numeric`. Y-3(계획 표)은 F2a 작업자. I-1(product 불일치 경고) 안 함, I-3·I-4·I-5 기록만
+  - **S-1·S-2(미해결 질문 ①~③ + 조사 두 형태 Q4)는 현재 구현 유지, W3 때 designer 확인(PM 결정)**. W2·W3에서 web 옛 판정·배지·`josa.ts` 삭제 확인, web `assertAcademyReady`에 판정 2(웹 소속 있는 운영자) 반영
 
 ## 결정 사항 (승인됨)
 - 2026-12-02 0-5 계획 ② 승인 (plans/0-5 9.1): Q1 Vite 프록시 / **Q2 jsdom 29.1.1 + 루트 engines >=24.11 유지(사용자 결정, 추천과 다름)** / Q3 "준비 중" 자리 화면 / **Q4 web·mobile-web react·react-dom 19.3.0 정확 고정(catalog)** — 19.3.0 취약점 0건, 19.3.1은 react-server-dom RCE(GHSA-xqc2-xf4c-x3h3) 패치라 SPA 무관, Dependabot 19.3.1 알림은 이 근거로 무시, react-dom 보안 패치가 Expo보다 먼저 나오면 웹 분리 재검토·PM 보고 / Q5 packages/app-core / Q6 셸 포함(출처 검사·callShell 타임아웃) / Q7 개발 MSW / Q8 tokens 분리 안 함 / Q9 user-scalable=no 제거 / catalog는 backend B1이 먼저 만들고 frontend는 항목만 추가
@@ -89,6 +97,7 @@
 
 ## 미해결 질문
 - (C1-2, 2026-12-03) `/status` 자리 문구("학원 상태 안내 … Phase 0-5") 임시 사용 — 사용자 확인 대기(PM). C1-3 시작 때 `c12-moved/`에서 오류 화면·테스트 복원
+- (F2b, 2026-12-03) ① 운영자인데 웹 소속이 하나도 없고 state가 NO_ACADEMY가 아닌 경우(MEMBERSHIP_INACTIVE + activeAcademy null 등) — 표 그대로 아래 판정(L-S6d). 운영자 영역으로 보낼지 designer 확인 ② APPROVED∧ACTIVE인데 selectable=false(방어) 이유 문구 — 일반 문구 "지금은 선택할 수 없는 학원이에요" ③ 웹 READY+approvalAckRequired인데 강사 역할(방어) → 지금 ack
 - (F1, 2026-12-03) 사용 중 재발급 403 뒤 동작 — fix1에서 access 유지 + 다음 요청 먼저 재발급으로 바꿈. 배너 표시·해제는 W3 때 designer·qa 확인(PM)
 - (1-1 계획, 2026-12-03) Q1~Q7 결정됨(9.2). 남은 backend 요청(backend 계획에 없음 → PM 전달): shared 스키마 PR 먼저, 개발 `AUTH_COOKIE_SECURE=false` 안내(셸 밖 LAN IP·Safari localhost), 상태별 시드 계정
 - 결제 앱 호출 시 Android `intent://` 처리 (결제 기능 때)
@@ -134,6 +143,8 @@
 ## 작업 로그
 - 2026-12-03: C1-2 fix1 — 안 G로 오류 화면·관련 테스트를 C1-3으로 옮김(사본 c12-moved), 913줄. 전체 검증 통과, 커밋 안 함
 - 2026-12-03: C1-2 구현(백업에서 가져와 shared 세션 타입·F1 콜백 반영, 임시: 첫 탭 1개·/status 자리). 검증 통과, 1,326줄 초과 → 나누기 안 G 보고, 커밋 안 함
+- 2026-12-03: F2b QA 반영(Y-1·Y-2·I-2). 전체 검증 통과, 커밋 안 함
+- 2026-12-03: 1-1 F2b(진입 판정·학원 목록·조사 함수) app-core 구현. typecheck·lint·test(순차) 통과, 684줄, 커밋 안 함
 - 2026-11-30: (PM) 뼈대 구성
 - 2026-12-01: 0-1 프론트 기술 선정 추천 문서 작성(제안). 스크래치 PoC로 TS6·Vite8·React19 호환 확인, 설치·코드 변경 없음
 - 2026-12-01: UI 구현 비교 PoC(shadcn/ui vs RAC, 스크래치 `poc-ui/ws`) → frontend-stack.md 5.5 추가, 추천 유지. 프로젝트 설치·코드 변경 없음
