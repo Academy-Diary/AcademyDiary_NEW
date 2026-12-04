@@ -44,6 +44,11 @@
 - 미해결로 추적할 것 (정식 구현 첫 PR에서 재검사): Q-1(B3에서 필터 경로 해소, Nest 내부 로그 경로는 B3-2로 추적), N5(main.ts loadLocalEnv가 ESM import 평가 뒤 실행 — 모듈 최상위 env 읽기 금지), Q-7(풀 설정·기동 확인), Q-12(단위 테스트 DB 차단), M1(drizzle.config가 DB_NAME 오류를 삼킴)
 - 설계 이슈 D-2(교차 학원 참조)·D-3(login_id 대소문자)는 Phase 0~1 스키마 제안서에서 결정 여부 확인
 
+- 2026-12-03: 1-1 PR A3(토큰·실패 카운터, worktree `feat-1-1-a2-config-hash` 브랜치 `feat/1-1-a3-tokens` 미커밋) 검사 — 🔴0 🟠0 🟡1(Y-1 카운터 벽시계 — 시계 1시간 되돌리면 Retry-After 4500) ⚪6, 설계 이슈 S-1(🟠급 check→argon2→record 분리: 한 IP 동시 60개 → 비밀번호 60회 확인) S-2(🟡급 LRU 1만이 차단 키도 버림: /64 324개·실패 9,700회로 차단 해제). 866줄. **통과, 코드 재검사 불필요(S-1·S-2를 A로 정하면 인터페이스 변경분만).** 보고서 `docs/qa/reports/2026-12-03-1-1-a3-tokens.md`. J-1~J-5 원문은 문서에 없음(번호 대응 PM 확인)
+- 2026-12-04: A3 재검사 1 — S-1(acquire 예약: 동시 60개·IP 100개 → 비밀번호 확인 5)·Y-1(performance.now)·W-2·W-6 해소. **새 🟠 R1-1**: S-2 "모두 차단일 때만 차단 키 버림"이 포화 시 방금 기록한 비차단 키를 버려 카운터 전체가 꺼짐(/64 약 1,450개·실패 4.3만 회 → 새 아이디 100회 통과, 15분 유지) — QA 1차 A안 추천의 누락. 🟡 R1-2 release가 시각으로 예약을 찾아 중복 호출 시 남의 예약 삭제. ⚪5(실패에 release 오용 → A6 IP 30회 테스트, 동시 성공 로그인 30개 초과 429, 줄 수 995). **수정 필요, 재검사 1회.** 같은 보고서 "재검사 1" 절
+- 2026-12-04: A3 재검사 2 — R1-1(이번 호출 키 보호 + 포화 시 오래된 차단 키 버림: 포화 뒤 새 아이디 5회·IP 30회 차단 유지)·R1-2(예약 고유 번호·blockedBy) 해소, S-1 유지. ⚪ R2-1 포화 시 차단 키 밀어내기 비용 /64 약 1,430개·실패 4.3만(PM 결정의 대가), R2-2 줄 수 약 1,004(추가만 999) — PM 기준 해석. **통과, 재검사 불필요.** A6: 실패에 release 금지 e2e(IP 30회), 비밀번호 확인 뒤 DB 오류 시 예약 처리
+- A5~A7 때 확인(A3 이월): W-4 Bearer 파싱 공백(jose가 서명 끝 공백 허용), W-5 `isRefreshTokenFormat` 먼저(아니면 hash TypeError 500), W-6 같은 키 중복, 카운터 `useValue` 단일 인스턴스, S-1·S-2 결정 반영
+
 ## 반복되는 문제 유형 (검사 시 우선 확인)
 - **TanStack Router 오류 위치**: 레이아웃 경로(`_app` 등) `beforeLoad` 오류는 root `errorComponent`가 아니라 그 경로의 오류 컴포넌트(`defaultErrorComponent`)가 그린다 → "시작 단계 전체 화면" 의도가 빠지기 쉽다. 시작 오류 시나리오를 브라우저로 열어 틀·main·h1 확인
 - **리다이렉트 쌍방 조건**: A→B, B→A 리다이렉트 조건이 서로 여집합인지(잘못된 데이터에서 "Too many redirects")
@@ -114,6 +119,11 @@
 - **경쟁 상태는 '상태를 바꾸는 모든 경로'로 확인**: 한 경로(재발급)에만 순번·세대 장치를 달면 같은 효과를 내는 다른 경로(사용자 전환·로그인·로그아웃)가 빠진다(F2a Y-2). 로그아웃은 진행 중인 재발급 결과가 뒤늦게 토큰·저장소를 다시 쓰는지 가짜 fetch 지연으로 실측(F2a Y-1)
 - **세대(epoch) 장치는 시작·끝 둘 다**: 로그아웃 시작 때만 세대를 올리면 로그아웃 진행 중 새로 시작한 요청은 새 세대를 가져 통과한다(F2a R1-1). '진행 중 시작'을 탐침에 넣을 것
 - **리뷰 반영이 승인된 결정의 결과를 바꾸는지**: agy·QA 지적을 고치다 보면 승인된 결정(예: Q4 A '다음 실행 L-S8·서버 폐기')의 사용자 결과가 조용히 바뀐다(F2a S-3). 구현 기록만 있고 결정 표가 그대로인지 대조. 탭 안 직렬화(in-flight 대기)는 탭 간(Web Locks)까지 막는지 따로 볼 것(R2-1)
+- **확인→비싼 검증→기록 분리 카운터**: 실패 카운터·잠금이 `check` 뒤 argon2 같은 비동기 작업을 거쳐 `record`하면 동시 요청이 모두 확인을 통과 → 동시 N개로 실측(A3 S-1)
+- **LRU 상한 카운터**: 버리는 기준에 차단 여부가 없으면 다수 키(IPv6 /64)로 차단 키를 밀어낸다 — 피해 키를 건드리지 않고(check도 touch) 측정(A3 S-2)
+- **상한 + 보호 키(차단 키 등)의 포화**: "보호 키는 마지막에 버림" 규칙은 상한이 보호 키로 꽉 차면 방금 넣은 키를 버려 기능 전체가 꺼진다 — 보호 키로 채운 뒤 새 키 동작을 실측(A3 R1-1). QA가 추천안을 낼 때도 포화 상태를 따져볼 것
+- **예약·되돌림 API**: 되돌림이 값(시각)으로 대상을 찾으면 중복 호출·같은 값 충돌로 남의 예약을 지운다 → 고유 번호·1회용 확인(A3 R1-2)
+- **메모리 경과 시간에 벽시계**: `Date.now` 차단 시간은 NTP 되돌림에 늘어남 → 단조 시계 권장(A3 Y-1)
 
 ## 검사 방법 메모
 - **mobile-web 탐침**: web 방식과 같음 — 스크래치 vitest `setupFiles`=`apps/mobile-web/src/test/setup.ts`, `renderApp`·`setMockScenario`를 절대 경로 import. 브라우저는 `apps/mobile-web`에서 `pnpm exec vite --mode mock --port 5192 --strictPort` + chromium 390×844, `?mock=<시나리오>`
@@ -143,6 +153,9 @@
 - 2026-12-04 F2a 재검사 2: build·typecheck --force 12·lint --force 10·test --force 순차 10/10(app-core 230)·web Playwright 7/7·prettier 통과. 탐침 P1~P4·P6~P8 재실행 + P9~P13(probe4·5.mjs). 1,621줄. 통과
 - 2026-12-04 F2a 재검사 1: build·typecheck --force 12·lint --force 10·test --force 순차 10/10(app-core 216)·web Playwright 7/7·prettier 통과. 탐침 P1~P3 재실행 + P6(로그아웃 중 새 요청)·P7(웹 로그아웃 실패)·P8(S-2). 1,152줄. 통과
 - 2026-12-03 1-1 F2a: build·typecheck --force 12·lint --force 10(mobile-web 기존 경고 1)·test --force 순차 10/10(app-core 206, web 52, api 419)·web Playwright 7/7·prettier 통과. 스크래치 `f2a/probe*.mjs`(app-core dist + 가짜 fetch)로 P1~P5. DB 명령 안 함. 통과
+- 2026-12-04 A3 재검사 2: typecheck --force 12·lint --force 10·test --force 10/10(api 517). 스크래치 `r4.mts`로 R6 포화(1,000~3,000 /64)·R4′ 차단 키 밀어내기 경계·R2c′ 중복 release·R1 동시 60 재실행. 통과
+- 2026-12-04 A3 재검사 1: typecheck --force 12·lint --force 10·test --force 10/10(api 516). 스크래치 tsx 탐침 R1~R7(실제 argon2 동시 60·100, release 오용, 같은 시각 예약 중복 release, 비차단·차단 키 밀어내기, 차단 키 포화 뒤 새 키 100회, 공유 IP 동시 성공 40). 수정 필요
+- 2026-12-03 1-1 A3: typecheck --force 12·lint --force 10·test --force 10/10(api 505) 통과, e2e·DB 미실행. 스크래치 `tsx --tsconfig apps/api/tsconfig.json <스크래치>/x.mts`(.mts 필수 — .ts는 cjs로 변환돼 top-level await 실패)로 소스 직접 import 탐침 P1~P16(Invalid Date·crit·b64·헤더 typ·iat 미래·동시 60개 실제 argon2·LRU 9,700회·시계 되돌림). 무한 루프 탐침은 `pgrep -f <스크래치 경로>`로만 종료. 통과
 - 2026-12-03 1-1 A2: typecheck --force 12·lint --force 10·test --force 10/10(api 415) 통과, e2e·DB 미실행(PM 지시). 스크래치 tsc 빌드로 production 기동 실패 5종 exit 1·비밀값 0회, Express trust proxy 4값 XFF 실측, argon2 운영 파라미터 타이밍(verify 12~13ms, 첫 dummy 23ms). 통과
 - 2026-12-03 F1 재검사 1: build·typecheck --force 12·lint --force 10·test --force 순차 10/10(app-core 155, web 52)·Playwright 7/7. 스크래치 탐침 P1~P5(P1·P2 해소 확인, P3 거부 뒤 401 → L-S8, P4 동시 3개 재발급 1·원요청 0, P5 학원 바뀐 뒤 POST 재전송). 통과
 - 2026-12-03 1-1 F1: install(frozen)·build·typecheck --force 12·lint --force 10(mobile-web 기존 경고 1)·test --force 순차 10/10(app-core 164, web 50)·web Playwright 7/7. 스크래치 vitest 탐침 P1(403 → 이동 = /login)·P2(activeAcademyId 999 → 세션 재조회 0회), shared dist ZodError 토큰 노출 4종 0회. DB 명령 안 함
