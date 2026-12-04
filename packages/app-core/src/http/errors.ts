@@ -79,6 +79,8 @@ export interface ApiErrorInit {
   details?: Record<string, unknown>;
   /** 성공 상태인데 본문이 예상과 달라 만든 오류 (L-S3a, 요청 ID 표시 안 함) */
   invalidResponse?: boolean;
+  /** 429 `Retry-After`(초). 없거나 읽을 수 없으면 null (01-auth 6.1) */
+  retryAfterSeconds?: number | null;
   cause?: unknown;
 }
 
@@ -91,6 +93,8 @@ export class ApiError extends Error {
   readonly fieldErrors: FieldError[];
   readonly details: Record<string, unknown> | null;
   readonly invalidResponse: boolean;
+  /** 429 남은 시간(초) — 안내 문장은 `rateLimitMessage` (화면 7.2) */
+  readonly retryAfterSeconds: number | null;
 
   constructor(init: ApiErrorInit) {
     super(init.message, init.cause === undefined ? undefined : { cause: init.cause });
@@ -100,6 +104,7 @@ export class ApiError extends Error {
     this.fieldErrors = init.fieldErrors ?? [];
     this.details = init.details ?? null;
     this.invalidResponse = init.invalidResponse ?? false;
+    this.retryAfterSeconds = init.retryAfterSeconds ?? null;
   }
 
   /** 5xx 서버 오류 — 요청 ID를 보여줄 수 있는 경우 (design-system 7.15.1) */
@@ -138,6 +143,31 @@ export class RefreshRejectedError extends Error {
   }
 }
 
+/**
+ * 재발급 응답의 활성 학원이 보낸 학원과 달라 원요청을 **다시 보내지 않고** 끝냄 (QA F1 Z-2, 사용자 결정 2026-12-03).
+ * 보던 학원이 아닌 학원에 변경 요청이 반영되지 않게 한다. 화면은 같은 순간 `onActiveAcademyChanged`(세션 재조회 → 진입 판정)로 바뀐다.
+ * ApiError가 아니므로 L-S4로 가지 않고, 요청 ID가 없으며, 자동 재시도 대상도 아니다. 화면 표시는 W3에서 designer 확인.
+ */
+export class ActiveAcademyChangedError extends Error {
+  override readonly name = 'ActiveAcademyChangedError';
+  /** 재발급이 돌려준 새 활성 학원 (null 가능) */
+  readonly activeAcademyId: number | null;
+  constructor(activeAcademyId: number | null) {
+    super('활성 학원이 바뀌어 요청을 보내지 않았어요');
+    this.activeAcademyId = activeAcademyId;
+  }
+}
+
+/**
+ * `Retry-After` 헤더 → 초. 01-auth 6.1은 정수 초(올림)만 보낸다 → 0 이상 정수만 읽고, 날짜 형식·소수·음수·빈 값은 null.
+ */
+export function parseRetryAfter(value: string | null | undefined): number | null {
+  const text = value?.trim() ?? '';
+  if (!/^\d+$/.test(text)) return null;
+  const seconds = Number(text);
+  return Number.isSafeInteger(seconds) ? seconds : null;
+}
+
 export function isApiError(error: unknown): error is ApiError {
   return error instanceof ApiError;
 }
@@ -154,11 +184,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * - message: 본문 message(비어 있지 않은 문자열)가 있으면 그것, 아니면 code 기본 문구
  * - requestId: 본문 → 응답 헤더 `X-Request-Id` 순 (7.15.1 🔧)
  * - fieldErrors: 형식이 맞는 항목만 (최대 50개 — 00-common 5.1)
+ * - retryAfterSeconds: 응답 헤더 `Retry-After`(`parseRetryAfter`)
  */
 export function apiErrorFromResponse(
   status: number,
   body: unknown,
   headerRequestId: string | null,
+  retryAfterHeader: string | null = null,
 ): ApiError {
   const record = isRecord(body) ? body : {};
   const code =
@@ -187,6 +219,7 @@ export function apiErrorFromResponse(
     requestId: bodyRequestId ?? headerRequestId,
     fieldErrors,
     details,
+    retryAfterSeconds: parseRetryAfter(retryAfterHeader),
   });
 }
 
