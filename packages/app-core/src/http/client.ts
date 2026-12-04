@@ -9,6 +9,14 @@
  * - 재발급 응답은 shared `RefreshResponseSchema`(`refreshTransport` 판별 유니온)로 검사하고, 이 앱의 전송 방식과 다르면 응답 오류.
  * - 재발급 409 `AUTH_REFRESH_CONCURRENT` → 300ms 뒤 1번 더. BODY는 다시 보내기 전에 저장소를 **다시 읽는다**(01-auth 3.2).
  * - 재발급 응답 `activeAcademyId` ≠ 보낸 `academyId` → `onActiveAcademyChanged`(앱: 세션 재조회, 01-auth 3.2·11.3-2).
+ *   그 재발급을 기다린 원요청은 **다시 보내지 않고** ActiveAcademyChangedError로 끝낸다(QA F1 Z-2 — 다른 학원에 반영 방지).
+ *   로그인·전환도 `markAcademyChanged`로 같은 순번을 올린다(QA F2a Y-2).
+ * - 재발급 도중 전환되면 그 재발급의 access(옛 학원)는 버리고 회전된 refresh만 저장한다. 도중 로그인(`beginNewSession`)되면
+ *   결과를 모두 버린다(실패 포함) — 새 토큰을 옛 토큰으로 덮거나 지우지 않게(agy 리뷰 High·M2-2).
+ * - 로그인·로그아웃은 `begin…`~`end…`로 감싼다: 진행 중인 재발급을 기다리고 그동안 새 재발급을 시작하지 않는다.
+ *   로그아웃 중엔 새 요청도 보내지 않는다. 그 전에 시작한 요청은 401 처리 어디서든 알림 없이 끝낸다(Y-1·M2-1·M2-3·M2-4).
+ * - BODY 삭제 실패 표시(`SignOutMarker`)가 있으면 재발급은 저장된 refresh를 쓰지 않고 지운다(사용자 결정 S-2).
+ * - 429 등 실패 응답의 `Retry-After` → `ApiError.retryAfterSeconds`(01-auth 6.1).
  * - 재발급 403(CSRF 거부 등, design-system 7.15.2) → 시작 때는 signed-out(로그인 화면, 배너 없음).
  *   사용 중이면 `onRefreshRejected`(앱: 거부 배너, 01-auth 화면 2.8) + RefreshRejectedError(L-S4로 보내지 않음). 로그아웃시키지 않는다.
  *   거부된 뒤에는 만료된 access를 **다시 보내지 않고** 다음 요청이 먼저 재발급한다(QA 0-5 B R1-2 — 401→403 되풀이 방지).
@@ -22,6 +30,7 @@ import type { z } from 'zod';
 import { createTokenStore, type TokenStore } from '../auth/token-store.js';
 import type { RefreshTokenStorage, RefreshTransportConfig } from '../auth/transport.js';
 import {
+  ActiveAcademyChangedError,
   ApiError,
   NetworkError,
   RefreshRejectedError,
@@ -41,7 +50,8 @@ export const REFRESH_LOCK_NAME = 'auth-refresh';
 
 const REFRESH_PATH = '/auth/refresh';
 /** 401이어도 재발급하지 않는 경로 (00-common 6장) */
-const NO_REFRESH_PATHS = new Set(['/auth/login', REFRESH_PATH, '/auth/logout']);
+const LOGOUT_PATH = '/auth/logout';
+const NO_REFRESH_PATHS = new Set(['/auth/login', REFRESH_PATH, LOGOUT_PATH]);
 
 /**
  * 경로 정규화 — URL 만들기·`/auth/*` 판정·재발급 제외 판정이 모두 같은 값을 본다.
@@ -95,9 +105,14 @@ export interface ApiClientConfig {
   onRefreshRejected?: (error: RefreshRejectedError) => void;
   /**
    * BODY: 회전된 refresh를 저장소에 2번(1회 재시도) 넣지 못함. 사용은 계속한다(☑️1-1 계획 Q4 A) — 앱은 로그만 남긴다.
-   * 토큰 값은 넘기지 않는다.
+   * 토큰 값은 넘기지 않는다. 로그인 응답의 refresh 저장 실패도 같다(1-1 화면 F-3).
    */
   onRefreshTokenSaveError?: (error: unknown) => void;
+  /**
+   * BODY: 저장소 삭제가 2번(1회 재시도) 실패함(로그아웃·재발급 401). 흐름은 계속한다(F2 Q4) — 앱은 로그만 남긴다.
+   * 삭제 실패 표시가 남아 다음 시작은 그 refresh를 쓰지 않는다(S-2)
+   */
+  onRefreshTokenDeleteError?: (error: unknown) => void;
   timeoutMs?: number;
   fetch?: typeof fetch;
   locks?: LockRunner;
@@ -140,9 +155,83 @@ export interface ApiClient {
    */
   start(): Promise<StartResult>;
   readonly tokens: TokenStore;
+  /** 이 앱의 refresh 전달 방식 — 로그인 요청의 `refreshTransport`·로그아웃 처리가 이 값을 따른다 */
+  readonly transport: RefreshTransportConfig;
+  /**
+   * BODY: refresh 저장(실패 시 1번 더 → 그래도 실패면 삭제 실패 표시를 세우고 `onRefreshTokenSaveError`, throw 안 함).
+   * 성공하면 표시를 지운다. COOKIE는 아무것도 안 함. 저장했으면 true
+   */
+  saveRefreshToken(token: string): Promise<boolean>;
+  /**
+   * BODY: refresh 삭제(실패 시 1번 더 → 그래도 실패면 삭제 실패 표시(S-2) + `onRefreshTokenDeleteError`, throw 안 함).
+   * COOKIE는 아무것도 안 함. 지웠으면 true
+   */
+  deleteRefreshToken(): Promise<boolean>;
+  /**
+   * 활성 학원(또는 사용자)이 바뀜 — 전환 직후 부른다. 그 전에 시작한 요청은 새 토큰으로 다시 보내지 않는다(Z-2, QA F2a Y-2).
+   * 받은 학원 id는 앱의 `getActiveAcademyId`가 같은 값을 돌려줄 때까지 재발급 본문에 우선 쓴다(agy L2-5)
+   */
+  markAcademyChanged(activeAcademyId: number | null): void;
+  /**
+   * 로그인 요청을 보내기 **전에** 부른다(agy M2-3): 진행 중인 재발급(옛 세션)의 결과를 모두 버리게 하고 끝날 때까지 기다린다.
+   * `endNewSession`까지 새 재발급을 시작하지 않는다 → 옛 세션 재발급이 새 로그인의 쿠키·refresh·access를 덮거나 지우지 않는다
+   */
+  beginNewSession(): Promise<void>;
+  /** 로그인 끝: 성공이면 활성 학원 id를 넘긴다(`markAcademyChanged`), 실패면 인자 없이. 새 재발급 막기를 푼다 */
+  endNewSession(activeAcademyId?: number | null): void;
+  /**
+   * 로그아웃 시작 (QA F2a Y-1·agy M2-4): 진행 중인 재발급의 결과를 버리게 하고 끝날 때까지 기다린다.
+   * `endSignOut`까지 새 재발급·새 요청(로그아웃 요청 제외)은 보내지 않고 401 `AUTH_REQUIRED`로 끝난다(L-S8 알림 없음)
+   */
+  beginSignOut(): Promise<void>;
+  /** 로그아웃 끝(성공·실패 모두) — 막기를 푼다 */
+  endSignOut(): void;
+  /** 로그아웃·로그인이 시작될 때마다 바뀌는 값 — 전환 응답을 넣기 전에 그사이 세션이 바뀌었는지 볼 때(agy M2-4) */
+  authEpoch(): number;
 }
 
-type RefreshOutcome = { ok: true } | { ok: false; hadStoredToken: boolean };
+type RefreshOutcome =
+  | { ok: true }
+  | { ok: false; hadStoredToken: boolean }
+  /** 재발급 중 로그아웃·새 로그인이 시작돼 결과를 버림 */
+  | { ok: false; discarded: true };
+
+const DISCARDED: RefreshOutcome = { ok: false, discarded: true };
+
+/** 저장소 작업을 1번 더 해 본다 (☑️Q4 A·F-3). 2번 다 실패하면 마지막 오류 */
+async function withOneRetry(
+  operation: () => Promise<void>,
+): Promise<{ ok: true } | { ok: false; error: unknown }> {
+  try {
+    await operation();
+    return { ok: true };
+  } catch {
+    try {
+      await operation();
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, error };
+    }
+  }
+}
+
+/** 앱의 로그 콜백 — 콜백이 던져도 흐름(표시·만료 전이·로그아웃)을 막지 않는다 (agy L2-1) */
+function notify(callback: ((error: unknown) => void) | undefined, error: unknown): void {
+  try {
+    callback?.(error);
+  } catch {
+    // 무시
+  }
+}
+
+/** 표시 저장소 호출 — 실패해도 흐름을 막지 않는다 */
+function tryMarker<T>(action: () => T, fallback: T): T {
+  try {
+    return action();
+  } catch {
+    return fallback;
+  }
+}
 
 function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -171,6 +260,22 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
    * 이때 access는 보내지 않고(만료된 것) 다음 요청 전에 재발급을 먼저 한다. 새 토큰·clear로 풀린다.
    */
   let accessStale = false;
+  /**
+   * 재발급으로 활성 학원이 바뀐 횟수 (Z-2). 요청은 시작할 때 값을 기억하고, 보내기 직전 값이 다르면 보내지 않는다
+   * → 재발급을 기다린 원요청·다른 요청이 재발급한 뒤의 재시도가 새 학원 토큰으로 나가지 않는다.
+   */
+  let academyChangeSeq = 0;
+  let changedAcademyId: number | null = null;
+  /** 로그아웃 시작 횟수 (Y-1). 재발급·요청은 시작 때 값을 기억하고, 바뀌었으면 결과를 버린다 */
+  let signOutEpoch = 0;
+  /** 새 로그인 횟수. 재발급·요청은 시작 때 값을 기억하고, 바뀌었으면(옛 세션) 결과를 버린다 */
+  let sessionSeq = 0;
+  /** 로그아웃·로그인 진행 중 — 새 재발급을 시작하지 않는다(agy M2-1·M2-3·M2-4). 로그아웃 중엔 새 요청도 막는다 */
+  let signingOut = 0;
+  let newSessionsPending = 0;
+  /** `markAcademyChanged`로 받은 학원 — 앱 값이 따라올 때까지 재발급 본문에 우선 (L2-5). undefined = 없음 */
+  let academyOverride: number | null | undefined;
+  const marker = transport.kind === RefreshTransport.BODY ? transport.signOutMarker : undefined;
   /**
    * 토큰을 넣는 모든 경로(재발급·1-1 로그인의 `tokens.setAccessToken`)에서 만료 알림 표시를 푼다
    * → 다시 로그인한 뒤 또 만료되면 onSessionExpired가 다시 불린다 (QA B-6)
@@ -275,7 +380,12 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     } catch {
       json = null; // HTML 오류 페이지 등 — 상태 코드로 기본 code를 채운다
     }
-    return apiErrorFromResponse(response.status, json, response.headers.get('X-Request-Id'));
+    return apiErrorFromResponse(
+      response.status,
+      json,
+      response.headers.get('X-Request-Id'),
+      response.headers.get('Retry-After'),
+    );
   }
 
   function invalidResponse(response: Response, cause?: unknown): ApiError {
@@ -308,27 +418,62 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
 
   // ---------- 재발급 ----------
 
-  /** 회전된 refresh 저장 — 실패하면 1번 더, 그래도 실패면 알리고 계속 (☑️Q4 A) */
-  async function saveRotatedRefresh(storage: RefreshTokenStorage, token: string): Promise<void> {
-    try {
-      await storage.set(token);
-    } catch {
-      try {
-        await storage.set(token);
-      } catch (error) {
-        config.onRefreshTokenSaveError?.(error);
-      }
+  /**
+   * 저장소 작업 결과로 삭제 실패 표시를 맞춘다: 성공 → 지움, 실패 → **먼저** 세우고 알림(L2-1).
+   * 표시 저장까지 실패하면 할 수 있는 것이 없다(한계)
+   */
+  async function storageOp(
+    operation: () => Promise<void>,
+    onError: ((error: unknown) => void) | undefined,
+  ): Promise<boolean> {
+    const result = await withOneRetry(operation);
+    if (marker) tryMarker(() => (result.ok ? marker.clear() : marker.set()), undefined);
+    if (!result.ok) notify(onError, result.error);
+    return result.ok;
+  }
+
+  /**
+   * refresh 저장(회전·로그인) — 실패하면 1번 더, 그래도 실패면 알리고 계속 (☑️Q4 A).
+   * 실패면 표시를 세운다(L2-3): 저장소에 남은 옛 값(이미 쓴 것·이전 사용자 것)을 다음 재발급이 쓰지 않고 지운다
+   * → 그때 로그인 화면으로 간다(옛 값으로 보내면 어차피 401이거나 다른 세션이다)
+   */
+  function saveRefresh(storage: RefreshTokenStorage, token: string): Promise<boolean> {
+    return storageOp(() => storage.set(token), config.onRefreshTokenSaveError);
+  }
+
+  /** refresh 삭제 — 2번 실패하면 삭제 실패 표시를 남기고 알린다(S-2) */
+  function deleteRefresh(storage: RefreshTokenStorage): Promise<boolean> {
+    return storageOp(() => storage.delete(), config.onRefreshTokenDeleteError);
+  }
+
+  /** 재발급 본문의 활성 학원 — 전환·로그인으로 받은 값을 앱 값이 따라올 때까지 우선 (L2-5) */
+  function activeAcademyForRefresh(): number | null {
+    const fromApp = config.getActiveAcademyId?.() ?? null;
+    if (academyOverride === undefined || fromApp === academyOverride) {
+      academyOverride = undefined; // 앱 값이 따라옴
+      return fromApp;
     }
+    return academyOverride;
   }
 
   async function refreshRequest(): Promise<RefreshOutcome> {
     const storage = transport.kind === RefreshTransport.BODY ? transport.storage : null;
+    const epochAtStart = signOutEpoch;
+    const sessionAtStart = sessionSeq;
+    const seqAtStart = academyChangeSeq;
+    /** 그사이 로그아웃(Y-1)·새 로그인이 시작됨 → 결과를 버린다(지운·새 토큰을 옛 토큰으로 덮지 않게) */
+    const superseded = () => signOutEpoch !== epochAtStart || sessionSeq !== sessionAtStart;
     let storedToken: string | null = null;
     if (storage) {
+      if (marker && tryMarker(() => marker.isSet(), false)) {
+        // 로그아웃 때 지우지 못한 refresh — 쓰지 않고 지운 뒤 로그인 화면(배너 없음, 사용자가 로그아웃했으므로)
+        await deleteRefresh(storage);
+        return { ok: false, hadStoredToken: false };
+      }
       storedToken = await storage.get();
       if (!storedToken) return { ok: false, hadStoredToken: false };
     }
-    const academyId = config.getActiveAcademyId?.() ?? null;
+    const academyId = activeAcademyForRefresh();
     const body: Record<string, unknown> = {};
     if (academyId !== null) body.academyId = academyId;
 
@@ -340,21 +485,33 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
         const data = await parseSuccess(sent, RefreshResponseSchema);
         // COOKIE 앱에 토큰이 실리거나 BODY 앱에 토큰이 없으면 응답 오류 (옛 토큰은 이미 회전됨)
         if (data.refreshTransport !== transport.kind) throw invalidResponse(response);
+        if (superseded()) return DISCARDED;
         // 새 refresh를 받자마자 저장한다(회전 — 옛 토큰은 이미 쓴 것). 저장 전에 access를 쓰지 않는다
-        if (storage && data.refreshToken) await saveRotatedRefresh(storage, data.refreshToken);
+        if (storage && data.refreshToken) await saveRefresh(storage, data.refreshToken);
+        // 저장 중 시작됨: 로그아웃·로그인은 이 재발급이 끝난 뒤 저장소를 지우거나 덮으므로 access만 버린다
+        if (superseded()) return DISCARDED;
+        // 그사이 전환됨: 같은 세션의 회전이라 refresh는 저장했고, 옛 학원 access로 전환 토큰을 덮지 않는다.
+        // 기다린 원요청은 Z-2로 끝나고, 전환 뒤 요청은 전환 토큰을 그대로 쓴다
+        if (academyChangeSeq !== seqAtStart) return { ok: true };
         tokens.setAccessToken(data.accessToken);
         if (academyId !== null && data.activeAcademyId !== academyId) {
+          // 순번을 먼저 올린다 → 콜백 안에서 새로 시작하는 요청(세션 재조회)은 막히지 않는다
+          markAcademyChanged(data.activeAcademyId);
           config.onActiveAcademyChanged?.(data.activeAcademyId);
         }
         return { ok: true };
       }
       const error = await toError(sent);
+      // 그사이 로그아웃·로그인 → 실패도 버린다: 옛 세션의 401로 새 로그인 토큰을 지우거나 만료(L-S8)로 보내지 않게 (M2-2)
+      if (superseded()) return DISCARDED;
       if (
         error.status === 409 &&
         error.code === ErrorCode.AUTH_REFRESH_CONCURRENT &&
         attempt === 0
       ) {
         await sleep(concurrentDelay);
+        // 기다리는 사이 로그아웃·로그인이 시작됐으면 다시 보내지 않는다(옛 세션 refresh로 새 값을 회전시키지 않게)
+        if (superseded()) return DISCARDED;
         if (storage) {
           // 그사이 다른 요청(다른 탭·웹뷰)이 회전했을 수 있다 → 새 값으로 다시 보낸다
           storedToken = await storage.get();
@@ -364,7 +521,8 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
       }
       if (error.status === 401) {
         tokens.clear();
-        if (storage) await storage.delete();
+        // 삭제 실패가 만료 전이(L-S8·로그인 화면)를 막지 않게 — 1번 더 → 알림 + 삭제 실패 표시 (agy 리뷰 Medium)
+        if (storage) await deleteRefresh(storage);
         return { ok: false, hadStoredToken: storedToken !== null };
       }
       if (error.status === 403) {
@@ -376,8 +534,46 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     }
   }
 
-  /** 재발급 단일화: 진행 중인 재발급이 있으면 그 결과를 같이 기다린다 */
+  function markAcademyChanged(activeAcademyId: number | null): void {
+    academyChangeSeq += 1;
+    changedAcademyId = activeAcademyId;
+    academyOverride = activeAcademyId;
+  }
+
+  /** 진행 중인 재발급이 저장소 쓰기를 마칠 때까지 (결과는 superseded로 버려진다) */
+  async function settleRefresh(): Promise<void> {
+    await refreshInFlight?.catch(() => undefined);
+  }
+
+  async function beginSignOut(): Promise<void> {
+    signOutEpoch += 1;
+    signingOut += 1;
+    academyOverride = undefined;
+    await settleRefresh(); // 그 뒤 로그아웃이 지운다
+  }
+
+  function endSignOut(): void {
+    signingOut = Math.max(0, signingOut - 1);
+  }
+
+  async function beginNewSession(): Promise<void> {
+    sessionSeq += 1;
+    newSessionsPending += 1;
+    // 옛 세션 재발급의 응답(쿠키 회전·401 쿠키 삭제)이 로그인 응답보다 먼저 끝나게 한다(M2-3)
+    await settleRefresh();
+  }
+
+  function endNewSession(activeAcademyId?: number | null): void {
+    // 순번을 먼저 올린다 → 로그인 전에 시작한 요청은 새 토큰으로 다시 보내지 않는다(Y-2)
+    if (activeAcademyId !== undefined) markAcademyChanged(activeAcademyId);
+    newSessionsPending = Math.max(0, newSessionsPending - 1);
+  }
+
+  /** 재발급 단일화: 진행 중인 재발급이 있으면 그 결과를 같이 기다린다. 로그아웃·로그인 중엔 새로 시작하지 않는다 */
   function refresh(): Promise<RefreshOutcome> {
+    if (!refreshInFlight && (signingOut > 0 || newSessionsPending > 0)) {
+      return Promise.resolve(DISCARDED);
+    }
     refreshInFlight ??= locks.run(REFRESH_LOCK_NAME, refreshRequest).finally(() => {
       refreshInFlight = null;
     });
@@ -424,7 +620,28 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     path: string,
     options: RequestOptions<T> = {},
   ): Promise<T> {
-    const canRefresh = !NO_REFRESH_PATHS.has(pathOnly(normalizePath(path)));
+    const normalized = pathOnly(normalizePath(path));
+    const canRefresh = !NO_REFRESH_PATHS.has(normalized);
+    // 로그아웃 진행 중 새 요청(포커스 재조회·폴링 등)은 보내지 않는다 — 로그아웃 요청만 (M2-4)
+    if (signingOut > 0 && normalized !== LOGOUT_PATH) throw sessionLostError();
+    const seqAtStart = academyChangeSeq;
+    const epochAtStart = signOutEpoch;
+    const sessionAtStart = sessionSeq;
+    /**
+     * 이 요청이 시작된 뒤 바뀐 것이 있으면 끝낸다 — 401 처리 경로 어디서든 expire보다 먼저 본다(agy Gemini Medium·M2-1·M2-2).
+     * - 로그아웃·새 로그인(또는 기다린 재발급이 그래서 버려짐) → `lost`를 L-S8 알림 없이 던진다(사용자가 함, Y-1)
+     * - 활성 학원 변경(재발급·전환·로그인) → ActiveAcademyChangedError (Z-2) — 새 토큰으로 보내거나 지우지 않는다
+     */
+    const stopIfChanged = (lost: ApiError, outcome?: RefreshOutcome): void => {
+      if (
+        signOutEpoch !== epochAtStart ||
+        sessionSeq !== sessionAtStart ||
+        (outcome !== undefined && 'discarded' in outcome)
+      ) {
+        throw lost;
+      }
+      if (academyChangeSeq !== seqAtStart) throw new ActiveAcademyChangedError(changedAcademyId);
+    };
     let retried = false;
     for (;;) {
       if (accessStale && canRefresh && !retried) {
@@ -432,10 +649,12 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
         retried = true;
         const outcome = await refreshInUse();
         if (!outcome.ok) {
+          stopIfChanged(sessionLostError(), outcome);
           expire();
           throw sessionLostError();
         }
       }
+      stopIfChanged(sessionLostError());
       const tokenUsed = tokens.getAccessToken();
       const sent = await send(method, path, options as RequestOptions<unknown>, true);
       const { response } = sent;
@@ -443,6 +662,7 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
 
       const error = await toError(sent);
       if (response.status === 401 && canRefresh) {
+        stopIfChanged(error);
         if (retried) {
           // 재발급 후 다시 보낸 요청도 401 → 무한 반복 없이 로그인 만료
           expire();
@@ -453,6 +673,7 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
         if (current && current !== tokenUsed) continue; // 그 사이 다른 요청이 이미 재발급함
         const outcome = await refreshInUse();
         if (outcome.ok) continue;
+        stopIfChanged(error, outcome);
         expire();
         throw error;
       }
@@ -475,9 +696,18 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
       throw error;
     }
     if (outcome.ok) return { status: 'signed-in' };
+    if ('discarded' in outcome) {
+      // 로그인·로그아웃이 이 재발급을 버림 → 그 결과(지금 토큰)를 따른다. 먼저 끝난 로그인을 되돌리지 않게 (L2-4)
+      return tokens.getAccessToken()
+        ? { status: 'signed-in' }
+        : { status: 'signed-out', showExpiredBanner: false };
+    }
     return {
       status: 'signed-out',
-      showExpiredBanner: transport.kind === RefreshTransport.BODY && outcome.hadStoredToken,
+      showExpiredBanner:
+        transport.kind === RefreshTransport.BODY &&
+        'hadStoredToken' in outcome &&
+        outcome.hadStoredToken,
     };
   }
 
@@ -490,5 +720,20 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     delete: (path, options) => request('DELETE', path, options),
     start,
     tokens,
+    transport,
+    saveRefreshToken: (token) =>
+      transport.kind === RefreshTransport.BODY
+        ? saveRefresh(transport.storage, token)
+        : Promise.resolve(false),
+    deleteRefreshToken: () =>
+      transport.kind === RefreshTransport.BODY
+        ? deleteRefresh(transport.storage)
+        : Promise.resolve(false),
+    markAcademyChanged,
+    beginNewSession,
+    endNewSession,
+    beginSignOut,
+    endSignOut,
+    authEpoch: () => signOutEpoch + sessionSeq,
   };
 }

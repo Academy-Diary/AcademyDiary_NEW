@@ -13,12 +13,30 @@ export interface RefreshTokenStorage {
   delete(): Promise<void>;
 }
 
+/**
+ * 로그아웃 때 refresh 삭제가 실패했다는 표시 (사용자 결정 S-2, 2026-12-03). 값은 표시뿐이라 토큰·개인정보를 담지 않는다.
+ * 표시가 있으면 다음 재발급(앱 시작)은 저장된 refresh를 쓰지 않고 지운 뒤 로그인 화면으로 간다.
+ * secureStore와 따로 실패하는 곳에 둔다(mobile-web M1: 웹뷰 localStorage — 브리지·셸 변경 없음). 동기 API, 실패하면 throw해도 된다.
+ */
+export interface SignOutMarker {
+  set(): void;
+  isSet(): boolean;
+  clear(): void;
+}
+
 export type RefreshTransportConfig =
   | { kind: typeof RefreshTransport.COOKIE }
-  | { kind: typeof RefreshTransport.BODY; storage: RefreshTokenStorage };
+  | {
+      kind: typeof RefreshTransport.BODY;
+      storage: RefreshTokenStorage;
+      signOutMarker?: SignOutMarker;
+    };
 
 export const cookieTransport: RefreshTransportConfig = { kind: RefreshTransport.COOKIE };
 
-export function bodyTransport(storage: RefreshTokenStorage): RefreshTransportConfig {
-  return { kind: RefreshTransport.BODY, storage };
+export function bodyTransport(
+  storage: RefreshTokenStorage,
+  signOutMarker?: SignOutMarker,
+): RefreshTransportConfig {
+  return { kind: RefreshTransport.BODY, storage, signOutMarker };
 }

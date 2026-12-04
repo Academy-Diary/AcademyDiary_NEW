@@ -15,6 +15,7 @@ export {
   type StartResult,
 } from './http/client.js';
 export {
+  ActiveAcademyChangedError,
   ApiError,
   NetworkError,
   RefreshRejectedError,
@@ -28,6 +29,7 @@ export {
   isForbiddenError,
   isNotFoundError,
   isRetryableError,
+  parseRetryAfter,
   type ApiErrorCode,
   type ApiErrorInit,
 } from './http/errors.js';
@@ -46,12 +48,20 @@ export {
   sessionQueryOptions,
   webMemberships,
 } from './auth/session.js';
+export {
+  LOGIN_RATE_LIMIT_HINT,
+  rateLimitMessage,
+  rateLimitScreenDescription,
+  retryAfterSentence,
+  type RateLimitContext,
+} from './auth/rate-limit.js';
 export { createTokenStore, type TokenStore } from './auth/token-store.js';
 export {
   bodyTransport,
   cookieTransport,
   type RefreshTokenStorage,
   type RefreshTransportConfig,
+  type SignOutMarker,
 } from './auth/transport.js';
 export { queryKeys } from './query/keys.js';
 export { createAppQueryClient, QUERY_RETRY_COUNT, shouldRetryQuery } from './query/query-client.js';

@@ -88,7 +88,7 @@
 ### 3.2 로그인·전환·로그아웃 후 처리 (app-core + 앱)
 | 동작 | 성공 후 | 실패 |
 |---|---|---|
-| 로그인 | access 메모리 저장 → BODY면 `secureStore.set`(실패 시 1회 재시도, 그래도 실패면 로그만·계속 — F-3) → 응답 `session`을 세션 쿼리 캐시에 넣음(다시 받지 않음) → 진입 판정 | 4.1 표 (401이어도 재발급하지 않음 — `/auth/login` 제외 경로, 0-5 구현 그대로) |
+| 로그인 | BODY면 `secureStore.set` 먼저(실패 시 1회 재시도, 그래도 실패면 로그만·계속 — F-3, 재발급 회전과 같은 순서 — 구현 기록 F2a) → access 메모리 저장 → 응답 `session`을 세션 쿼리 캐시에 넣음(다시 받지 않음) → 진입 판정 | 4.1 표 (401이어도 재발급하지 않음 — `/auth/login` 제외 경로, 0-5 구현 그대로) |
 | 전환 | access 교체 → **`queryClient.clear()`** 후 응답 `session` 캐시 → 진입 판정 → 토스트(전체 화면 상태로 가면 없음) | 404·409 → 문구 + 세션 재조회(목록 갱신) / 그 밖 → 일반 문구(5xx 요청 ID) |
 | 로그아웃 | 웹: 메모리 토큰·캐시 삭제 → `/login`(배너 없음). 셸: + `secureStore.delete`, 탭 기억 초기화 | 웹: 로그인 유지 + 배너(6장). 셸: 실패해도 로그아웃 처리. 401 → 성공과 같게 |
 
@@ -126,12 +126,14 @@
 | PR | 브랜치(안) | 내용 | 선행 | 예상 줄 수 | 생성물(별도) |
 |---|---|---|---|---|---|
 | **F1** app-core 계약 교체 | `feat/1-1-f1-contracts` | 임시 contracts 삭제 → shared 스키마, `MEMBERSHIP_INACTIVE`·`selectable`·판별 유니온, 재발급 보강 ①~③(3.4 — ④ `Retry-After`는 F2로 옮김, PM 결정 2026-12-03), MSW 픽스처 갱신, web이 쓰던 타입 import 경로 교체, web Vite `xfwd` | **backend A1** | 소스 ~300 + 테스트 ~350 = **~650** | — |
-| **F2** app-core 인증 동작 | `feat/1-1-f2-auth-core` | `login`·`switchAcademy`·`logout` 함수, `resolveEntry`, 목록 정렬·배지·D-2 조건, 재발급 보강 ④ `Retry-After` 읽기(`ApiError.retryAfterSeconds` — F1에서 옮겨 옴, 1,000줄 규칙 PM 결정 2026-12-03), 429 문장, 조사 함수 이동, MSW 핸들러·시나리오(1.1 표) | F1 | 소스 ~400 + 테스트 ~450 = **~850** | — |
+| **F2a** app-core 인증 통신 | `feat/1-1-f2-app-core-auth` | `login`·`switchAcademy`·`logout` 함수(로그인 BODY 저장 1회 재시도, 로그아웃 재발급 경쟁 방지·셸 삭제 실패 표시 S-2), 재발급 보강 ④ `Retry-After`(`ApiError.retryAfterSeconds` — F1에서 옮겨 옴), Z-2(학원이 바뀌면 원요청 실패 — 재발급·전환·로그인), 429 문장 | F1 | 실측 ~1,000 안(구현 기록) | — |
+| **F2b** app-core 판정·목록·조사 | (별도 worktree) | `resolveEntry`, 목록 정렬·배지·D-2 조건, 조사 함수 **app-core 추가**(web `states/josa.ts` 교체는 **W3로 이월** — 화면 파일) | F1 (F2a와 병렬) | ~350 | — |
+| **F2c** app-core MSW | (미정) | MSW 핸들러·시나리오(1.1 표 — `login`·`switch-academy`·`logout`), 사용 중 만료 흉내, 재발급 403 CSRF·409·429(`Retry-After`) 시나리오, 잘못된 데이터(6.1) | F2a | ~520 | — |
 | **U1** ui 폼·대화상자 | `feat/1-1-u1-ui-form` | `TextField`·`PasswordField`·`Dialog` + CSS Modules + 테스트(라벨 연결·에러 읽힘·보기 토글 포커스 유지·Caps Lock·Esc·포커스 가두기) | 없음(F1과 병렬) | 소스 ~380 + 테스트 ~300 = **~680** | — |
 | **W1** 웹 로그인·시작 | `feat/1-1-w1-login` | AU-W1(아이디·비밀번호 칸 `maxLength` 30/128, 길이 초과 문구는 shared 상수 — 사용자 결정 2026-12-03), `/login` 판정 이동, AU-C1, 2.5 요청 제한 화면, F-1 복귀, `react-hook-form`·`@hookform/resolvers` 설치(catalog), 통합 테스트·Playwright(로그인 성공·실패·429) | F2, U1 | 소스 ~420 + 테스트 ~420 = **~840** | lockfile, routeTree.gen(소폭) |
 | **W2** 웹 학원 전환 | `feat/1-1-w2-switch` | L-W2 실행(4.3), AU-W4 모달(4.4), 전환 뒤 캐시 비움·토스트·h1 포커스 | W1 | 소스 ~380 + 테스트 ~380 = **~760** | — |
 | **W3** 웹 로그아웃·상태 보완 | `feat/1-1-w3-logout-status` | 로그아웃(6장), 내 계정 메뉴 머리 줄, L-S6d, D-2·D-3·D-4·D-5, 8.1 계정 표시, CSRF 거부 배너(2.8), 사용 중 429 | W2 | 소스 ~430 + 테스트 ~420 = **~850** | routeTree.gen(소폭) |
-| **M1** 셸 BODY·저장소·시작 | `feat/1-1-m1-shell-auth` | bridge 앱 버전 요청(Q6)·secureStore 키 허용 목록(P-1), 셸 handlers·스플래시 유지(Q5), mobile-web 저장소 어댑터·전송 방식 선택·시작 흐름·`xfwd`, 셸 탭 바 숨김(F-2) 연결 | C3, F2 | 소스 ~350 + 테스트 ~300 = **~650** | lockfile(셸 `expo install` 시) |
+| **M1** 셸 BODY·저장소·시작 | `feat/1-1-m1-shell-auth` | bridge 앱 버전 요청(Q6)·secureStore 키 허용 목록(P-1), 셸 handlers·스플래시 유지(Q5), mobile-web 저장소 어댑터·로그아웃 삭제 실패 표시 어댑터(`SignOutMarker` — 웹뷰 localStorage, S-2)·전송 방식 선택·시작 흐름·`xfwd`, 셸 탭 바 숨김(F-2) 연결 | C3, F2 | 소스 ~350 + 테스트 ~300 = **~650** | lockfile(셸 `expo install` 시) |
 | **M2** 모바일 로그인 | `feat/1-1-m2-login` | AU-M1(칸 `maxLength` 30/128·길이 초과 문구 shared 상수 — W1과 같음, 사용자 결정 2026-12-03), AU-C1(스플래시와 같은 모양), 로그인 뒤 저장 실패 처리(F-3), 키보드 스크롤 | M1, U1 | 소스 ~380 + 테스트 ~380 = **~760** | lockfile(RHF — W1과 같은 catalog) |
 | **M3** 모바일 전환·상태 보완 | `feat/1-1-m3-switch-status` | L-M3 실행(5.3), 상태 화면의 [다른 학원 선택] = 시트, L-S6d·D-2·D-3·8.1(모바일), `app.resumed` 재조회(8.1) | M2, C2 | 소스 ~400 + 테스트 ~400 = **~800** | — |
 | **M4** 내 정보·로그아웃 | `feat/1-1-m4-me-logout` | AU-M4, AU-M5(U1 `Dialog`), 셸·셸 밖 로그아웃(6장), 탭 기억 초기화, 앱 버전 줄 | M3 | 소스 ~300 + 테스트 ~300 = **~600** | — |
@@ -141,7 +143,7 @@
 
 ### 4.2 순서 · 병렬
 ```
-backend A1 ─────▶ F1 ─▶ F2 ─┬─▶ W1 ─▶ W2 ─▶ W3
+backend A1 ─────▶ F1 ─▶ F2a·F2b ─▶ F2c ─┬─▶ W1 ─▶ W2 ─▶ W3
                  U1 ───────────┤
 C1 ─▶ C2 ─▶ C3 ────────────────┴─▶ M1 ─▶ M2 ─▶ M3 ─▶ M4
 (C1은 지금 시작 가능, F1 병합 뒤 rebase)
@@ -260,6 +262,10 @@ C1 ─▶ C2 ─▶ C3 ────────────────┴─▶
 | Q6 | A. 브리지에 **앱 버전 요청** 추가 | 추천안(M1) |
 | Q7 | A. `react-hook-form`·`@hookform/resolvers` 1-1에서 도입(catalog) | 추천안(W1) |
 | P-1·P-2 | 포함 — secureStore 키 허용 목록(M1), 로그인 뒤 비밀번호 값 즉시 폐기(W1·M2) | |
+| F2 나누기 | 안 B: F2a 통신 / F2b 판정·목록·조사(병렬) / F2c MSW (2026-12-03) | 1,000줄 규칙 |
+| Z-2 | 재발급으로 활성 학원이 바뀌면 원요청을 다시 보내지 않고 실패(`ActiveAcademyChangedError`), 캐시 비움·세션 재조회는 유지 (2026-12-03) | 화면 표시는 W3 designer(S-1) |
+| F2 Q4 → S-2 | 셸 로그아웃 저장소 삭제 2회 실패 → 삭제 실패 표시(`SignOutMarker`, M1에서 웹뷰 localStorage로 구현 예정)를 남기고 다음 시작 때 그 refresh를 쓰지 않고 지운 뒤 로그인 화면 (2026-12-03) | 표시 저장도 실패하면 막을 수 없음(한계) |
+| ❓ L2-2 (미해결, 2026-12-04) | 셸 재발급의 `storage.get()`(브리지) 예외 정책 미정 — 지금은 오류가 그대로 요청으로 가서(만료 처리·표시 없음) 만료 access로 "로그인 상태" 유지, 시작 때는 L-S3a. "재발급 불가 → 만료 처리" vs "일시 오류 → 다시 시도" 구분 필요 | agy 재리뷰 L2-2. M1(브리지 오류 형태 확정) 때 사용자 결정 |
 | 함께 결정(backend 계획) | shared 인증 스키마 **A1이 1-1 첫 PR**, 화면은 MSW로 병행, B5는 1-1과 병행·A5 전에 병합, `jose` 6.2.19 정확 고정, argon2는 Node 내장, 쿠키 자체 파서, 인증 e2e 파일마다 계정 테이블 TRUNCATE | frontend 영향: F1은 A1 병합 뒤. 나머지는 backend 내부 |
 
 - 상대 계획 대조(`docs/backend/plans/1-1-auth.md`, 2026-12-03): PR 이름(A1·B5·A2~A7·D1·D2)과 의존(A1 → F1, A6·A7·D1·D2 → 6.3 통합 확인)이 맞는다. backend 7장 "A6 병합 → 실제 로그인 연결 가능(재발급은 A7)"과도 같다. 남은 차이: 이 문서 8장의 backend 요청 ②(개발 `AUTH_COOKIE_SECURE=false` 안내)·④(상태별 시드 계정 — D2 샘플 범위)는 backend 계획에 아직 없다 → PM 전달 필요.
@@ -278,4 +284,6 @@ C1 ─▶ C2 ─▶ C3 ────────────────┴─▶
 | 2026-12-03 | 초안 |
 | 2026-12-03 | ② 승인 결정 기록(9.2), backend 계획 PR 이름(A1·A6·A7·D1·D2)으로 0·4·5·8장 의존 표기 맞춤 |
 | 2026-12-03 | 구현 기록(F1 fix2): 1,000줄 규칙으로 재발급 보강 ④ `Retry-After`를 F2로 옮김(PM 결정 A) |
+| 2026-12-03 | 구현 기록(F2): 1,000줄 규칙으로 F2를 **F2a 통신**(Retry-After·Z-2·login/switchAcademy/logout·429 문장) / **F2b 판정·목록·조사**(병렬) / **F2c MSW**(1.1 MSW 행·사용 중 만료 흉내·재발급 403·409·429 시나리오)로 나눔(사용자 결정 안 B). Z-2: 재발급으로 활성 학원이 바뀌면 원요청을 다시 보내지 않고 `ActiveAcademyChangedError`(화면 표시는 W3 designer 확인). 셸 로그아웃 저장소 삭제 실패 = 1회 재시도 → `onRefreshTokenDeleteError` → 로그아웃 계속(F2 Q4). → QA F2a 뒤 사용자 결정 **S-2**로 보강: 2회 실패면 삭제 실패 표시를 남기고 다음 시작 때 그 refresh를 쓰지 않고 지움(9.2). QA F2a Y-1(로그아웃 중 재발급 결과 버림)·Y-2(전환·로그인도 Z-2 순번) 반영. web `josa.ts` 교체는 W3, web 테스트 MSW `reset()`은 W1 |
 | 2026-12-03 | 구현 기록(F1): Q4 저장 실패 처리를 F1에서 함(app-core `onRefreshTokenSaveError` — 앱이 로그). 웹 `MEMBERSHIP_INACTIVE` 화면(L-S6d)은 W3 범위라 F1은 픽스처·시나리오만. W1·M2 행에 로그인 칸 `maxLength` 결정 기록 |
+| 2026-12-04 | 구현 기록(F2a agy 리뷰·재리뷰): 재발급·로그인·전환·로그아웃 경합 정리 — 로그인·로그아웃을 `begin…`~`end…`로 감싸 진행 중 재발급을 기다리고 새 재발급(로그아웃 중엔 새 요청도)을 막음, 401 처리 전 경로에서 세션·학원 변경을 먼저 확인(만료로 보내지 않음), 전환은 응답 뒤 세션 변경 확인, 저장 실패도 삭제 실패 표시(L2-3), 표시를 먼저 세우고 로그 콜백 예외 무시(L2-1), 전환한 학원 id를 재발급 본문 우선값(L2-5). L2-2는 9.2 미해결 |

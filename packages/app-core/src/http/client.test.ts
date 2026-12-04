@@ -9,12 +9,15 @@ import { bodyTransport, cookieTransport, type RefreshTokenStorage } from '../aut
 import { webSessions } from '../mocks/fixtures/session.js';
 import { createApiClient, type ApiClientConfig } from './client.js';
 import {
+  ActiveAcademyChangedError,
   ApiError,
   NetworkError,
   RefreshRejectedError,
   TimeoutError,
   displayRequestId,
   isForbiddenError,
+  isRetryableError,
+  parseRetryAfter,
 } from './errors.js';
 import { createLockRunner, noLockRunner, type LockRunner } from './web-locks.js';
 
@@ -358,6 +361,41 @@ describe('셸 BODY 전송 (secureStore)', () => {
     });
     expect(fetchSpy).not.toHaveBeenCalled();
   });
+
+  it.each(['시작', '사용 중'] as const)(
+    '재발급 401 + 저장소 삭제 2번 실패(%s) → 만료 전이는 그대로, 알림 + 표시 (agy Medium)',
+    async (when) => {
+      server.use(
+        http.get(`${BASE}/probe`, () => errorBody(401, 'AUTH_TOKEN_EXPIRED')),
+        http.post(`${BASE}/auth/refresh`, () => errorBody(401, 'AUTH_REFRESH_INVALID')),
+      );
+      const { storage } = memoryStorage('stored-1');
+      const deletes = vi.spyOn(storage, 'delete').mockRejectedValue(new Error('keychain busy'));
+      let marked = false;
+      const marker = { set: () => (marked = true), isSet: () => marked, clear: () => {} };
+      const onRefreshTokenDeleteError = vi.fn();
+      const onSessionExpired = vi.fn();
+      const api = client({
+        transport: bodyTransport(storage, marker),
+        onRefreshTokenDeleteError,
+        onSessionExpired,
+      });
+      if (when === '시작') {
+        await expect(api.start()).resolves.toEqual({
+          status: 'signed-out',
+          showExpiredBanner: true,
+        });
+      } else {
+        api.tokens.setAccessToken('a');
+        await expect(api.get('/probe')).rejects.toMatchObject({ status: 401 });
+        expect(onSessionExpired).toHaveBeenCalledTimes(1);
+      }
+      expect(deletes).toHaveBeenCalledTimes(2);
+      expect(onRefreshTokenDeleteError).toHaveBeenCalledTimes(1);
+      expect(marked).toBe(true);
+      expect(api.tokens.getAccessToken()).toBeNull();
+    },
+  );
 
   it('BODY인데 응답에 새 refresh가 없으면 응답 오류로 본다 (옛 토큰은 이미 회전됨)', async () => {
     const { storage } = memoryStorage('stored-1');
@@ -954,5 +992,163 @@ describe('1-1 재발급 보강 (01-auth 3.2, 계획 3.4)', () => {
     expect(api.tokens.getAccessToken()).toBe('a');
     expect(onRefreshTokenSaveError).toHaveBeenCalledTimes(1);
     expect(onRefreshTokenSaveError).toHaveBeenCalledWith(failure);
+  });
+});
+
+describe('Retry-After (01-auth 6.1, F1에서 옮겨 옴)', () => {
+  it.each([
+    ['900', 900],
+    ['30', 30],
+    [' 61 ', 61],
+    ['0', 0],
+    [null, null],
+    ['', null],
+    ['abc', null],
+    ['-5', null],
+    ['1.5', null],
+    ['Wed, 03 Dec 2026 10:00:00 GMT', null],
+    ['99999999999999999999', null],
+  ])('parseRetryAfter(%j) → %j (정수 초만)', (header, expected) => {
+    expect(parseRetryAfter(header)).toBe(expected);
+  });
+
+  it('429 응답의 Retry-After 헤더를 ApiError.retryAfterSeconds로 읽는다', async () => {
+    server.use(
+      http.post(`${BASE}/auth/login`, () =>
+        HttpResponse.json(
+          { status: 429, code: 'RATE_LIMITED', message: '요청이 많아요', requestId: 'r' },
+          { status: 429, headers: { 'Retry-After': '900' } },
+        ),
+      ),
+    );
+    const error = await client()
+      .post('/auth/login', {})
+      .catch((e: unknown) => e);
+    expect(error).toMatchObject({ status: 429, code: 'RATE_LIMITED', retryAfterSeconds: 900 });
+    expect(displayRequestId(error)).toBeNull();
+  });
+
+  it('헤더가 없으면 retryAfterSeconds는 null', async () => {
+    server.use(http.get(`${BASE}/items`, () => errorBody(429, 'RATE_LIMITED')));
+    await expect(client().get('/items')).rejects.toMatchObject({ retryAfterSeconds: null });
+  });
+
+  it('사용 중 재발급 429 → 원요청이 그 오류로 실패하고 로그아웃하지 않는다 (화면 2.3)', async () => {
+    const onSessionExpired = vi.fn();
+    server.use(
+      http.get(`${BASE}/items`, () => errorBody(401, 'AUTH_TOKEN_EXPIRED')),
+      http.post(`${BASE}/auth/refresh`, () =>
+        HttpResponse.json(
+          { status: 429, code: 'RATE_LIMITED', message: 'x', requestId: 'r' },
+          { status: 429, headers: { 'Retry-After': '30' } },
+        ),
+      ),
+    );
+    const api = client({ onSessionExpired });
+    api.tokens.setAccessToken('expired');
+    await expect(api.get('/items')).rejects.toMatchObject({ status: 429, retryAfterSeconds: 30 });
+    expect(api.tokens.getAccessToken()).toBe('expired');
+    expect(onSessionExpired).not.toHaveBeenCalled();
+  });
+});
+
+describe('Z-2 재발급으로 활성 학원이 바뀌면 원요청을 다시 보내지 않는다 (QA F1 Z-2, 사용자 결정)', () => {
+  /** access `old`는 401, 재발급은 학원 7(`new`)로 바꿔 준다. 요청 수를 센다 */
+  function setup() {
+    const hits = { items: 0, session: 0, refresh: 0, posts: 0 };
+    server.use(
+      http.post(`${BASE}/auth/refresh`, () => {
+        hits.refresh += 1;
+        return HttpResponse.json(cookieRefresh('new', { activeAcademyId: 7 }));
+      }),
+      http.get(`${BASE}/items`, ({ request }) => {
+        hits.items += 1;
+        return request.headers.get('Authorization') === 'Bearer new'
+          ? HttpResponse.json({ ok: true })
+          : errorBody(401, 'AUTH_TOKEN_EXPIRED');
+      }),
+      http.post(`${BASE}/notices`, () => {
+        hits.posts += 1;
+        return errorBody(401, 'AUTH_TOKEN_EXPIRED');
+      }),
+      http.get(`${BASE}/auth/session`, () => {
+        hits.session += 1;
+        return HttpResponse.json(webSessions.teacherReady);
+      }),
+    );
+    return hits;
+  }
+
+  it('변경 요청: 401 → 재발급(학원 바뀜) → 다시 보내지 않고 ActiveAcademyChangedError', async () => {
+    const hits = setup();
+    const onActiveAcademyChanged = vi.fn();
+    const api = client({ getActiveAcademyId: () => 3, onActiveAcademyChanged });
+    api.tokens.setAccessToken('old');
+
+    const error = await api.post('/notices', { title: 'x' }).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ActiveAcademyChangedError);
+    expect(error).toMatchObject({ activeAcademyId: 7 });
+    expect(isRetryableError(error)).toBe(false);
+    expect(hits.posts).toBe(1); // 새 학원 토큰으로 다시 나가지 않음
+    expect(onActiveAcademyChanged).toHaveBeenCalledExactlyOnceWith(7);
+    expect(api.tokens.getAccessToken()).toBe('new'); // 토큰은 새 학원 것으로 바뀐다(로그아웃 아님)
+  });
+
+  it('같은 재발급을 기다린 동시 요청도 모두 실패한다 (재발급 1번)', async () => {
+    const hits = setup();
+    const api = client({ getActiveAcademyId: () => 3 });
+    api.tokens.setAccessToken('old');
+
+    const results = await Promise.allSettled([api.get('/items'), api.get('/items')]);
+
+    expect(results.map((r) => r.status)).toEqual(['rejected', 'rejected']);
+    for (const r of results) {
+      expect((r as PromiseRejectedResult).reason).toBeInstanceOf(ActiveAcademyChangedError);
+    }
+    expect(hits.refresh).toBe(1);
+    expect(hits.items).toBe(2);
+  });
+
+  it('바뀐 뒤 새로 시작한 요청(콜백의 세션 재조회·다음 요청)은 정상으로 보낸다', async () => {
+    const hits = setup();
+    let academyId = 3;
+    let sessionLoad: Promise<unknown> | null = null;
+    const api = client({
+      getActiveAcademyId: () => academyId,
+      onActiveAcademyChanged: (id) => {
+        academyId = id ?? 0;
+        sessionLoad = api.get('/auth/session');
+      },
+    });
+    api.tokens.setAccessToken('old');
+
+    await expect(api.get('/items')).rejects.toBeInstanceOf(ActiveAcademyChangedError);
+    await expect(sessionLoad).resolves.toEqual(webSessions.teacherReady);
+    await expect(api.get('/items')).resolves.toEqual({ ok: true });
+    expect(hits.session).toBe(1);
+  });
+
+  it('거부 뒤 먼저 하는 재발급에서 학원이 바뀌어도 원요청을 보내지 않는다', async () => {
+    const hits = { items: 0 };
+    let refreshCount = 0;
+    server.use(
+      http.post(`${BASE}/auth/refresh`, () => {
+        refreshCount += 1;
+        return refreshCount === 1
+          ? errorBody(403, 'CSRF_REJECTED')
+          : HttpResponse.json(cookieRefresh('new', { activeAcademyId: 7 }));
+      }),
+      http.get(`${BASE}/items`, () => {
+        hits.items += 1;
+        return errorBody(401, 'AUTH_TOKEN_EXPIRED');
+      }),
+    );
+    const api = client({ getActiveAcademyId: () => 3 });
+    api.tokens.setAccessToken('old');
+    await expect(api.get('/items')).rejects.toBeInstanceOf(RefreshRejectedError);
+
+    await expect(api.get('/items')).rejects.toBeInstanceOf(ActiveAcademyChangedError);
+    expect(hits.items).toBe(1); // 두 번째 요청은 서버로 나가지 않음
   });
 });
