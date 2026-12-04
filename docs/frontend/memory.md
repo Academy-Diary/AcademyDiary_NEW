@@ -84,6 +84,41 @@
   - 아직 web(`canEnterWebAcademy`·AcademySwitcher `blockedBadge`)은 새 함수로 안 바꿈 → W2·W3
   - **QA 반영(fix1, 2026-12-03, `docs/qa/reports/2026-12-03-1-1-f2b-entry.md` 통과)**: Y-1 `canChooseOtherAcademy` = `academyOptions` 기준(중복 제거 같게), Y-2 판정 2 목록 경로 테스트, I-2 `Intl.Collator numeric`. Y-3(계획 표)은 F2a 작업자. I-1(product 불일치 경고) 안 함, I-3·I-4·I-5 기록만
   - **S-1·S-2(미해결 질문 ①~③ + 조사 두 형태 Q4)는 현재 구현 유지, W3 때 designer 확인(PM 결정)**. W2·W3에서 web 옛 판정·배지·`josa.ts` 삭제 확인, web `assertAcademyReady`에 판정 2(웹 소속 있는 운영자) 반영
+- **1-1 F2 착수 전 중단 (2026-12-03, 브랜치 `feat/1-1-f2-app-core-auth`, 코드 변경 없음)** — 예상 ~1,300~1,500줄(계획 ~850 + MSW 이월·Z-2, F1 실측 1.5배 경향)이라 나누는 안 보고(scratchpad `f2-report.md`)
+  - 추천 안 A: **F2a 통신**(Retry-After·Z-2·login/switch/logout·429 문장, ~630) → **F2b 판정·가짜 API**(resolveEntry·목록 정렬/배지/D-2·조사·MSW, ~860). 안 B = F2b에서 MSW를 F2c로 뺌
+  - 설계해 둔 안: Z-2 = 요청 시작 때 "학원 바뀜 순번"을 기억, 재발급 뒤 다시 보내기 직전 바뀌었으면 `ActiveAcademyChangedError`(ApiError 아님·재시도 안 함). 인증 함수 `auth/actions.ts`(ApiClient에 `transport` 공개). MSW는 핸들러 안 상태(로그인·전환·로그아웃) + 시나리오 바뀌면 초기화 + `reset()`, 새 필드는 선택 필드
+  - 질문: Q2 Z-2 실패 화면 표시(W3 designer), Q3 web `josa.ts` 교체는 화면 파일이라 W3로, Q4 셸 로그아웃 저장소 삭제 실패 처리, Q5 web 테스트 `reset()` 호출은 W1
+
+- **F2 분할 결정 (2026-12-03, 사용자 안 B)**: F2a 통신(이 worktree) / F2b 판정·목록·조사(다른 작업자 병렬 — `auth/entry`·`academy-options`·`format/josa`) / F2c MSW(다음). Q3 josa 교체 W3, Q5 MSW reset W1, Q4 추천안
+- **F2a 구현 완료 (2026-12-03, 브랜치 `feat/1-1-f2-app-core-auth`, 미커밋 — qa 대기)** 794줄(소스 282·테스트 512, docs 제외)
+  - errors: `ApiError.retryAfterSeconds`, `parseRetryAfter`(0 이상 정수만), `apiErrorFromResponse` 4번째 인자(헤더), `ActiveAcademyChangedError`(activeAcademyId)
+  - client: `toError`가 `Retry-After` 전달. **Z-2** = `academyChangeSeq`(콜백 전에 올림) — 요청 시작 값과 보내기 직전 값이 다르면 throw(401 재시도·다른 요청 재발급·거부 뒤 먼저 재발급 모두). `ApiClient.transport`·`saveRefreshToken`·`deleteRefreshToken`(1회 재시도 `withOneRetry`), 새 콜백 `onRefreshTokenDeleteError`
+  - `auth/actions.ts`: `login`(아이디 trim, refreshTransport = api.transport.kind, 전송 방식 다르면 응답 오류, BODY 저장 → access), `switchAcademy`, `logout`(COOKIE 실패 = 던지고 로그인 유지 / 401·2xx = 성공, BODY = 저장소 값 본문, 결과와 무관하게 access·저장소 삭제). 캐시 처리는 앱
+  - `auth/rate-limit.ts`: `retryAfterSentence`·`rateLimitMessage('login'|'default')`·`rateLimitScreenDescription`·`LOGIN_RATE_LIMIT_HINT`
+  - web `app/refresh-recovery.test.tsx` Z-1 테스트를 Z-2 동작(원요청 실패·1번만 보냄)으로 고침(테스트 파일만)
+  - 테스트 app-core 206, web 52
+- **F2a QA 반영 (2026-12-03, 입력 `docs/qa/reports/2026-12-03-1-1-f2a-auth-actions.md`, 미커밋)** — 결과 **1,152줄로 1,000 초과 → PR 2개로 나누는 안 보고**(F2a-1 ~477 / F2a-2 ~675)
+  - Y-1: `beginSignOut()`(로그아웃 세대 올림 + 진행 중 재발급을 기다림). 재발급 결과는 세대가 바뀌면 저장·access 설정 전후로 버림(`{ ok:false, signedOut:true }`), 그 전에 시작한 요청은 다시 보내지 않고 401 `AUTH_REQUIRED`, `expire()`(L-S8) 안 부름
+  - Y-2: `markAcademyChanged()` 공개 — `switchAcademy`·`login` 직후 호출(Z-2 순번 공용)
+  - S-2(사용자 결정): `SignOutMarker`(`set/isSet/clear` 동기, `bodyTransport(storage, marker)`). 삭제 2회 실패 → 표시. 재발급 때 표시 있으면 저장 값 안 쓰고 지움(성공 시 표시 해제) → 배너 없이 로그인. refresh 저장 성공 시 표시 해제(실패면 유지). 표시 위치는 M1에서 웹뷰 localStorage(브리지·셸 변경 없음, secureStore와 따로 실패). 한계: 표시 저장 실패·웹 저장소 삭제·출처 변경
+  - Y-3 테스트(BODY·COOKIE 경쟁, 전환 경쟁, 로그아웃 200 깨진 본문, 로그인 저장 순서, S-2 4종) — 수정 전 코드에서 3개 실패 확인
+  - 계획 문서: 4.1 표 F2a·F2b·F2c, 3.2 로그인 순서(I-2), 9.2 결정 3줄, M1 행에 표시 어댑터, 10장 기록
+  - 테스트 app-core 216, web 52
+- **F2a agy 리뷰 2절 반영 (2026-12-04, 미커밋)** — 총 **1,313줄**(1,000 초과 그대로, 분할안 갱신 필요)
+  - High: 재발급이 `sessionSeq`·`academyChangeSeq`를 시작 때 기억. 도중 새 로그인 → 결과 모두 버림(`{ ok:false, discarded:true }`, 이름 `signedOut`→`discarded`), 409 대기 뒤에도 다시 보내지 않음. 도중 전환 → 회전 refresh는 저장(같은 세션)·access/`onActiveAcademyChanged`는 버림, `{ ok:true }`(기다린 요청은 Z-2)
+  - `ApiClient.beginNewSession(id)` 추가: 로그인이 토큰을 넣기 **전에** 호출(sessionSeq↑ + markAcademyChanged + 진행 중 재발급을 기다림) → 옛 세션 저장이 새 refresh를 덮지 못함
+  - Medium: 재발급 401의 저장소 삭제를 `deleteRefresh`(1번 더 → `onRefreshTokenDeleteError` + 표시)로 → 만료 전이 유지
+  - 경합 재현 테스트 6개(전환 BODY·COOKIE, 로그인 200·409, 401 삭제 실패 시작·사용 중) — 수정 전 코드에서 6개 모두 실패 확인. app-core 222
+- **F2a agy 재리뷰(Gemini·Claude) 반영 (2026-12-04, 미커밋)** — 총 1,621줄, **F2a-1 ≈632 / F2a-2 ≈991**(경계: 클라이언트만 쓰는 agy Medium 테스트를 client.test로 옮김)
+  - API 변경: `beginNewSession()`(인자 없음, 로그인 POST **전**) + `endNewSession(id?)`, `beginSignOut()` + `endSignOut()`, `authEpoch()`. login·logout은 try/finally로 감쌈
+  - 진행 중 로그인·로그아웃이면 새 `refresh()`는 시작 안 함(DISCARDED). 로그아웃 중 새 요청(로그아웃 요청 제외)은 바로 401 AUTH_REQUIRED
+  - request: `stopIfChanged` — 401 경로 모든 expire 전에 epoch·sessionSeq·discarded(→ 알림 없는 401)·academyChangeSeq(→ ActiveAcademyChangedError) 확인
+  - refreshRequest: 실패 응답도 superseded면 DISCARDED(M2-2). 재발급 본문 학원 = `markAcademyChanged` 값 우선(앱 값이 같아지면 해제, L2-5)
+  - switchAcademy: 응답 뒤 `authEpoch` 다르면 401 AUTH_REQUIRED, markAcademyChanged → setAccessToken 순
+  - 저장소: 성공 → 표시 지움, 실패 → 표시 먼저 세우고 콜백(예외 무시) — 저장 실패도 표시(L2-3·L2-1)
+  - start: discarded면 지금 토큰 기준(L2-4)
+  - L2-2(storage.get 예외 정책) 계획 9.2 미해결 기록
+  - 재현 테스트 + 수정 하나씩 되돌림 9종 모두 실패 확인. app-core 230. F2a-1 단독(index errors 2줄·actions 제외) typecheck·lint·build·test(185)·web 통과
 
 ## 결정 사항 (승인됨)
 - 2026-12-02 0-5 계획 ② 승인 (plans/0-5 9.1): Q1 Vite 프록시 / **Q2 jsdom 29.1.1 + 루트 engines >=24.11 유지(사용자 결정, 추천과 다름)** / Q3 "준비 중" 자리 화면 / **Q4 web·mobile-web react·react-dom 19.3.0 정확 고정(catalog)** — 19.3.0 취약점 0건, 19.3.1은 react-server-dom RCE(GHSA-xqc2-xf4c-x3h3) 패치라 SPA 무관, Dependabot 19.3.1 알림은 이 근거로 무시, react-dom 보안 패치가 Expo보다 먼저 나오면 웹 분리 재검토·PM 보고 / Q5 packages/app-core / Q6 셸 포함(출처 검사·callShell 타임아웃) / Q7 개발 MSW / Q8 tokens 분리 안 함 / Q9 user-scalable=no 제거 / catalog는 backend B1이 먼저 만들고 frontend는 항목만 추가
@@ -161,6 +196,11 @@
 - 2026-12-03: 1-1 ② 승인 결정 9.2 기록, backend 계획과 PR 이름·의존 대조(A1 → F1, A6·A7·D1·D2 → 통합 확인 일치)
 - 2026-12-03: C1을 4개 PR로 나눔(사용자 결정). C1-1(app-core 모바일 판정·픽스처) 워크트리에 준비, typecheck·lint·test 통과, 커밋 안 함
 - 2026-12-03: C1-1 QA 반영(Y-1~Y-3, I-3·I-4 일부). typecheck·lint·test 통과, 커밋 안 함
+- 2026-12-04: F2a agy 재리뷰 반영(Gemini Medium·M2-1~4·L2-1·3·4·5, L2-2 기록). 전체 검증 통과, F2a-1 ≈632 / F2a-2 ≈991, 커밋 안 함
+- 2026-12-04: F2a agy 리뷰 반영(High 재발급·전환/로그인 경합, Medium 401 삭제 실패). 전체 검증 통과, 1,313줄, 커밋 안 함
+- 2026-12-03: F2a QA 반영(Y-1·Y-2·Y-3·S-2·계획 표). 전체 검증 통과, 1,152줄 초과 → PR 2개 분할안 보고, 커밋 안 함
+- 2026-12-03: F2a 구현(Retry-After·Z-2·인증 동작·429 문장), 794줄. typecheck·lint·test(순차) 통과, 커밋 안 함
+- 2026-12-03: F2 범위 설계·줄 수 추정 → 1,000줄 초과 예상으로 착수 전 중단, 분할안(F2a·F2b) 보고. 코드 변경 없음
 - 2026-12-03: F1 fix2 — Retry-After를 F2로 옮김(PM 결정 A), 968줄. 전체 검증 통과, 커밋 안 함
 - 2026-12-03: F1 리뷰 1회차 반영(O-1 access 유지·먼저 재발급, O-2·Z-1 캐시 비움 재조회, Y-1·Y-3, Y-2 일부). 전체 검증 통과, 1,033줄 초과 보고, 커밋 안 함
 - 2026-12-03: 1-1 F1 구현(shared 스키마 교체·재발급 보강 ①~④·Q4·픽스처 selectable/L-S6d·xfwd, QA C1-1 I-1·I-2 반영). typecheck·lint·test·e2e 통과, 커밋 안 함
