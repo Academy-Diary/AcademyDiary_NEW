@@ -49,6 +49,15 @@ export {
   webMemberships,
 } from './auth/session.js';
 export {
+  login,
+  LOGIN_PATH,
+  logout,
+  LOGOUT_PATH,
+  switchAcademy,
+  SWITCH_ACADEMY_PATH,
+  type LoginInput,
+} from './auth/actions.js';
+export {
   LOGIN_RATE_LIMIT_HINT,
   rateLimitMessage,
   rateLimitScreenDescription,
