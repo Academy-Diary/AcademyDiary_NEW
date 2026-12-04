@@ -1,0 +1,9 @@
+/* 00-layout 3.1 콘텐츠: 좌우 여백 20, 배경 neutral-50, 481px 이상은 가운데 480 고정 폭 */
+.content {
+  width: 100%;
+  max-width: 30rem;
+  min-height: 100dvh;
+  margin: 0 auto;
+  padding: var(--space-6) var(--space-5);
+  background: var(--color-bg-page);
+}
