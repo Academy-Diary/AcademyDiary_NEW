@@ -17,7 +17,9 @@
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
     "dev": "nest start --watch",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "db:seed": "nest build && node dist/db/seed/cli.js admin",
+    "db:seed:sample": "nest build && node dist/db/seed/cli.js sample"
   },
   "dependencies": {
     "@academy/shared": "workspace:*",
