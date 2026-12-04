@@ -71,6 +71,12 @@
     - 테스트 app-core 168, web 52, e2e 7. **줄 수 1,033(docs 제외) — 1,000 초과, PM 보고**(Retry-After를 F2로 옮기면 약 957)
   - **fix2 (2026-12-03, PM 결정 A)**: 재발급 보강 ④ `Retry-After`(`retryAfterSeconds`·`parseRetryAfter`·`toError` 헤더 전달·테스트)를 F1에서 빼고 **F2로** 옮김(계획 F1·F2 행·10장 기록). 최종 968줄(소스 440·테스트 528), app-core 155, web 52, e2e 7. 빼 둔 코드 참고: 1-1 계획 3.4 ④·01-auth 6.1(정수 초만, 그 밖 null)
 
+- **0-5 C1-2 구현 (2026-12-03, worktree `feat-0-5-c1-mobile-web`, 브랜치 `feat/0-5-c1-2-mobile-base`, 미커밋·미스테이징 — qa 대기)**
+  - `backup/c1-full`에서 가져와 조정: TanStack Router(파일 경로)·시작 흐름(COOKIE)·`_app`(콘텐츠 영역만)·첫 탭 출석 1개·로그인 자리(L-D1 + `?reason=expired` L-S8)·`/status` 최소 자리(L-D1 "학원 상태 안내 … Phase 0-5")·L-S1 스켈레톤·MSW mock 모드(`dev:mock`)·Vite 프록시·optimize-locales
+  - F1 반영: 세션 타입 = shared `SessionResponse`, context에 `onActiveAcademyChanged`(캐시 비움 + 세션 재조회, 웹과 같음). `onRefreshRejected` 배너는 1-1 M3, `onRefreshTokenSaveError`는 BODY(M1)
+  - 처음 1,326줄 → **사용자 결정 안 G**(fix1): 공통 오류 화면(CommonStates·RouteErrorState·OfflineBanner)·오류 테스트·`refresh-recovery.test.tsx`·`test/user.ts`(+ user-event 의존성)를 **C1-3으로**. 옮긴 파일 사본: PM 스크래치 `c12-moved/`(refresh-recovery·startup 전체본은 backup에 없음). C1-2 동안 경로 오류는 TanStack 기본 오류 화면(영문 — 임시, 0-5 계획 6장 기록)
+  - 최종 913줄(docs 9 포함, 생성물 제외). mobile-web 테스트 13, 전체 검증 통과
+
 ## 결정 사항 (승인됨)
 - 2026-12-02 0-5 계획 ② 승인 (plans/0-5 9.1): Q1 Vite 프록시 / **Q2 jsdom 29.1.1 + 루트 engines >=24.11 유지(사용자 결정, 추천과 다름)** / Q3 "준비 중" 자리 화면 / **Q4 web·mobile-web react·react-dom 19.3.0 정확 고정(catalog)** — 19.3.0 취약점 0건, 19.3.1은 react-server-dom RCE(GHSA-xqc2-xf4c-x3h3) 패치라 SPA 무관, Dependabot 19.3.1 알림은 이 근거로 무시, react-dom 보안 패치가 Expo보다 먼저 나오면 웹 분리 재검토·PM 보고 / Q5 packages/app-core / Q6 셸 포함(출처 검사·callShell 타임아웃) / Q7 개발 MSW / Q8 tokens 분리 안 함 / Q9 user-scalable=no 제거 / catalog는 backend B1이 먼저 만들고 frontend는 항목만 추가
 - 2026-12-01 사용자 결정 → `docs/frontend/decisions/frontend-stack.md` **승인됨 (2026-12-01)**, 10장 결정 기록
@@ -82,6 +88,7 @@
   - Q7 혼합안 B: RAC + CSS 변수·CSS Modules, shadcn 관례(코드 소유·variant/size·data-slot)만 차용, Lucide, 토스트 직접 구현, optimize-locales-plugin(ko-KR)
 
 ## 미해결 질문
+- (C1-2, 2026-12-03) `/status` 자리 문구("학원 상태 안내 … Phase 0-5") 임시 사용 — 사용자 확인 대기(PM). C1-3 시작 때 `c12-moved/`에서 오류 화면·테스트 복원
 - (F1, 2026-12-03) 사용 중 재발급 403 뒤 동작 — fix1에서 access 유지 + 다음 요청 먼저 재발급으로 바꿈. 배너 표시·해제는 W3 때 designer·qa 확인(PM)
 - (1-1 계획, 2026-12-03) Q1~Q7 결정됨(9.2). 남은 backend 요청(backend 계획에 없음 → PM 전달): shared 스키마 PR 먼저, 개발 `AUTH_COOKIE_SECURE=false` 안내(셸 밖 LAN IP·Safari localhost), 상태별 시드 계정
 - 결제 앱 호출 시 Android `intent://` 처리 (결제 기능 때)
@@ -125,6 +132,8 @@
 - (2026-12-02) Pretendard 3굵기 dynamic subset → 앱 CSS 180KB(gzip 64KB, @font-face 276개) + woff 폴백 파일까지 출력(브라우저는 woff2만 받음)
 
 ## 작업 로그
+- 2026-12-03: C1-2 fix1 — 안 G로 오류 화면·관련 테스트를 C1-3으로 옮김(사본 c12-moved), 913줄. 전체 검증 통과, 커밋 안 함
+- 2026-12-03: C1-2 구현(백업에서 가져와 shared 세션 타입·F1 콜백 반영, 임시: 첫 탭 1개·/status 자리). 검증 통과, 1,326줄 초과 → 나누기 안 G 보고, 커밋 안 함
 - 2026-11-30: (PM) 뼈대 구성
 - 2026-12-01: 0-1 프론트 기술 선정 추천 문서 작성(제안). 스크래치 PoC로 TS6·Vite8·React19 호환 확인, 설치·코드 변경 없음
 - 2026-12-01: UI 구현 비교 PoC(shadcn/ui vs RAC, 스크래치 `poc-ui/ws`) → frontend-stack.md 5.5 추가, 추천 유지. 프로젝트 설치·코드 변경 없음
