@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:mock": "vite --mode mock",
     "build": "tsc -b && vite build",
     "lint": "oxlint && academy-check-tokens src",
     "preview": "vite preview",
@@ -12,13 +13,20 @@
     "typecheck": "tsc -b"
   },
   "dependencies": {
+    "@academy/app-core": "workspace:*",
     "@academy/bridge": "workspace:*",
     "@academy/shared": "workspace:*",
     "@academy/ui": "workspace:*",
+    "@tanstack/react-query": "catalog:",
+    "@tanstack/react-router": "catalog:",
+    "lucide-react": "catalog:",
     "react": "catalog:",
-    "react-dom": "catalog:"
+    "react-dom": "catalog:",
+    "zod": "catalog:"
   },
   "devDependencies": {
+    "@react-aria/optimize-locales-plugin": "catalog:",
+    "@tanstack/router-plugin": "catalog:",
     "@testing-library/dom": "catalog:",
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",
@@ -27,10 +35,16 @@
     "@types/react-dom": "catalog:",
     "@vitejs/plugin-react": "catalog:",
     "jsdom": "catalog:",
+    "msw": "catalog:",
     "oxlint": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
     "vitest": "catalog:"
   },
-  "description": "학부모·학생 모바일 웹 (Expo 셸의 웹뷰로 표시)"
+  "description": "학부모·학생 모바일 웹 (Expo 셸의 웹뷰로 표시)",
+  "msw": {
+    "workerDirectory": [
+      "public"
+    ]
+  }
 }
