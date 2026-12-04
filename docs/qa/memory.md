@@ -21,6 +21,7 @@
 - 2026-12-03: 1-1 PR A2(설정·해시, worktree `feat-1-1-a2-config-hash` 미커밋) 검사 — 🔴0 🟠0 🟡4(Y-1 `TRUST_PROXY` `/1` 두 개로 모두 신뢰 통과(production도, 실측 req.ip=위조값), Y-2 첫 `verifyDummy` 23ms vs 12ms(더미 해시 지연 생성)·reject 캐시, Y-3 `needsRehash`가 p 무시, Y-4 `TestController` `GET __test/ip` 미사용) ⚪6, 설계 이슈 S-1(CIDR 최소 접두사). A2a ~623 / A2b ~387줄(main.ts hunk 분할 필요). **통과, 재검사 불필요.** 보고서 `docs/qa/reports/2026-12-03-1-1-a2-config-hash.md`. A3: 설정 객체 로그(I-3), A5~A7: 컨트롤러 모듈은 정적 imports(I-4), A6: 더미 예열(Y-2)
 - 2026-12-03: 1-1 F1(app-core 계약 교체, worktree 미커밋) 검사 — 🔴0 🟠2(O-1 사용 중 재발급 403 뒤 access 삭제 → 다음 메뉴 이동이 재발급 없이 /login(화면 2.8 위반·회귀), O-2 web이 `onActiveAcademyChanged` 미연결) 🟡3 ⚪5, 설계 확인 Z-1(활성 학원 변경 시 캐시 비움 여부). 이월 0-5 B R1-2·C1-1 I-1·I-2 해소. PR 782줄(docs 제외). **수정 필요, 재검사 1회.** 보고서 `docs/qa/reports/2026-12-03-1-1-f1-contracts.md`
 - 2026-12-03: F1 재검사 1 — O-1(403 때 access 유지 + `accessStale`, 다음 요청은 재발급부터)·O-2/Z-1(캐시 비움 + 세션 재조회)·Y-1·Y-3 해소, Y-2 일부(403·409·429 MSW는 F2), Retry-After F2 이동 무변화 확인. 새 ⚪2, 설계 확인 Z-2(학원 바뀐 재발급 뒤 원요청 재전송 — aid 기준 변경 요청이 다른 학원에 반영될 수 있음, 첫 aid 기준 변경 API 전에 결정). 968줄. **통과, 재검사 불필요.** 새 파일 refresh-recovery.test.tsx 미추적(커밋 때 add)
+- 2026-12-03: 1-1 PR D2 개발용 시드(worktree feat-1-1-d1-account-core, 브랜치 feat/1-1-d2-seed 미커밋) 검사 — 🔴0 🟠0 🟡5(Y-1 teacher_leaving 수동 SQL·상태표 문서 없음, Y-2 시각 순서(joined<ack, created_at=실행 시각), Y-3 seedAdmin 역할 미검사·고정 이메일 1062 안내 없음, Y-4 기대 state 판정 함수 대조 테스트 없음(A4), Y-5 역할 리터럴) ⚪8, 설계 이슈 S-1(샘플 '일부만 있으면 오류' 편차 기록) S-2(동의 대기 학생 소속 상태 — 1-4). 15계정 기대 state 재계산 전부 일치. ~775줄. **통과, 재검사 불필요.** 보고서 `docs/qa/reports/2026-12-03-1-1-d2-seed.md`. A4 때 Y-4 확인
 - C1-2~C1-4 때 확인: Y-1~Y-3 반영, F1 병합 순서(selectable·MEMBERSHIP_INACTIVE 픽스처), 모바일 원장·강사 전용 상태 → L-S9 방어(/status)
 - PR C·1-1 때 확인: B-3 병합 후 병렬 test, R1-2(사용 중 재발급 거부 배너·토큰 정리), D-1~D-5 designer 확정 반영, B-14 실기기 읽힘, N-2 Web Locks 대기
 - PR B·C 검사 때 확인: 로딩 라이브 영역(B-3), IconButton 툴팁 기본값(B-6), turbo test:e2e·Playwright 계산 스타일 비교(B-1), 글꼴 CSS 크기 결정(B-8), expo-doctor(react-dom 선언)
@@ -96,6 +97,10 @@
 
 - **재발급 뒤 원요청 재전송**: 재발급이 다른 학원(`activeAcademyId`)을 돌려줘도 원요청(특히 POST)을 새 토큰으로 다시 보내는지 — 학원 경계(F1 Z-2)
 
+- **시드·운영 스크립트 가드**: production·DB 이름·호스트 검사를 빌드한 CLI로 실측(대소문자 NODE_ENV, 인코딩된 DB 이름 `%5F`, `localhost.`·`127.1`·IPv4-mapped, URL 쿼리). 호스트 검사는 SSH 터널을 못 막음. "멱등"은 같은 키의 다른 역할 행·고정 UNIQUE 값(이메일) 충돌까지 확인(D2 Y-3)
+- **샘플 데이터 시각**: DB 기본값 created_at(실행 시각)과 상대 시각(joined_at 등)이 섞이면 순서가 뒤집힘(D2 Y-2)
+- **코드 주석이 가리키는 문서**("보고서의 …")가 실제로 있는지 grep(D2 Y-1)
+
 ## 검사 방법 메모
 - **web 탐침 테스트(제품 폴더 밖)**: scratchpad에 `node_modules` → 저장소 루트 심볼릭 링크, vitest 설정을 scratchpad에 두고 `root`=scratchpad, `server.fs.allow`=[저장소, scratchpad], `setupFiles`=`apps/web/src/test/setup.ts`. 제품 파일 import는 절대 경로, `@academy/app-core/mocks`는 `packages/app-core/dist/mocks/index.js` 절대 경로(스크래치에서 workspace 이름 해석 안 됨). `--silent=false --reporter=verbose`로 console 확인. node 환경 탐침은 setupFiles 없는 별도 설정(web setup이 window 사용)
 - **브라우저 실측**: `apps/web`에서 `pnpm exec vite --mode mock --port 5191 --strictPort`(백그라운드) → `node <scratch>/x.mjs`에서 `<repo>/node_modules/playwright/index.mjs`의 chromium. 끝나면 `pkill -f "vite --mode mock --port 5191"`
@@ -145,3 +150,4 @@
 - 2026-12-03 D1 재검사 1: api typecheck·lint·test 318 통과, SQL 무변경. academy_test는 `docker exec academy-diary-mariadb-1 sh -c 'exec mariadb -u"$MARIADB_USER" -p"$MARIADB_PASSWORD" academy_test'`로 information_schema·COUNT만(비밀값 출력 없음). 통과
 - 2026-12-03 0-5 C1-1: typecheck --force 12·lint --force 9(mobile-web 기존 경고 1)·test 순차·병렬 각 10/10(app-core 97). 01-auth 3장 모바일 열 12행·API 2.6 목록 조건 대조. 통과
 - 2026-12-03 C1-1 재검사 1: typecheck --force 12·lint --force 9·test 순차 10/10(app-core 98)·prettier check 통과. backup/c1-full 줄 수 실측 1,892(보고 1,889). 통과
+- 2026-12-03 1-1 D2 시드: typecheck --force 12·lint --force 10·test --force 10/10(api 449, 시드 spec 30) 통과. `tsc -p tsconfig.build.json --outDir <scratch>` + scratch node_modules(루트 항목 심볼릭 + apps/api/node_modules/@academy) + `{"type":"module"}`로 CLI 18경우 `env -i` 실측(.env 안 읽힘), 비밀번호 출력 0회. 주의: 가드 통과 경우는 닫힌 포트(127.0.0.1:1)로 — `%5F` 경우는 3307에 가짜 자격증명 접속 시도됨(쓰기 없음). DB 쓰기 안 함. 통과
