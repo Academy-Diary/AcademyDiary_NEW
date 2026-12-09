@@ -1,0 +1,141 @@
+/**
+ * 인증 MSW 시나리오 테스트 공통 준비 (테스트 전용 — 빌드에서 제외, tsconfig exclude).
+ * 불러온 테스트 파일마다 가짜 서버 하나를 띄우고, 테스트가 끝날 때마다 상태·기록·가짜 시계를 되돌린다.
+ */
+import { ApiErrorBodySchema } from '@academy/shared';
+import { setupServer } from 'msw/node';
+import { afterAll, afterEach, beforeAll, expect, vi } from 'vitest';
+
+import type { RefreshTokenStorage } from '../auth/transport.js';
+import { cookieTransport } from '../auth/transport.js';
+import { createApiClient, type ApiClientConfig } from '../http/client.js';
+import { noLockRunner } from '../http/web-locks.js';
+import { createMockAuthState, createMockHandlers } from '../mocks/handlers.js';
+import { webScenarios, type MockScenario, type WebScenarioName } from '../mocks/scenarios.js';
+
+const BASE = 'http://app.test/api/v1';
+
+let scenario: MockScenario = webScenarios['chief-ready'];
+export const mockState = createMockAuthState();
+const server = setupServer(
+  ...createMockHandlers({ getScenario: () => scenario, state: mockState }),
+);
+/** 이번 테스트에서 나간 재발급 요청 수 */
+export const refreshCalls: string[] = [];
+server.events.on('request:start', ({ request }) => {
+  if (request.url.endsWith('/auth/refresh')) refreshCalls.push(request.url);
+});
+beforeAll(() => server.listen({ onUnhandledFrame: 'error' }));
+afterEach(() => {
+  mockState.reset();
+  refreshCalls.length = 0;
+  vi.useRealTimers();
+});
+afterAll(() => server.close());
+
+/** 시나리오 고르기 (웹 이름 또는 직접 만든 시나리오) */
+export function pick(next: WebScenarioName | MockScenario): void {
+  scenario = typeof next === 'string' ? webScenarios[next] : next;
+}
+
+export function api(overrides: Partial<ApiClientConfig> = {}) {
+  return createApiClient({
+    baseUrl: BASE,
+    transport: cookieTransport,
+    locks: noLockRunner,
+    timeoutMs: 50,
+    concurrentRetryDelayMs: 0,
+    ...overrides,
+  });
+}
+
+export const credentials = {
+  loginId: 'daon_chief',
+  password: 'secret1234',
+  product: 'WEB',
+} as const;
+
+interface CallInit {
+  method?: 'GET' | 'POST';
+  body?: unknown;
+  token?: string;
+}
+
+function mockRequest(path: string, init: CallInit, body?: BodyInit): Request {
+  return new Request(`${BASE}${path}`, {
+    method: init.method ?? 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(init.token ? { Authorization: `Bearer ${init.token}` } : {}),
+    },
+    body: body ?? (init.body === undefined ? undefined : JSON.stringify(init.body)),
+    ...(body instanceof ReadableStream ? { duplex: 'half' } : {}),
+  } as RequestInit);
+}
+
+/** 클라이언트 없이 가짜 서버를 직접 부른다 (응답 본문·헤더 확인용) */
+export function call(path: string, init: CallInit = {}): Promise<Response> {
+  return fetch(mockRequest(path, init));
+}
+
+/**
+ * `open()` 전까지 본문이 끝나지 않는 요청 — 핸들러가 본문을 읽는 사이에 다른 요청을 끼워 넣는다(경합 재현).
+ * `setupServer`는 본문을 다 받은 뒤 핸들러를 부르므로, MSW `getResponse(handlers, request)`로 핸들러를 직접 실행할 때 쓴다.
+ */
+export function gatedRequest(path: string, init: CallInit = {}) {
+  let open!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    open = resolve;
+  });
+  const stream = new ReadableStream<Uint8Array>({
+    async start(controller) {
+      await gate;
+      controller.enqueue(new TextEncoder().encode(JSON.stringify(init.body ?? {})));
+      controller.close();
+    },
+  });
+  return { request: mockRequest(path, init, stream), open };
+}
+
+/** `getResponse`로 직접 실행할 보통 요청 */
+export function plainRequest(path: string, init: CallInit = {}): Request {
+  return mockRequest(path, init);
+}
+
+/** 00-common 5.3 기본 message — 가짜 서버가 보내는 코드만 */
+const DEFAULT_MESSAGE_5_3: Record<string, string> = {
+  VALIDATION_FAILED: '입력 내용을 확인해 주세요.',
+  AUTH_REQUIRED: '로그인이 필요해요.',
+  AUTH_TOKEN_EXPIRED: '로그인이 만료됐어요. 다시 로그인해 주세요.',
+  AUTH_SESSION_REVOKED: '로그인이 만료됐어요. 다시 로그인해 주세요.',
+  AUTH_INVALID_CREDENTIALS: '아이디 또는 비밀번호가 맞지 않아요. 다시 확인해 주세요.',
+  AUTH_REFRESH_INVALID: '로그인이 만료됐어요. 다시 로그인해 주세요.',
+  AUTH_REFRESH_CONCURRENT: '잠시 후 다시 시도해 주세요.',
+  CSRF_REJECTED: '요청을 처리하지 못했어요. 페이지를 새로고침한 뒤 다시 시도해 주세요.',
+  RATE_LIMITED: '요청이 많아 잠시 막혔어요. 잠시 후 다시 시도해 주세요.',
+  INTERNAL_ERROR: '일시적인 문제로 처리하지 못했어요. 잠시 후 다시 시도해 주세요.',
+};
+
+/** 에러 응답: 00-common 5.1 형식(`ApiErrorBodySchema`) + 헤더 `X-Request-Id` = 본문 `requestId` + 5.3 기본 문구 */
+export async function expectErrorBody(response: Response, status: number, code: string) {
+  expect(response.status).toBe(status);
+  const body = ApiErrorBodySchema.parse(await response.json());
+  expect(body).toMatchObject({ status, code, message: DEFAULT_MESSAGE_5_3[code] });
+  expect(response.headers.get('X-Request-Id')).toBe(body.requestId);
+  return body;
+}
+
+/** 셸 저장소 흉내 */
+export function memoryStorage(initial: string | null) {
+  const box = { value: initial };
+  const storage: RefreshTokenStorage = {
+    get: async () => box.value,
+    set: async (token) => {
+      box.value = token;
+    },
+    delete: async () => {
+      box.value = null;
+    },
+  };
+  return { storage, box };
+}
