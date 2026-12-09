@@ -28,6 +28,7 @@
 - **1-1 A3 토큰·실패 카운터 구현 완료(미커밋, 브랜치 `feat/1-1-a3-tokens`, main 4b607ad 기준)**: `jose` 6.2.19 정확 고정, `auth/tokens/access-token.service.ts`(`AccessTokenService` — `issue(claims, now?)`·`verify(token, now?)`(만료 → `AUTH_TOKEN_EXPIRED`, 그 밖 → `AUTH_TOKEN_INVALID`, 만료+클레임 오류는 INVALID)·`verifyAllowExpired()`(로그아웃용, 실패 null), 비밀키는 `#key`만 보관·AppConfig 미보관(I-3)), `auth/tokens/refresh-token.ts`(43자 base64url 정규형 검사·SHA-256 hex), `auth/rate-limit/login-failure-limiter.ts`(추상 `LoginFailureLimiter` + `MemoryLoginFailureLimiter`, **S-1=A `acquire(keys)`(통과 시 예약 기록, `reservation` 반환)·`reset(id)`·`release(ip, reservation)`**, 키 `login:id:`/`login:ip:`(throttler `normalizeIp`), 5회/30회·15분, **S-2=A LRU 1만은 차단 아닌 키부터 버림 + R1-1 이번 acquire가 기록한 키는 안 버림(포화 시 오래된 차단 키), R1-2 예약 = 고유 번호(`{ id }`, 두 번 release해도 1회)**, 단조 시계 `performance.now`(Y-1), 호출 시 1분 주기 정리(J-1 유지)). access `iat`·`exp` 정수·`iat < exp`(W-2). A6: 로그인 성공 = `reset(id)` + `release(ip, reservation)`, 실패 = 그대로. 단위 516 통과, 변경 ~996줄 + lockfile 8
 - A3 사실: jose 6.2.19 검증 순서 = 서명 → typ 헤더 → requiredClaims → iss·sub·aud → nbf → exp(`exp <= now - tolerance`면 만료) → maxTokenAge. `JWTExpired.payload`는 서명·iss·aud 통과한 값. `@nestjs/throttler`의 `normalizeIp`는 Node ESM named import 가능
 - A2 사실: Node 24 `crypto.argon2`는 namespace로 접근(이름 import는 없는 빌드에서 링크 오류), 빈 message 허용, memory 최소 8·p. proxy-addr은 `/0`·틀린 주소를 **값이 든 메시지**로 던짐 → AppConfig가 먼저 거부. `@Ip()`는 Express `req.ip`(trust proxy 반영). Nest 12 `HttpServer.getInstance()`는 타입 인자 없음
+- **1-1 A4 세션 상태 계산 구현(미커밋, 브랜치 `feat/api-session-state`, main 035306b — D1·A3 병합 상태)**: `auth/session/session-state.ts`(순수 함수: `computeSessionState` 2.4 — 가드 공유, `selectDefaultAcademyId` 2.5, `isListed/isSelectable/canKeepOnRefresh` 2.6, `toActiveAcademy`·`toSessionMemberships` 3.4), `membership.repository.ts`(`findMembershipsByUser`·`findMembershipByAcademy`·`findSessionUser`), `session-state.seed.spec.ts`(D2 시드 대조), `session.service.ts`(`buildSession`·`resolveDefaultAcademyId`, `executor`로 tx 가능, 모듈 등록은 A5), `test/support/auth-fixtures.ts`(`truncateTestTables` + 행 생성), `test/session-state.e2e-spec.ts`. 리뷰 반영 후 단위 api 626, e2e 74(5파일) 통과. PM 결정: `findSessionUser` 유지(A5와 합칠지는 A5에서), 2.5 1단계 명세 그대로, 리뷰 후 1,000줄 넘으면 A4a(계산·조회)/A4b(조립·e2e) 분할
 
 ## 결정 사항 (승인됨)
 - (2026-12-01) 0-3 공통 API 규칙: 토큰 활성 학원+재발급에 academyId / access 15분·refresh 웹 7일·앱 60일 / 셸 secureStore+BODY / envelope 없음 / 평면 에러(code 분기) / 문구는 서버 기본+프론트 code 덮어쓰기, 필드 문구는 shared 스키마 / Zod 4 shared 공유+pnpm catalog / 응답 스키마+직렬화 인터셉터 / 오프셋+누적 목록 커서 / 요청 ID 5xx만 / throttler 도입 / 인증 라이브러리는 1-1(잠정 jose)
@@ -117,7 +118,16 @@
 - [ ] 가족 합류 정식 명세에서 정할 것: 학부모 수에 PENDING 포함 여부, 코드 정규화, 오류 코드
 - [ ] ERD 지적: `bill_item` UNIQUE(`session_id`, 청구 학생) → DBA A2(생성 컬럼)로 구현 가능 확인됨, 정책 결정 대기
 
+- [ ] A5: `SessionService`를 `AuthModule`에 등록, `findSessionUser`와 AuthGuard 사용자 조회를 합칠지 결정. (QA A4 I-3) 탈퇴 사용자는 AuthGuard 401로 학원 가드까지 가지 않는지 테스트(`computeSessionState`는 `WITHDRAWN`을 보지 않음)
+- [ ] A6 (QA A4 I-2 = PM L-1): 로그인에서 소속을 한 번만 읽어 기본 학원·세션 둘 다 계산(지금 `resolveDefaultAcademyId` + `buildSession` = 같은 쿼리 2회)
+- [ ] A6 (QA A4 I-1): `GET /auth/session`·login·switch 핸들러에 `@SerializeOptions({ schema })`, e2e에서 응답 키 집합 정확 비교
+- [x] A4: 2.5 1단계는 `last_*` 학원이 정지·대기여도 고른다 — 의도대로(PM 2026-12-09, 상태 화면을 보여 줌)
+- 메모(A4 리뷰): e2e 픽스처 `truncateTestTables`는 테스트 DB 전체 테이블(마이그레이션 이력 제외)을 비우고 테이블 이름순 i번째를 `(i+1)×1000+1`부터 시작 → A5~A7 e2e도 이것을 쓴다. 모르는 학원·소속 상태는 `MEMBERSHIP_INACTIVE`(닫힌 쪽)
+
 ## 작업 로그
+- 2026-12-09: A4 리뷰 반영(QA 2026-12-09 O-1·Y-1~Y-4·I-1·I-5·I-6, Gemini L-1·L-2) — id 시작값 분리(변이 R5·R7·M8 잡힘 직접 확인), never 철저성, 시드 대조 spec, 전체 테이블 TRUNCATE, MOBILE e2e. 단위 api 626·e2e 74 통과. A4a/A4b로 분할
+- 2026-12-09: A4 e2e 실행 — 멈춰 있던 `academy-diary-mariadb-1` 컨테이너를 `docker start`(재생성 없음, 127.0.0.1:3307) 후 api e2e 73 통과(academy_test만)
+- 2026-12-04: 1-1 A4 세션 상태 계산 — 순수 함수·조회·세션 조립·e2e 픽스처. typecheck·lint·test 통과, e2e는 작성만. 1,000줄 기준 맞추려 단위와 겹치는 테스트 정리
 - 2026-12-04: A3 재검사 1 반영 — R1-1(포화 시 새 키 보호, 01-auth 6.2·15장 PM 결정), R1-2(예약 번호), R1-4·R1-6 주석/6.2. 포화·중복 release 테스트. 517 통과, 코드+테스트+01-auth 999줄(문서·QA는 별도 docs PR). A6 주의: R1-3 실패 경로에서 release 금지 + IP 30회 테스트
 - 2026-12-03: A3 QA 반영 — 사용자 결정 S-1·S-2 = A(카운터 acquire/release·차단 키 보호, 01-auth 3.1·6.2·15장), Y-1 단조 시계, W-2·W-6, 동시성 테스트(60개 → 5개). release가 최신 기록을 빼던 문제를 테스트로 발견 → 예약 값 인자로. 516 통과
 - 2026-12-03: 1-1 A3 구현 — jose 설치, access 발급·검증(alg none·HS512·다른 키·클레임 오류·만료 허용 테스트), refresh 생성·형식·해시, 실패 카운터(가짜 시계). I-3 확인(서비스가 설정 객체·비밀키를 노출 안 함, inspect 테스트). dba ② 10~11초 유예 동의 기록. typecheck·lint·test 통과, e2e 불필요(DB 없음)
