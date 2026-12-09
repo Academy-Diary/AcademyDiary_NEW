@@ -14,6 +14,11 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as StatusRouteImport } from './routes/status'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAttendanceRouteImport } from './routes/_app/attendance'
+import { Route as AppBillsRouteImport } from './routes/_app/bills'
+import { Route as AppConsultationsRouteImport } from './routes/_app/consultations'
+import { Route as AppGradesRouteImport } from './routes/_app/grades'
+import { Route as AppNoticesRouteImport } from './routes/_app/notices'
+import { Route as AppQuizzesRouteImport } from './routes/_app/quizzes'
 
 const AppRoute = AppRouteImport.update({
   id: '/_app',
@@ -39,17 +44,52 @@ const AppAttendanceRoute = AppAttendanceRouteImport.update({
   path: '/attendance',
   getParentRoute: () => AppRoute,
 } as any)
+const AppBillsRoute = AppBillsRouteImport.update({
+  id: '/bills',
+  path: '/bills',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppConsultationsRoute = AppConsultationsRouteImport.update({
+  id: '/consultations',
+  path: '/consultations',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppGradesRoute = AppGradesRouteImport.update({
+  id: '/grades',
+  path: '/grades',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppNoticesRoute = AppNoticesRouteImport.update({
+  id: '/notices',
+  path: '/notices',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppQuizzesRoute = AppQuizzesRouteImport.update({
+  id: '/quizzes',
+  path: '/quizzes',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/login': typeof LoginRoute
   '/status': typeof StatusRoute
   '/attendance': typeof AppAttendanceRoute
+  '/bills': typeof AppBillsRoute
+  '/consultations': typeof AppConsultationsRoute
+  '/grades': typeof AppGradesRoute
+  '/notices': typeof AppNoticesRoute
+  '/quizzes': typeof AppQuizzesRoute
 }
 export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/status': typeof StatusRoute
   '/attendance': typeof AppAttendanceRoute
+  '/bills': typeof AppBillsRoute
+  '/consultations': typeof AppConsultationsRoute
+  '/grades': typeof AppGradesRoute
+  '/notices': typeof AppNoticesRoute
+  '/quizzes': typeof AppQuizzesRoute
   '/': typeof AppIndexRoute
 }
 export interface FileRoutesById {
@@ -58,15 +98,48 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/status': typeof StatusRoute
   '/_app/attendance': typeof AppAttendanceRoute
+  '/_app/bills': typeof AppBillsRoute
+  '/_app/consultations': typeof AppConsultationsRoute
+  '/_app/grades': typeof AppGradesRoute
+  '/_app/notices': typeof AppNoticesRoute
+  '/_app/quizzes': typeof AppQuizzesRoute
   '/_app/': typeof AppIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/login' | '/status' | '/attendance'
+  fullPaths:
+    | '/'
+    | '/login'
+    | '/status'
+    | '/attendance'
+    | '/bills'
+    | '/consultations'
+    | '/grades'
+    | '/notices'
+    | '/quizzes'
   fileRoutesByTo: FileRoutesByTo
-  to: '/login' | '/status' | '/attendance' | '/'
+  to:
+    | '/login'
+    | '/status'
+    | '/attendance'
+    | '/bills'
+    | '/consultations'
+    | '/grades'
+    | '/notices'
+    | '/quizzes'
+    | '/'
   id:
-    '__root__' | '/_app' | '/login' | '/status' | '/_app/attendance' | '/_app/'
+    | '__root__'
+    | '/_app'
+    | '/login'
+    | '/status'
+    | '/_app/attendance'
+    | '/_app/bills'
+    | '/_app/consultations'
+    | '/_app/grades'
+    | '/_app/notices'
+    | '/_app/quizzes'
+    | '/_app/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -112,16 +185,61 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAttendanceRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/bills': {
+      id: '/_app/bills'
+      path: '/bills'
+      fullPath: '/bills'
+      preLoaderRoute: typeof AppBillsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/consultations': {
+      id: '/_app/consultations'
+      path: '/consultations'
+      fullPath: '/consultations'
+      preLoaderRoute: typeof AppConsultationsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/grades': {
+      id: '/_app/grades'
+      path: '/grades'
+      fullPath: '/grades'
+      preLoaderRoute: typeof AppGradesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/notices': {
+      id: '/_app/notices'
+      path: '/notices'
+      fullPath: '/notices'
+      preLoaderRoute: typeof AppNoticesRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/quizzes': {
+      id: '/_app/quizzes'
+      path: '/quizzes'
+      fullPath: '/quizzes'
+      preLoaderRoute: typeof AppQuizzesRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
 interface AppRouteChildren {
   AppAttendanceRoute: typeof AppAttendanceRoute
+  AppBillsRoute: typeof AppBillsRoute
+  AppConsultationsRoute: typeof AppConsultationsRoute
+  AppGradesRoute: typeof AppGradesRoute
+  AppNoticesRoute: typeof AppNoticesRoute
+  AppQuizzesRoute: typeof AppQuizzesRoute
   AppIndexRoute: typeof AppIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
   AppAttendanceRoute: AppAttendanceRoute,
+  AppBillsRoute: AppBillsRoute,
+  AppConsultationsRoute: AppConsultationsRoute,
+  AppGradesRoute: AppGradesRoute,
+  AppNoticesRoute: AppNoticesRoute,
+  AppQuizzesRoute: AppQuizzesRoute,
   AppIndexRoute: AppIndexRoute,
 }
 
