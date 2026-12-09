@@ -26,10 +26,14 @@
 - 2026-12-03: 1-1 F2a(app-core 인증 통신, worktree feat-1-1-f1-contracts·브랜치 feat/1-1-f2-app-core-auth 미커밋) 검사 — 🔴0 🟠0 🟡3(Y-1 재발급 진행 중 로그아웃 → 뒤늦은 재발급이 access·secureStore refresh를 되살리고 원요청 재전송(L-S8 배너), Y-2 사용자 switchAcademy는 Z-2 순번을 안 올려 전환 전 요청이 401 뒤 새 학원 토큰으로 재전송, Y-3 테스트 누락) ⚪4, 설계 이슈 S-1(ActiveAcademyChangedError 표시 — W3 designer) S-2(셸 로그아웃 POST 실패 + 삭제 2회 실패 → 다음 실행 자동 로그인). 794줄. 토큰 유출 0. **통과, 재검사 불필요**(Y-1·Y-2 고치면 그 부분만 확인). 보고서 `docs/qa/reports/2026-12-03-1-1-f2a-auth-actions.md`. M1: 어댑터 오류에 토큰 없는지(I-1), W2·M3: 전환 중 ActiveAcademyChangedError 표시(I-4)
 - 2026-12-04: F2a 재검사 1 — Y-1(beginSignOut 세대·진행 중 재발급 대기)·Y-2(전환·로그인 markAcademyChanged)·Y-3·I-2·S-2(SignOutMarker, P8 실측) 해소. 새 🟡 R1-1(로그아웃 POST 진행 중 **새로** 시작한 요청의 재발급은 여전히 토큰 되살림 — 세대를 끝에도 올리기) ⚪4(R1-2 웹 로그아웃 실패 시 진행 중 요청 401, R1-3 marker 선택 인자 → M1 확인, R1-4 모든 재발급에서 표시 확인, R1-5 같은 학원 전환도 순번). **1,152줄 → 1,000 초과, 나누기 PM 결정.** **통과, 재검사 불필요.** 같은 보고서 '재검사 1' 절
 - 2026-12-04: F2a 재검사 2(agy 두 세션 반영, beginNewSession/endNewSession·endSignOut·authEpoch) — R1-1 해소(P6 로그아웃 중 새 요청 401·재발급 없음), 새 탐침 P9~P13 의도대로(로그인 전 옛 재발급 대기·버림, 전환 응답 전 로그아웃이면 토큰 미설정, 재발급 중 전환 시 옛 access 미덮음, 로그인 중 401은 만료 없음). 새 ⚪3(R2-1 탭 간 로그인 경합 — Web Lock 미사용, R2-2 표시 주석, R2-3 authEpoch 뜻), 설계 확인 S-3(L2-3: 저장 실패도 표시 → Q4 A 결과가 '다음 실행 배너 없음·서버 세션 만료까지 남음'으로 바뀜, 사용자 결정 없음). **1,621줄 → 분할 PM 결정(F2a-1≈632/F2a-2≈991).** **통과, 재검사 불필요.** 같은 보고서 '재검사 2' 절
+- 2026-12-09: 1-1 F2c(app-core MSW 인증 가짜 서버, worktree `feat-app-core-auth-mocks` 미커밋) 검사 — 🔴0 🟠0 🟡5(Y-1 진행 중 전환·재발급이 `await readBody` 뒤 `issueAccess`로 로그아웃 뒤 상태를 signed-in으로 되살림(P1·Q1), Y-2 `AUTH_INVALID_CREDENTIALS`·`ACADEMY_NOT_SELECTABLE`·`AUTH_REFRESH_CONCURRENT` message가 "일시적인 문제…"(DEFAULT_MESSAGES 없음), Y-3 전환이 2.4 `CONSENT_PENDING`·같은 학원 전환 원장 필드 미흉내, Y-4 변형 M1·M2·M7·M8·M11 못 잡음, Y-5 계획 문서 F2c 구현 기록 없음) ⚪6, 설계 이슈 0(확인 필요: 현재 학원 항목 전환). 962줄. **통과, 코드 재검사 불필요.** 보고서 `docs/qa/reports/2026-12-09-1-1-f2c-auth-mocks.md`
+- W1·M1 때 확인(F2c I-1): 앱 `test/msw.ts`에 `createMockAuthState()` 전달 + afterEach `state.reset()` — 지연 초기화라 같은 시나리오를 두 테스트가 쓰면 상태가 이어짐(P12)
 - C1-2~C1-4 때 확인: Y-1~Y-3 반영, F1 병합 순서(selectable·MEMBERSHIP_INACTIVE 픽스처), 모바일 원장·강사 전용 상태 → L-S9 방어(/status)
 - 2026-12-03: 0-5 PR C1-2(mobile-web 기반·시작 흐름, worktree feat-0-5-c1-mobile-web 미커밋, 안 G — 오류 화면은 C1-3) 검사 — 🔴0 🟠0 🟡2(Y-1 C1-3·C1-4용 도우미 미사용 코드, Y-2 ROLE_LABEL·isMobileRoleValue 중복) ⚪8, 설계 확인 Z-1(/status 자리 문구 '학원 상태 안내 … Phase 0-5'). F1 콜백 3개 웹과 동일 연결, 탐침 P1로 onActiveAcademyChanged 확인. 946줄. **통과, 재검사 불필요.** 보고서 `docs/qa/reports/2026-12-03-0-5-c1-2-mobile-base.md`
 - C1-3 때 확인: TanStack 기본 오류 화면 해소(_app·/status 경로 errorComponent·[다시 시도]·한국어 — C1-2 I-1), refresh-recovery 회귀 테스트 복원(I-4), Y-1 도우미 실제 사용. M1: mobile-web Vite `xfwd`(I-2). M2: 시작 로딩 AU-C1(I-3 — 지금은 _app 카드 스켈레톤)
 - C1-4 때 확인: 모바일 원장·강사 전용 상태 → L-S9 방어(/status), Z-1 자리 문구 교체
+- 2026-12-09: 0-5 PR C1-3(모바일 공통 오류 화면·오프라인 배너·탭 경로 5개·탭 권한 L-S4·재발급 회귀 테스트, worktree `feat-mobile-web-error-screens-tabs` 미커밋) 검사 — 🔴0 🟠0 🟡5(Y-1 [다시 시도] 누르면 ~25ms에 오류 화면이 카드 스켈레톤으로 500ms 바뀌고 다시 실패하면 새로 마운트돼 포커스 BODY — **웹도 같음(실측)**, Y-2 콘텐츠 영역 [다시 시도] Primary ↔ 프로토타입 Secondary, Y-3 오프라인 배너 fixed 덮기(C2 상단 바 가림), Y-4 루트에 배너 붙었는지 테스트 없음(변이 M10), Y-5 웹과 사본 4벌) ⚪11, 설계 확인 Z-1(모바일 배너 위치: 00-layout '화면 최상단' ↔ 프로토타입 '상단 바 아래·흐름 안') Z-2([다시 시도] 변형·refresh 아이콘 규칙). C1-2 I-1·I-4 해소, Y-1 대부분 해소. 715줄. **통과, 재검사 불필요.** 보고서 `docs/qa/reports/2026-12-09-0-5-c1-3-mobile-errors.md`
+- C2 때 확인: C1-3 Y-3·Z-1(배너 위치), I-3(없는 주소 화면의 상단 바·탭 바). M2·W1: `/login` errorComponent(C1-3 I-1), 429 요청 제한 화면. M3: 전환 뒤 탭 권한 재검사(I-8), 상태 화면 h1 포커스·document.title + C1-3 Y-1
 - PR C·1-1 때 확인: B-3 병합 후 병렬 test, R1-2(사용 중 재발급 거부 배너·토큰 정리), D-1~D-5 designer 확정 반영, B-14 실기기 읽힘, N-2 Web Locks 대기
 - PR B·C 검사 때 확인: 로딩 라이브 영역(B-3), IconButton 툴팁 기본값(B-6), turbo test:e2e·Playwright 계산 스타일 비교(B-1), 글꼴 CSS 크기 결정(B-8), expo-doctor(react-dom 선언)
 - 2026-12-02: 0-5 backend B3(HTTP 기반, 메인 폴더 feat/0-5-b3-http) 검사 — 🟠1(B3-1 필수/선택 재검증 O(n²): null 2만 개 100KB 본문 → 130초 이벤트 루프 정지, fieldErrors 상한 없음) 🟡4 ⚪6, 설계 이슈 3(S-1 1969→503, S-2 임시 문구 3개, S-3 root field ''). **수정 필요.** 보고서 `docs/qa/reports/2026-12-02-0-5-b3-http.md`. 이월 Q-1·B2-3·B2-4·R1-1 처리 확인
@@ -43,6 +47,13 @@
 - (B3에서 확인 완료 — R1-1 통일, 같은 칸 첫 issue만, 원본 값 기준 REQUIRED 판정 동작) 기존 메모: R1-1 코드 불일치, 같은 칸 중복 fieldErrors(B1 B-2), REQUIRED 판정이 coerce 스키마의 ''/null(→0→too_small)을 원본 값으로 판정하는지
 - 미해결로 추적할 것 (정식 구현 첫 PR에서 재검사): Q-1(B3에서 필터 경로 해소, Nest 내부 로그 경로는 B3-2로 추적), N5(main.ts loadLocalEnv가 ESM import 평가 뒤 실행 — 모듈 최상위 env 읽기 금지), Q-7(풀 설정·기동 확인), Q-12(단위 테스트 DB 차단), M1(drizzle.config가 DB_NAME 오류를 삼킴)
 - 설계 이슈 D-2(교차 학원 참조)·D-3(login_id 대소문자)는 Phase 0~1 스키마 제안서에서 결정 여부 확인
+- 2026-12-09: 1-1 PR A4(세션 상태 계산, worktree `feat-api-session-state` 미커밋, HEAD 035306b) 검사 — 🔴0 🟠1(O-1 e2e가 조인 키 `academy.id = academy_member.id`·`memberId ← academy.id` 오류를 못 잡음: TRUNCATE로 학원 id = 소속 id 맞물림) 🟡4(Y-1 미지 ENUM 학원·소속 상태 → READY fail-open(가드 공유), Y-2 MOBILE `last_mobile` 1단계 미검증, Y-3 D2 Y-4 시드 대조 테스트 없음(QA 탐침 18/18 일치), Y-4 TRUNCATE 고정 목록 + FK 끔) ⚪10, 설계 이슈 0. 명세 2.4~2.6·3.4 대조 일치, 제품 코드 학원 경계 결함 없음. 994줄(+docs 12) → 수정 반영 시 A4a/A4b 분할. **수정 필요(테스트·픽스처만), 재검사 1회.** 보고서 `docs/qa/reports/2026-12-09-1-1-a4-session-state.md`
+- A5~A7 때 확인(A4 이월): I-1 세션·로그인·전환 핸들러 `@SerializeOptions({ schema })` + 응답 키 정확 비교(A6), I-2 로그인 소속 2회 조회(A6), I-3 탈퇴 401이 학원 가드보다 먼저(A5), I-7 `findMembershipByAcademy`·`canKeepOnRefresh` 실제 사용(A5·A7), O-1 id 어긋남이 A5~A7 e2e에도 적용되는지
+
+- 2026-12-03: 1-1 PR A3(토큰·실패 카운터, worktree `feat-1-1-a2-config-hash` 브랜치 `feat/1-1-a3-tokens` 미커밋) 검사 — 🔴0 🟠0 🟡1(Y-1 카운터 벽시계 — 시계 1시간 되돌리면 Retry-After 4500) ⚪6, 설계 이슈 S-1(🟠급 check→argon2→record 분리: 한 IP 동시 60개 → 비밀번호 60회 확인) S-2(🟡급 LRU 1만이 차단 키도 버림: /64 324개·실패 9,700회로 차단 해제). 866줄. **통과, 코드 재검사 불필요(S-1·S-2를 A로 정하면 인터페이스 변경분만).** 보고서 `docs/qa/reports/2026-12-03-1-1-a3-tokens.md`. J-1~J-5 원문은 문서에 없음(번호 대응 PM 확인)
+- 2026-12-04: A3 재검사 1 — S-1(acquire 예약: 동시 60개·IP 100개 → 비밀번호 확인 5)·Y-1(performance.now)·W-2·W-6 해소. **새 🟠 R1-1**: S-2 "모두 차단일 때만 차단 키 버림"이 포화 시 방금 기록한 비차단 키를 버려 카운터 전체가 꺼짐(/64 약 1,450개·실패 4.3만 회 → 새 아이디 100회 통과, 15분 유지) — QA 1차 A안 추천의 누락. 🟡 R1-2 release가 시각으로 예약을 찾아 중복 호출 시 남의 예약 삭제. ⚪5(실패에 release 오용 → A6 IP 30회 테스트, 동시 성공 로그인 30개 초과 429, 줄 수 995). **수정 필요, 재검사 1회.** 같은 보고서 "재검사 1" 절
+- 2026-12-04: A3 재검사 2 — R1-1(이번 호출 키 보호 + 포화 시 오래된 차단 키 버림: 포화 뒤 새 아이디 5회·IP 30회 차단 유지)·R1-2(예약 고유 번호·blockedBy) 해소, S-1 유지. ⚪ R2-1 포화 시 차단 키 밀어내기 비용 /64 약 1,430개·실패 4.3만(PM 결정의 대가), R2-2 줄 수 약 1,004(추가만 999) — PM 기준 해석. **통과, 재검사 불필요.** A6: 실패에 release 금지 e2e(IP 30회), 비밀번호 확인 뒤 DB 오류 시 예약 처리
+- A5~A7 때 확인(A3 이월): W-4 Bearer 파싱 공백(jose가 서명 끝 공백 허용), W-5 `isRefreshTokenFormat` 먼저(아니면 hash TypeError 500), W-6 같은 키 중복, 카운터 `useValue` 단일 인스턴스, S-1·S-2 결정 반영
 
 - 2026-12-03: 1-1 PR A3(토큰·실패 카운터, worktree `feat-1-1-a2-config-hash` 브랜치 `feat/1-1-a3-tokens` 미커밋) 검사 — 🔴0 🟠0 🟡1(Y-1 카운터 벽시계 — 시계 1시간 되돌리면 Retry-After 4500) ⚪6, 설계 이슈 S-1(🟠급 check→argon2→record 분리: 한 IP 동시 60개 → 비밀번호 60회 확인) S-2(🟡급 LRU 1만이 차단 키도 버림: /64 324개·실패 9,700회로 차단 해제). 866줄. **통과, 코드 재검사 불필요(S-1·S-2를 A로 정하면 인터페이스 변경분만).** 보고서 `docs/qa/reports/2026-12-03-1-1-a3-tokens.md`. J-1~J-5 원문은 문서에 없음(번호 대응 PM 확인)
 - 2026-12-04: A3 재검사 1 — S-1(acquire 예약: 동시 60개·IP 100개 → 비밀번호 확인 5)·Y-1(performance.now)·W-2·W-6 해소. **새 🟠 R1-1**: S-2 "모두 차단일 때만 차단 키 버림"이 포화 시 방금 기록한 비차단 키를 버려 카운터 전체가 꺼짐(/64 약 1,450개·실패 4.3만 회 → 새 아이디 100회 통과, 15분 유지) — QA 1차 A안 추천의 누락. 🟡 R1-2 release가 시각으로 예약을 찾아 중복 호출 시 남의 예약 삭제. ⚪5(실패에 release 오용 → A6 IP 30회 테스트, 동시 성공 로그인 30개 초과 429, 줄 수 995). **수정 필요, 재검사 1회.** 같은 보고서 "재검사 1" 절
@@ -91,6 +102,11 @@
 - **레이트 리밋 키**: `req.ip`가 프록시(Vite·실서버) 뒤에서 하나로 묶이는지, trust proxy 설정 시 XFF 위조 우회 여부
 - **"모두 신뢰" 거부 규칙의 우회**: `/0`만 막으면 `/1` 두 개(0.0.0.0/1,128.0.0.0/1)로 같은 효과 — 목록 합집합 기준으로 확인(A2 Y-1)
 - **지연 생성 캐시(`??=` Promise)**: 첫 호출 비용 차이(타이밍 오라클)·reject가 영구 캐시되는지(A2 Y-2)
+- **TRUNCATE 픽스처의 id 맞물림**: AUTO_INCREMENT가 1로 돌아가 테이블마다 id가 같은 순서로 맞물리면 조인 키·열 혼동(`a.id = m.id`, `memberId ← academy.id`)이 학원 경계 e2e를 통과한다 → 사본에 변이를 넣어 실측, id 어긋남(빈 행 먼저·AUTO_INCREMENT 오프셋) 권장(A4 O-1)
+- **철저성 없는 switch·if 사슬의 '그 밖 = 허용'**: ENUM 끝 추가 규칙과 만나면 새 값이 READY·통과가 된다(fail-open, TS 무경고). `as never` 값으로 실측, `never` 검사 권장. 같은 파일 다른 함수의 fail-closed와 비교(A4 Y-1)
+- **Zod safeParse로 '필드 누출 없음'을 확인하는 테스트**: 기본 object는 여분 키를 지우고 통과 → 키 집합 정확 비교가 필요. HTTP 응답은 `StandardSchemaSerializerInterceptor`가 `result.value`를 돌려 지움(`@SerializeOptions` 있을 때만, A4 I-1)
+- **고정 TRUNCATE 목록 + FK 끔**: 새 자식 테이블을 목록에서 빠뜨리면 남은 행이 재사용된 id의 새 사용자·학원에 붙는다(A4 Y-4)
+- **넘긴 항목(이월) 반영 여부**: 이전 보고서가 '다음 PR에서'라고 넘긴 테스트(D2 Y-4 → A4)가 계획·메모리에 기록 없이 빠지기 쉽다 → 검사 시작 때 이월 목록 grep
 
 - **마이그레이션 PR**: 선언(spec·스냅샷)만 검사되고 CHECK·복합 FK가 실제 DB에서 거부하는지는 적용해야 안다 → 병합 전 적용 실측 여부를 확인. drizzle-kit은 FK(ALTER)를 CREATE INDEX보다 먼저 붙여 FK 자동 인덱스가 생길 수 있음. `A > created_at` 같은 CHECK는 테스트 픽스처 함정
 
@@ -110,12 +126,16 @@
 - **재발급 뒤 원요청 재전송**: 재발급이 다른 학원(`activeAcademyId`)을 돌려줘도 원요청(특히 POST)을 새 토큰으로 다시 보내는지 — 학원 경계(F1 Z-2)
 - **같은 목록을 쓰는 함수 쌍**(목록 만들기 ↔ 버튼 표시 조건): 한쪽만 중복 제거·필터를 하면 "버튼은 보이는데 모달은 빈" 불일치 — 파생 함수는 같은 목록에서 계산하는지(F2b Y-1)
 - **공용 함수로 옮기는 PR의 두 벌 기간**: 앱 쪽 옛 함수(web josa·blockedBadge·canEnterWebAcademy) 삭제가 다음 PR로 미뤄지면 계획 문서에 기록됐는지, 그 PR에서 실제로 지웠는지
+- **상태 있는 가짜 서버(MSW)**: 핸들러가 판정 뒤 `await`(본문 읽기 등)를 거쳐 상태를 쓰면 동시 요청(로그아웃)이 끝난 뒤 덮어써 되살린다 → 동시 요청 탐침으로 최종 상태 확인(F2c Y-1). "시나리오가 바뀌면 초기화"가 다음 요청 때 일어나는 지연 방식이면 테스트 사이 기본값 복귀로는 초기화되지 않음(F2c I-1)
+- **가짜 서버 에러 문구 출처**: 클라이언트 `defaultMessageForCode`를 재사용하면 그 표에 없는 코드가 일반 문구로 나간다 → 00-common 5.3 표와 코드별 대조(F2c Y-2)
 
 - **시드·운영 스크립트 가드**: production·DB 이름·호스트 검사를 빌드한 CLI로 실측(대소문자 NODE_ENV, 인코딩된 DB 이름 `%5F`, `localhost.`·`127.1`·IPv4-mapped, URL 쿼리). 호스트 검사는 SSH 터널을 못 막음. "멱등"은 같은 키의 다른 역할 행·고정 UNIQUE 값(이메일) 충돌까지 확인(D2 Y-3)
 - **샘플 데이터 시각**: DB 기본값 created_at(실행 시각)과 상대 시각(joined_at 등)이 섞이면 순서가 뒤집힘(D2 Y-2)
 - **코드 주석이 가리키는 문서**("보고서의 …")가 실제로 있는지 grep(D2 Y-1)
 - **병렬 테스트 부하**: 앱 테스트 수가 늘면(예: mobile-web 2→13) 변경 밖 web·api 시간 의존 테스트가 turbo 병렬에서 간헐 실패 — 병렬 여러 회 실행해 변경 밖 실패인지 구분(C1-2 I-5)
 - **PR 분할 뒤 남은 도우미**: 경계를 옮긴 PR(안 G 등)에서 옮긴 화면이 쓰던 도우미(라벨 표·onBack·reset 등)가 남아 미사용인지 grep(C1-2 Y-1)
+- **[다시 시도]·오류 경계 reset 뒤 화면**: 라우터 `reset()`+`invalidate()`는 pendingMs를 기다리지 않고 바로 pendingComponent(다른 모양 스켈레톤)를 보이고 오류 화면을 언마운트 → 버튼 스피너는 안 보이고 다시 실패하면 포커스 BODY. 브라우저 rAF 타임라인 + `document.activeElement`로 실측(C1-3 Y-1). 앱 하나에서 찾으면 다른 앱(web↔mobile-web) 같은 패턴도 실측
+- **고정(fixed) 배너**: 자리를 비우지 않으면 콘텐츠·상단 바 터치 대상을 덮는다 — 프로토타입 DOM 위치(흐름 안/밖)와 표 문구를 함께 대조(C1-3 Y-3)
 - **경쟁 상태는 '상태를 바꾸는 모든 경로'로 확인**: 한 경로(재발급)에만 순번·세대 장치를 달면 같은 효과를 내는 다른 경로(사용자 전환·로그인·로그아웃)가 빠진다(F2a Y-2). 로그아웃은 진행 중인 재발급 결과가 뒤늦게 토큰·저장소를 다시 쓰는지 가짜 fetch 지연으로 실측(F2a Y-1)
 - **세대(epoch) 장치는 시작·끝 둘 다**: 로그아웃 시작 때만 세대를 올리면 로그아웃 진행 중 새로 시작한 요청은 새 세대를 가져 통과한다(F2a R1-1). '진행 중 시작'을 탐침에 넣을 것
 - **리뷰 반영이 승인된 결정의 결과를 바꾸는지**: agy·QA 지적을 고치다 보면 승인된 결정(예: Q4 A '다음 실행 L-S8·서버 폐기')의 사용자 결과가 조용히 바뀐다(F2a S-3). 구현 기록만 있고 결정 표가 그대로인지 대조. 탭 안 직렬화(in-flight 대기)는 탭 간(Web Locks)까지 막는지 따로 볼 것(R2-1)
@@ -127,9 +147,11 @@
 
 ## 검사 방법 메모
 - **mobile-web 탐침**: web 방식과 같음 — 스크래치 vitest `setupFiles`=`apps/mobile-web/src/test/setup.ts`, `renderApp`·`setMockScenario`를 절대 경로 import. 브라우저는 `apps/mobile-web`에서 `pnpm exec vite --mode mock --port 5192 --strictPort` + chromium 390×844, `?mock=<시나리오>`
+- **변이 테스트(테스트가 회귀를 잡는지)**: 스크래치에 앱 폴더 사본(`src`·설정) + `node_modules/@academy/*` 심볼릭(packages 절대 경로) + 스크래치 상위 `node_modules` → 저장소 링크, `mutate.sh <이름> <파일> <perl 식>`로 한 줄씩 바꿔 `<repo>/node_modules/.bin/vitest run` 후 원본 복원. 공용 패키지 회귀는 `dist` 사본을 고쳐 사본의 `@academy/app-core` 링크만 바꿈(C1-3)
 - **web 탐침 테스트(제품 폴더 밖)**: scratchpad에 `node_modules` → 저장소 루트 심볼릭 링크, vitest 설정을 scratchpad에 두고 `root`=scratchpad, `server.fs.allow`=[저장소, scratchpad], `setupFiles`=`apps/web/src/test/setup.ts`. 제품 파일 import는 절대 경로, `@academy/app-core/mocks`는 `packages/app-core/dist/mocks/index.js` 절대 경로(스크래치에서 workspace 이름 해석 안 됨). `--silent=false --reporter=verbose`로 console 확인. node 환경 탐침은 setupFiles 없는 별도 설정(web setup이 window 사용)
 - **브라우저 실측**: `apps/web`에서 `pnpm exec vite --mode mock --port 5191 --strictPort`(백그라운드) → `node <scratch>/x.mjs`에서 `<repo>/node_modules/playwright/index.mjs`의 chromium. 끝나면 `pkill -f "vite --mode mock --port 5191"`
 - Node 24는 `navigator.locks`가 있어 Web Locks 탭 간 직렬화를 실제 잠금으로 단위 검증 가능(가짜 fetch에 공유 쿠키 변수로 회전·409 흉내)
+- **변형 시험(테스트가 실제로 잡는지)**: `packages/<pkg>/src`를 스크래치에 복사 + 스크래치 `node_modules`에 저장소 루트 항목 심볼릭 링크(`@academy`는 빼고 `@academy/shared` → `packages/shared` 링크) + 스크래치 vitest 설정(include 대상 테스트) → python으로 한 곳 치환 후 `node_modules/.bin/vitest run --root <스크래치> --config ...`. 치환 대상 없음 확인 필수(F2c M4 첫 시도 실패)
 - e2e: Docker MariaDB `127.0.0.1:3307`, 루트 `.env`. `corepack pnpm --filter @academy/api test:e2e`. 실행 전후 `academy_test` 행 수를 `docker exec ... mariadb` 읽기 조회로 비교
 - 타입 가설 검증은 스크래치 폴더에 파일 만들고 절대 경로 import로 `tsc` (제품 폴더에 파일 쓰지 않기)
 - 테스트 DB 안전장치(`_test` 접미사 + 로컬 호스트): mysql2 3.24.6 parseUrl은 host·port·database·user·password를 쿼리 파라미터로 덮어쓰지 않음 → URL 쿼리 우회 불가 확인됨
@@ -146,8 +168,13 @@
 - **서버 종료는 PID로**(`pkill -f dist/main.js` 금지 — 다른 에이전트 서버까지 죽일 수 있음). 출력 파일은 /tmp 말고 스크래치에
 - **generate 재현(DB·작업 폴더 무변경)**: 스크래치에 `node_modules` 링크 + `drizzle.config.ts`(schema=절대 경로, out='./drizzle' 상대, url '') → `<repo>/node_modules/.bin/drizzle-kit generate --config ...`. ① 기존 `drizzle/` 복사본 위 → "No schema changes", ② 빈 폴더 + `--name <태그>` → SQL diff·snapshot은 `jq 'del(.id,.prevId)'` 비교로 수동 수정 여부 확인. check도 스크래치에서
 - 런타임 확인: 루트에서 `PORT=<임의> node apps/api/dist/main.js` → `/health`, SIGTERM. production 분기는 `env -i NODE_ENV=production`
+- **변이 탐침(제품 파일 무변경)**: 스크래치에 대상 파일만 복사 + 나머지 `src` 항목은 심볼릭 링크, `node_modules`→`apps/api/node_modules`, 상위 스크래치 `node_modules`→루트, `tsconfig.json`은 api tsconfig extends(데코레이터 파싱), vitest 설정 globals. e2e는 실제 `test/setup/global-setup.ts`·`db-env.ts` 절대 경로 + `cwd=apps/api`(academy_test). node 스크립트가 문자열 치환 → 실행 → finally 복원, 끝나면 `cmp`로 원본과 같음 확인
+- 문서 병합 충돌 예측: `git show HEAD:<f>`(base)·작업본·`git show origin/main:<f>`를 스크래치로 → `git merge-file -p`. 작업 폴더가 origin/main보다 뒤면 QA 메모리는 origin/main 내용에 덧붙여 갱신
 
 ## 작업 로그
+- 2026-12-09 1-1 F2c: build --force·typecheck --force 12·lint --force 10(mobile-web 기존 경고 1)·test --force 순차 10/10(app-core 434 = auth-scenarios 150·handlers 69, web 52, mobile-web 13)·web Playwright 7/7·prettier 통과. web·mobile-web `vite build --outDir <스크래치>` mock 문자열 0건. 스크래치 `f2c/probe*.mjs`(dist + msw/node) P1~P12·Q1·Q2·P4b, 변형 M0~M11(`mutate.sh`). DB 명령 안 함. 통과
+- 2026-12-09 0-5 C1-3: install(frozen)·build --force 7(dist MSW 0, index gzip 152.7KB)·typecheck --force 12·lint --force 10(mobile-web 기존 경고 1)·test 순차 10/10(mobile-web 40)·병렬 5회 모두 통과. 스크래치 변이 13종 + app-core dist O-1 변이, 탐침 P1~P7(URL 변형 9종 우회 없음), 브라우저 mock 390(시나리오 7·오프라인 배너·다시 시도 타임라인), 웹 5191로 같은 타임라인 비교. 개발 서버는 PID로 종료. DB 명령 안 함. 통과
+- 2026-12-09 1-1 A4: typecheck --force 12·lint --force 10·test --force 순차 10/10(api 605)·e2e 73(academy_test 전후 0행, academy_dev.user 16→16). 탐침 P1 시드 18경우 일치, P2 단위 변이 37(34 잡음), P3 미지 ENUM → READY, P4 e2e 조회 변이 7(5 잡음 → 빈 학원 3개로 id 어긋나게 하면 7), P5 직렬화 여분 키 제거, P6 backend memory 충돌 1. EXPLAIN 인덱스 계획대로. 수정 필요
 - 2026-12-03 0-5 C1-2: install(frozen)·build --force 7(dist MSW 0·워커 삭제, index gzip 146.7KB)·typecheck --force 12·lint --force 10(mobile-web 기존 경고 1)·test 순차 10/10(mobile-web 13)·병렬 7회 중 2회 변경 밖 실패(web layout·api B3-1). 스크래치 탐침 P1~P7, 브라우저 mock 390 시나리오 7개·만료 배너·700폭. DB 명령 안 함. 통과
 - 2026-12-03 1-1 F2b: build·typecheck --force 12·lint --force 10(mobile-web 기존 경고 1)·test --force 순차 10/10(app-core 206)·prettier 통과, dist에 test/ 없음. 빌드 dist를 스크래치 .mjs로 호출한 탐침 P1~P10(운영자 판정 경로·Collator 정렬·조사 겹받침/괄호/공백·중복 소속). DB 명령 안 함. 통과
 - 2026-12-04 F2a 재검사 2: build·typecheck --force 12·lint --force 10·test --force 순차 10/10(app-core 230)·web Playwright 7/7·prettier 통과. 탐침 P1~P4·P6~P8 재실행 + P9~P13(probe4·5.mjs). 1,621줄. 통과
