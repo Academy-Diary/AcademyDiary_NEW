@@ -22,6 +22,7 @@ import type { App } from 'supertest/types.js';
 import { z } from 'zod';
 
 import { AppModule } from '../../src/app.module.js';
+import { Public } from '../../src/auth/decorators/public.js';
 import { configureApp, initApp } from '../../src/app.setup.js';
 import { AppLogger, type LogFormat } from '../../src/common/logging/app-logger.js';
 import { APP_THROTTLER, AppThrottlerGuard } from '../../src/common/throttling/app-throttler.js';
@@ -29,6 +30,7 @@ import { getRequestContext } from '../../src/common/request-context/request-cont
 import type { AppConfig } from '../../src/config/app-config.js';
 import type { Database } from '../../src/db/database.js';
 import { InjectDb } from '../../src/db/db.module.js';
+import { GuardTestController } from './guard-test.controller.js';
 
 export const EchoBodySchema = z.object({
   name: z.string({ error: '이름을 입력해 주세요' }).trim().min(1, { error: '이름을 입력해 주세요' }),
@@ -48,7 +50,9 @@ const SerializedSchema = z.object({ id: z.number(), name: z.string() });
 /** 1062 회귀용 임시 테이블 이름 (spec이 만들고 지운다) */
 export const duplicateProbe = { table: '' };
 
+/** 공통 기반(0-5) 검사용 — 인증과 무관하므로 공개 */
 @Controller('__test')
+@Public()
 export class TestController {
   constructor(@InjectDb() private readonly db: Database) {}
 
@@ -163,7 +167,7 @@ export interface TestAppOptions {
 
 export async function createTestApp(options: TestAppOptions = {}): Promise<INestApplication<App>> {
   const config = testAppConfig(options.config);
-  const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(config)], controllers: [TestController] }).compile();
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule.forRoot(config)], controllers: [TestController, GuardTestController] }).compile();
   const app = moduleRef.createNestApplication<INestApplication<App>>({ logger: new AppLogger(options.logFormat ?? 'json') });
   configureApp(app, { corsOrigins: config.corsOrigins, trustProxy: config.trustProxy });
   await initApp(app);
