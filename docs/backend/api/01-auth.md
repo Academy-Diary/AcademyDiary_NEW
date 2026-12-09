@@ -1,6 +1,6 @@
 # 01. 인증 API 명세 (Phase 1-1)
 
-> 문서 상태: 승인됨 (2026-12-03) · 담당: backend · 작성: 2026-12-03 (designer 화면 명세와 맞추기 1·2회차 반영, 사용자 결정 2026-12-03 반영 — 13.1·15장)
+> 문서 상태: 승인됨 (2026-12-03, 개정 승인 2026-12-10 — 4.2 `@AllowAcademyStates`) · 담당: backend · 작성: 2026-12-03 (designer 화면 명세와 맞추기 1·2회차 반영, 사용자 결정 2026-12-03 반영 — 13.1·15장)
 > 기준: `CLAUDE.md`, `docs/pm/requirements.md`(승인됨), `docs/pm/roadmap.md`(1-1 행), `docs/dba/erd.md`(v1.1), `docs/dba/changes/2026-12-01-phase1-initial-schema.md`(승인됨 — 3.1·3.4·3.7·3.8·10.3·12.1), `docs/backend/api/00-common.md`(승인됨 — 5장·7장·8장·14장·16장·18.1), `docs/designer/design-system.md`(승인됨), `docs/designer/screens/00-layout.md`(승인됨 — 2.3·2.5·3.3·4장)
 > 함께 보는 문서: `docs/designer/screens/01-auth.md`(초안 — 화면, 같은 단계에서 작성), `docs/backend/decisions/auth.md`(초안 — 라이브러리 비교, 추천: `jose` 직접 구현 + Node 내장 argon2id)
 > 표기: ✅ 이 문서의 규칙(승인 대상) · ☑️ 사용자 결정됨(13.1) · ❓ 사용자 결정 필요(13장 Q번호, 추천 포함) · 🔁 00-common 변경 제안(12장) · 🤝 상대 역할 확인 필요(11장)
@@ -354,7 +354,8 @@
 
 ### 4.2 `AcademyGuard` (`@AcademyRoles(...)`) ✅
 - `aid`로 소속 + 학원 1쿼리 → 2.4 순서대로 403 코드 → `READY`면 역할 확인(`CHIEF ⊃ TEACHER`) → 아니면 403 `FORBIDDEN`.
-- `@AllowAcademyStates(...)`: 지정 `state`에서도 통과(1-3 재신청·L-S5d 기록 등). `@CurrentAuth()`에 `memberId`·`role` 추가.
+- ☑️ `@AllowAcademyStates(...)` (사용자 결정 2026-12-10): 지정한 `state`의 **조건만 면제하고 다시 판정**한다 — 그보다 뒤 순서의 막힘과 역할 확인은 그대로(예: 학원 `PENDING`을 허용해도 소속 `PENDING`이면 403 `MEMBERSHIP_PENDING`). 지정할 수 있는 `state`는 소속 행이 있어야 생기는 6종(`CONSENT_PENDING`·`ACADEMY_SUSPENDED`·`ACADEMY_REJECTED`·`ACADEMY_PENDING`·`MEMBERSHIP_REJECTED`·`MEMBERSHIP_PENDING`)뿐이고, `@AcademyRoles`와 함께만 쓴다(없으면 설정 오류 500). 쓰는 곳은 00-common 8장.
+- `@CurrentAuth()`에 `memberId`·`role` 추가.
 
 ### 4.3 `AdminGuard` (`@AdminOnly()`) ✅
 - DB의 `user.system_role = ADMIN`. 아니면 403 `FORBIDDEN`.
@@ -598,6 +599,7 @@ B4의 `src/config/app-config.ts`(Zod로 env 1회 파싱, 실패 시 기동 중�
 | 소속 목록 API | 소속 학원 목록을 별도 API로 둘지 | **세션 `memberships`로 유지**(state·활성 학원·목록 동시 판정, 갱신 시점이 세션과 같음, 소속 수 적음). 목록 화면에 상세 정보가 필요해지면 그 기능(1-4·1-6 예상) 설계 때 `GET /me/memberships`를 추가하고 세션 목록은 유지 | 0장·3.4 |
 | 비밀번호 형식 문구 | 한글 별도 안내 여부 | 별도 안내 없이 "비밀번호는 영문과 숫자를 섞어 8~64자로 입력해 주세요. 띄어쓰기는 쓸 수 없어요." 하나(designer 7.3과 같음). 규칙(ASCII만)은 유지 | 7장 |
 | (designer) AU-Q3~Q7 | 모바일 로그아웃 확인·아이디 표시·운영자 첫 화면·가입 진입·만료 후 복귀 | 모두 추천안 A | 화면 명세 |
+| A5 Q1 (2026-12-10) | `@AllowAcademyStates`가 지정 state에서 무엇을 통과시키는가 (QA A5 S-1) | **지정한 state의 조건만 면제하고 다시 판정**(뒤 순서 막힘·역할 확인 유지). 지정 가능 6종(소속 행이 있어야 생기는 것), `@AcademyRoles`와 함께만(없으면 설정 오류). 상태 화면 API 목록은 00-common 8장(세션 조회 = AuthGuard만, L-S5d = `@AcademyRoles(CHIEF)`만, 재신청 = `ACADEMY_REJECTED` 허용 + 서비스 상태 확인) | 4.2, 00-common 8장 |
 
 ### 13.2 남은 질문
 - 1-1 범위의 사용자 질문은 없다. AU-Q8(강제 변경 화면의 현재 비밀번호 생략)은 1-6에서 묻는다(16.1은 A 기준).
@@ -624,6 +626,7 @@ B4의 `src/config/app-config.ts`(Zod로 env 1회 파싱, 실패 시 기동 중�
 | 2026-12-03 | designer 화면 명세와 맞추기 1회차: 비밀번호 변경 API(3.6)·`passwordMustChange`·`PASSWORD_CHANGE_REQUIRED` 추가(Q1 추천을 1-1 포함으로 변경), `MEMBERSHIP_INACTIVE` → 상태 화면 L-S6d(Q3 추천 변경)·재발급의 `LEFT` 학원 유지, `selectable` 규칙을 `APPROVED ∧ ACTIVE`로 단순화(원장 대기 학원 예외 삭제)·정렬은 화면, WEB에서 `NO_ACADEMY`가 `CONSENT_PENDING`보다 먼저, 비밀번호 변경 후 지금 세션 유지(C16), 현재 비밀번호 실패 제한, 임시 문구 3개 designer 확정안 채택, 11장을 B-1~B-13 답으로 교체 |
 | 2026-12-03 | 사용자 결정 S-1·S-2(A3 리뷰, QA A3): 3.1 ③·⑤·⑥과 6.2 — 실패 카운터 `acquire`(확인 때 예약 기록)·성공 시 아이디 `reset`·IP `release`, LRU는 차단 아닌 키부터 버림. 2026-12-04 PM 결정(QA R1-1): 이번 요청이 기록한 키는 버리지 않음 |
 | 2026-12-03 | 사용자 결정 S-1(A2 리뷰, QA Y-1): 6.3 `TRUST_PROXY` CIDR 접두사 하한 IPv4 `/8`·IPv6 `/16` |
+| 2026-12-10 | 사용자 결정(A5 리뷰, QA S-1): 4.2 `@AllowAcademyStates` — 지정한 state의 조건만 면제하고 다시 판정(뒤 순서 막힘·역할 확인 유지), 지정 가능 6종, `@AcademyRoles`와 함께만 |
 | 2026-12-03 | 사용자 결정 S-1(A1 리뷰): 3.1 로그인 길이 초과 문구("아이디는 30자 이하로 입력해 주세요" / "비밀번호는 128자 이하로 입력해 주세요") 지정, 프론트 입력 칸 `maxLength` 30/128 |
 
 ---
