@@ -120,6 +120,20 @@
   - L2-2(storage.get 예외 정책) 계획 9.2 미해결 기록
   - 재현 테스트 + 수정 하나씩 되돌림 9종 모두 실패 확인. app-core 230. F2a-1 단독(index errors 2줄·actions 제외) typecheck·lint·build·test(185)·web 통과
 
+- **0-5 C1-3 구현 (2026-12-04, 브랜치 `feat/mobile-web-error-screens-tabs`, 미커밋 — qa 대기)** — 기준: 0-5 계획 6장(안 G 경계), C1-2 QA I-1·I-4·Y-1
+  - 공통 오류 화면: `states/CommonStates.tsx`(L-S4·L-S3b·L-S3a(요청 ID)·L-S7, 모바일 문구 "원장님", [다시 시도] Primary), `states/RouteErrorState.tsx`(콘텐츠 영역 `RouteErrorState` = 라우터 `defaultErrorComponent` / 전체 화면 `FullPageRouteError` = 루트·`_app`·`/status` errorComponent), 루트 `notFoundComponent` 전체 화면 L-S3b, `layout/OfflineBanner`(안전 영역 top, 라이브 영역 상시)
+  - 탭 경로 5개(grades·bills·quizzes·notices·consultations) + `tabGuard`(`ForbiddenRouteError(allowed)` → 콘텐츠 영역 L-S4, 리다이렉트 없음). 모바일 L-S4는 원장이 없어 viewerRole 없음
+  - 테스트: startup(+시작 오류·[다시 시도]·L-S3b·탭 권한·탭 8종), `RouteErrorState.test`(작은 라우터로 서버 403·404·시간 초과·5xx), `OfflineBanner.test`, `refresh-recovery.test`(재발급 403 뒤 탭 이동·다음 재발급 성공 / 학원 바뀜 → 캐시 비움·세션 1번·/status — `queryClient.clear()` 빼면 실패 확인). mobile-web 40
+  - `@testing-library/user-event` 추가(catalog). 701줄(소스 ~349·테스트 ~352, 생성물·docs 제외)
+  - QA Y-1 도우미(`TAB_ORDER`·`ROLE_LABEL`·`rolesForTab`·`reset`)는 이제 사용됨. `onBack`·`size`는 C1-4·C2용으로 남음. Y-2(라벨·역할 판정 app-core 이동)는 안 함(1-1 F2·M3 — PM 판단)
+  - PM 답(2026-12-09): ① QA Y-2는 1-1 F2·M3에서 처리 ② 사용 중 재발급 403 배너는 M3, 그때까지 L-S3a 유지 ③ `/status` 임시 문구는 C1-4에서 교체(그대로 둠)
+  - **리뷰 반영(fix1, 2026-12-09, 미커밋 — 입력 QA `2026-12-09-0-5-c1-3-mobile-errors.md`(통과, 🟡5) + agy Gemini·Claude, mobile-web만)**
+    - OfflineBanner: 끊길 때 `showReconnected`도 false → effect 정리로 이전 타이머 끝냄, 다음 연결 때 2초 새로 셈(수정 전 코드로 새 테스트 실패 확인)
+    - `/login` `errorComponent: FullPageRouteError`(QA I-1), 루트 주석 정정(루트는 시작 오류를 그리지 않음)
+    - 테스트: 배너 재연결 반복·오프라인 마운트, startup 앱 통합 배너(main 밖 — `<OfflineBanner />` 빼면 실패, QA M10), 403 학원 상태 → 세션 재조회 실패 → 전체 화면 L-S3a(`removeQueries` 빼면 실패), L-S3b [처음 화면으로] → 첫 탭, refresh-recovery 두 번째 호출 순서 `['refresh','probe']`(app-core dist에서 accessStale 무시 변이 → 실패, 옛 검사 `refreshCalls 2`는 통과했음 = agy M-1 확인), RouteErrorState NetworkError·RefreshRejectedError·ActiveAcademyChangedError. mobile-web 47
+    - **안 함(PM 결정)**: QA Y-1·Gemini M2·Y-5 → 1-1 W3·M3(공용 코드로), Y-2·Z-2 → 사용자 확인 대기(Primary 유지), Y-3·Z-1 → C2 designer, I-8 → M3, I-3 → C2·C3, 사용 중 네트워크 오류 콘텐츠 L-S7(agy Claude L-2) → 미해결 유지
+    - **W1에서 웹도 반영**: 오프라인 배너 타이머, `refresh-recovery` 요청 순서 검사, `/login` errorComponent (1-1 계획 10장 기록)
+
 ## 결정 사항 (승인됨)
 - 2026-12-02 0-5 계획 ② 승인 (plans/0-5 9.1): Q1 Vite 프록시 / **Q2 jsdom 29.1.1 + 루트 engines >=24.11 유지(사용자 결정, 추천과 다름)** / Q3 "준비 중" 자리 화면 / **Q4 web·mobile-web react·react-dom 19.3.0 정확 고정(catalog)** — 19.3.0 취약점 0건, 19.3.1은 react-server-dom RCE(GHSA-xqc2-xf4c-x3h3) 패치라 SPA 무관, Dependabot 19.3.1 알림은 이 근거로 무시, react-dom 보안 패치가 Expo보다 먼저 나오면 웹 분리 재검토·PM 보고 / Q5 packages/app-core / Q6 셸 포함(출처 검사·callShell 타임아웃) / Q7 개발 MSW / Q8 tokens 분리 안 함 / Q9 user-scalable=no 제거 / catalog는 backend B1이 먼저 만들고 frontend는 항목만 추가
 - 2026-12-01 사용자 결정 → `docs/frontend/decisions/frontend-stack.md` **승인됨 (2026-12-01)**, 10장 결정 기록
@@ -131,7 +145,8 @@
   - Q7 혼합안 B: RAC + CSS 변수·CSS Modules, shadcn 관례(코드 소유·variant/size·data-slot)만 차용, Lucide, 토스트 직접 구현, optimize-locales-plugin(ko-KR)
 
 ## 미해결 질문
-- (C1-2, 2026-12-03) `/status` 자리 문구("학원 상태 안내 … Phase 0-5") 임시 사용 — 사용자 확인 대기(PM). C1-3 시작 때 `c12-moved/`에서 오류 화면·테스트 복원
+- (C1-2, 2026-12-03) `/status` 자리 문구("학원 상태 안내 … Phase 0-5") 임시 사용 — PM 답(2026-12-09): C1-4에서 교체하므로 그대로 둠. C1-3은 `c12-moved/`(작업 폴더 밖이라 읽지 않음) 대신 `backup/c1-full`·웹 코드 기준으로 다시 씀
+- (C1-3, 2026-12-04) 탭 경로 안 오류의 L-S3a·L-S7은 콘텐츠 영역에 그림(00-layout 4장 "상단 바와 탭 바 사이"). 탭 경로에 아직 loader가 없어 앱 흐름으로는 서버 403·404를 만들 수 없음 → 작은 라우터 테스트로 확인
 - (F2b, 2026-12-03) ① 운영자인데 웹 소속이 하나도 없고 state가 NO_ACADEMY가 아닌 경우(MEMBERSHIP_INACTIVE + activeAcademy null 등) — 표 그대로 아래 판정(L-S6d). 운영자 영역으로 보낼지 designer 확인 ② APPROVED∧ACTIVE인데 selectable=false(방어) 이유 문구 — 일반 문구 "지금은 선택할 수 없는 학원이에요" ③ 웹 READY+approvalAckRequired인데 강사 역할(방어) → 지금 ack
 - (F1, 2026-12-03) 사용 중 재발급 403 뒤 동작 — fix1에서 access 유지 + 다음 요청 먼저 재발급으로 바꿈. 배너 표시·해제는 W3 때 designer·qa 확인(PM)
 - (1-1 계획, 2026-12-03) Q1~Q7 결정됨(9.2). 남은 backend 요청(backend 계획에 없음 → PM 전달): shared 스키마 PR 먼저, 개발 `AUTH_COOKIE_SECURE=false` 안내(셸 밖 LAN IP·Safari localhost), 상태별 시드 계정
@@ -176,6 +191,9 @@
 - (2026-12-02) Pretendard 3굵기 dynamic subset → 앱 CSS 180KB(gzip 64KB, @font-face 276개) + woff 폴백 파일까지 출력(브라우저는 woff2만 받음)
 
 ## 작업 로그
+- 2026-12-09: C1-3 리뷰 반영 fix1(배너 타이머, /login 오류 컴포넌트, 테스트 7종 보강 — 변이 4종으로 실패 확인). typecheck·lint·test(순차)·prettier 통과, mobile-web 47, 커밋 안 함
+- 2026-12-09: C1-3 질문 3개에 대한 PM 답을 기록(Y-2는 F2·M3, 재발급 403은 L-S3a 유지, /status 문구 유지). 코드 변경 없음, QA·agy 리뷰 대기
+- 2026-12-04: 0-5 C1-3 구현(공통 오류 화면·오프라인 배너·탭 경로 5개·탭 권한 L-S4·재발급 보강 회귀 테스트). typecheck·lint·test(순차·병렬) 통과, mock 개발 서버 390 폭 확인, 701줄, 커밋 안 함
 - 2026-12-03: C1-2 fix1 — 안 G로 오류 화면·관련 테스트를 C1-3으로 옮김(사본 c12-moved), 913줄. 전체 검증 통과, 커밋 안 함
 - 2026-12-03: C1-2 구현(백업에서 가져와 shared 세션 타입·F1 콜백 반영, 임시: 첫 탭 1개·/status 자리). 검증 통과, 1,326줄 초과 → 나누기 안 G 보고, 커밋 안 함
 - 2026-12-03: F2b QA 반영(Y-1·Y-2·I-2). 전체 검증 통과, 커밋 안 함
