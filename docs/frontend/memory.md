@@ -126,8 +126,8 @@
   - 제한: 브라우저 새로고침 = 가짜 서버 상태 초기화(로그인했어도 다시 로그인 화면)
   - **PM 결정 (2026-12-09)**: PR 하나(커밋 3개: 핸들러·시나리오 / 테스트 / docs), 새로고침 시 상태 초기화 제한 수용(sessionStorage 저장 안 함), `signed-out` data 변경 수용, 로그인 400 `field: ''` = `INVALID_TYPE`(00-common 5.1·5.4와 맞음) 유지, 시작 재발급 403·409·429·시간 초과·로그아웃 401 시나리오 유지. 코드 변경 없이 qa·agy 결과 대기
   - **리뷰 반영 (2026-12-10, QA `docs/qa/reports/2026-12-09-1-1-f2c-auth-mocks.md` + agy·PM, 미커밋)** — 코드 1,331줄(소스 677·테스트 654) + docs → 1,000 초과
-    - **PR 2개로 나눔 (PM 승인 2026-12-10)**: 작업 폴더 = ① 가짜 서버 기본 흐름(코드 928). ② 전환·시작 재발급 오류·잘못된 데이터의 최종 파일은 scratch `f2c-final/`(경로 그대로 + `switch-and-bad-data.test.ts.moved`)에 보관 — ① 커밋 뒤 PM 지시로 되돌림. ①에서는 409·403·429 에러 형식을 사용 중 재발급(`expire-*`)으로 검사(보관본에도 추가)
-    - Gemini Low 반영: `switch-session-invalid` 테스트가 응답 토큰 리터럴을 단언(`issueAccess`로 되돌리면 실패 확인) — ②에 들어감
+    - **PR 2개로 나눔 (PM 승인 2026-12-10)**: ① 가짜 서버 기본 흐름(코드 928) = 브랜치 `feat/app-core-auth-mocks`에 PM 커밋(354fd25 소스·c9fe1e4 테스트·885cad9 docs). ② 전환·시작 재발급 오류·잘못된 데이터 = 브랜치 `feat/app-core-auth-mocks-switch-bad-data`(① 위)에서 scratch `f2c-final/` 보관본을 되돌림 — 추적 파일 5개는 재확인 받은 `tracked-full.diff`와 파일별 동일, 새 파일 3개는 보관 사본과 동일. ①에서는 409·403·429 에러 형식을 사용 중 재발급(`expire-*`)으로 검사(②에도 유지)
+    - Gemini Low 반영: `switch-session-invalid` 테스트가 응답 토큰 리터럴을 단언(`issueAccess`로 되돌리면 실패 확인) — ②
     - Y-1: 재발급·전환·로그인은 본문을 먼저 읽고 판정·상태 변경은 기다림 없이(세션 `slow`도 지연 먼저). 경합 테스트는 `setupServer`로는 재현 안 됨(본문을 다 받은 뒤 핸들러 실행) → MSW 공개 `getResponse(handlers, request)` + 본문을 붙잡는 `gatedRequest`로 재현, 옛 순서로 되돌리면 실패 확인(재발급·전환)
     - Y-2: `AUTH_INVALID_CREDENTIALS`·`ACADEMY_NOT_SELECTABLE`·`AUTH_REFRESH_CONCURRENT` 5.3 문구를 handlers 상수로 직접(errors.ts 안 바꿈). Y-3: `switchedState`(MOBILE∧PENDING_CONSENT → CONSENT_PENDING 먼저), 같은 학원 = 필드 유지·state만, 원장 반려 = 예시 사유(픽스처 문장). invalid-session은 상태 안 바꾸고 리터럴 토큰
     - Y-4 + Gemini 테스트: 에러 응답 전부 `ApiErrorBodySchema`·헤더 ID·5.3 문구(`expectErrorBody`), 만료 전(TTL−1ms) 재발급 없음, 로그아웃 뒤 옛 access `AUTH_SESSION_REVOKED`, 원장 대기·반려 전환, 동의 대기 학생, 같은 학원 멱등, 전환 뒤 새 클라이언트, logout-unauthorized·offline·timeout 뒤 상태, BODY 사용 중 회전
@@ -206,6 +206,7 @@
 - (2026-12-02) Pretendard 3굵기 dynamic subset → 앱 CSS 180KB(gzip 64KB, @font-face 276개) + woff 폴백 파일까지 출력(브라우저는 woff2만 받음)
 
 ## 작업 로그
+- 2026-12-10: F2c ② 되돌림(브랜치 `feat/app-core-auth-mocks-switch-bad-data`) — 보관본과 동일 확인, docs 분할 기록 갱신. ② 상태 typecheck·lint·test(순차) 통과, 커밋 안 함
 - 2026-12-10: F2c PR 분할 — Gemini Low 반영 뒤 ② 최종본 scratch 보관, 작업 폴더를 ①로 만듦. ① 단독 typecheck·lint·test(순차)·app-core build 통과, 커밋 안 함
 - 2026-12-10: F2c 리뷰 반영(QA Y-1~Y-5·I-1·I-3·I-4 일부, agy·PM L-2). 전체 검증 통과, 코드 1,331줄 → PR 2개 분할안 보고, 커밋 안 함
 - 2026-12-09: F2c PM 결정 5건 기록(코드 변경 없음). qa·agy 결과 대기

@@ -20,6 +20,7 @@ export {
   type MockLogoutResult,
   type MockRefreshResult,
   type MockScenario,
+  type MockSwitchResult,
   type WebScenarioName,
 } from './scenarios.js';
 export { webSessions, type WebSessionFixture } from './fixtures/session.js';

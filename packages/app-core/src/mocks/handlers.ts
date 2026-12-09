@@ -1,5 +1,5 @@
 /**
- * MSW 핸들러 — 01-auth 3.1(로그인)·3.2(재발급)·3.4(세션)·3.5(로그아웃)·00-common 5.1(에러 본문) 계약을 흉내 낸다.
+ * MSW 핸들러 — 01-auth 3.1(로그인)·3.2(재발급)·3.3(전환)·3.4(세션)·3.5(로그아웃)·00-common 5.1(에러 본문) 계약을 흉내 낸다.
  * 성공 응답은 shared 스키마를, 에러 응답은 `ApiErrorBodySchema`를 통과한다(handlers.test.ts·auth-scenarios.test.ts).
  * 잘못된 데이터 시나리오만 일부러 어긋난다.
  * 실제 API(1-1)가 생기면 개발 서버 기본값은 실제 API다(`dev:mock` = `vite --mode mock`일 때만 가짜).
@@ -8,10 +8,17 @@
  * 그사이 끝난 로그아웃을 덮어써 다시 로그인 상태로 만들지 않게(실서버도 로그아웃이 이긴다, QA F2c Y-1).
  */
 import {
+  AcademyStatus,
+  AuthProduct,
   ErrorCode,
   LOGIN_ID_INPUT_MAX_LENGTH,
   LoginRequestSchema,
+  MemberRole,
   RefreshTransport,
+  SessionState,
+  UserStatus,
+  type ActiveAcademy,
+  type SessionMembership,
   type SessionResponse,
 } from '@academy/shared';
 import { http, HttpResponse, delay } from 'msw';
@@ -22,9 +29,14 @@ import type { MockFailure, MockRefreshResult, MockScenario } from './scenarios.j
 export const MOCK_ACCESS_TOKEN = 'mock-access-token';
 const ACCESS_TTL_MS = 15 * 60 * 1000;
 const REFRESH_TTL_MS = 60 * 24 * 60 * 60 * 1000;
+/** 전환으로 원장 학원이 활성이 될 때의 신청 시각 (픽스처와 같은 값) */
+const APPLIED_AT = '2026-11-30T01:20:00.000Z';
+/** 전환으로 원장 반려 학원이 활성이 될 때의 예시 사유 (픽스처 `chiefRejected`와 같은 문장) */
+const SAMPLE_REJECT_REASON = '사업자 정보와 학원 이름이 일치하지 않아요.';
 
 /** app-core `DEFAULT_MESSAGES`에 없는 코드의 00-common 5.3 기본 message (서버가 보낼 문장 그대로) */
 const INVALID_CREDENTIALS_MESSAGE = '아이디 또는 비밀번호가 맞지 않아요. 다시 확인해 주세요.';
+const NOT_SELECTABLE_MESSAGE = '지금은 이 학원으로 전환할 수 없어요.';
 const REFRESH_CONCURRENT_MESSAGE = '잠시 후 다시 시도해 주세요.';
 
 function requestId(): string {
@@ -86,6 +98,41 @@ function loginIdTooLongMessage(): string {
   return result.error?.issues[0]?.message ?? defaultMessageForCode(ErrorCode.VALIDATION_FAILED);
 }
 
+/** 전환 뒤 `state` (01-auth 2.4 — 위에서부터 처음 맞는 것. 선택 가능한 소속만 오므로 학원 정지·소속 대기는 없다) */
+function switchedState(session: SessionResponse, target: SessionMembership): SessionState {
+  if (
+    session.product === AuthProduct.MOBILE &&
+    session.user.status === UserStatus.PENDING_CONSENT
+  ) {
+    return SessionState.CONSENT_PENDING;
+  }
+  if (target.academyStatus === AcademyStatus.PENDING) return SessionState.ACADEMY_PENDING;
+  if (target.academyStatus === AcademyStatus.REJECTED) return SessionState.ACADEMY_REJECTED;
+  return SessionState.READY;
+}
+
+/**
+ * 전환 대상 소속 → 활성 학원·상태 (`selectable`인 것만 온다 — 01-auth 2.4·2.6·3.4).
+ * - 지금 활성 학원으로 다시 전환(3.3-4 멱등): 활성 학원 필드는 그대로, `state`만 다시 계산
+ * - 다른 학원: 원장만 `appliedAt`, 원장 반려 학원은 예시 사유
+ * - 흉내 내지 않음: 다른 학원으로 갈 때 `approvalAckRequired`(승인 확인 기록 — 1-3)·`reappliedAt`은 항상 false·null
+ */
+function switchedSession(session: SessionResponse, target: SessionMembership): SessionResponse {
+  const state = switchedState(session, target);
+  if (session.activeAcademy?.academyId === target.academyId) return { ...session, state };
+  const { selectable: _selectable, ...fields } = target;
+  const isChief = target.role === MemberRole.CHIEF;
+  const activeAcademy: ActiveAcademy = {
+    ...fields,
+    rejectReason:
+      isChief && target.academyStatus === AcademyStatus.REJECTED ? SAMPLE_REJECT_REASON : null,
+    appliedAt: isChief ? APPLIED_AT : null,
+    reappliedAt: null,
+    approvalAckRequired: false,
+  };
+  return { ...session, state, activeAcademy };
+}
+
 /**
  * 가짜 서버가 기억하는 로그인 상태. 시나리오 객체가 바뀌면 다음 요청 때 처음으로 돌아간다.
  * 같은 시나리오를 여러 테스트가 이어 쓰면 `reset()`을 부른다(예: afterEach·시나리오를 고를 때).
@@ -98,7 +145,7 @@ interface AuthStateData {
   scenario: MockScenario | null;
   /** initial = 시나리오 그대로(시작 재발급 전), signed-in = 토큰 발급됨, signed-out = 로그아웃·재발급 401 뒤 */
   auth: 'initial' | 'signed-in' | 'signed-out';
-  /** 로그인으로 받은 세션 (null = 시나리오 `data`) */
+  /** 로그인·전환으로 바뀐 세션 (null = 시나리오 `data`) */
   session: SessionResponse | null;
   /** 지금 access의 만료 시각 (null = 만료 없음) */
   accessExpiresAt: number | null;
@@ -270,6 +317,8 @@ export function createMockHandlers({
         case 'invalid':
           // 필수 필드 누락·알 수 없는 state 값 — 방어 파싱 확인용
           return HttpResponse.json({ user: { id: 'x' }, state: 'SOMETHING_NEW' });
+        case 'raw':
+          return HttpResponse.json(scenario.rawSession ?? null);
         case 'html':
           return new HttpResponse('<!doctype html><title>502</title>', {
             status: 200,
@@ -317,6 +366,8 @@ export function createMockHandlers({
           });
         case 'csrf':
           return errorResponse(403, ErrorCode.CSRF_REJECTED);
+        case 'empty-body':
+          return new HttpResponse(null, { status: 200, headers: { 'X-Request-Id': requestId() } });
         default:
           return failure(result);
       }
@@ -335,6 +386,48 @@ export function createMockHandlers({
           ...refreshFields(st, sent.refreshTransport === RefreshTransport.BODY),
           session,
         },
+        { headers: { 'X-Request-Id': requestId() } },
+      );
+    }),
+
+    http.post('*/api/v1/auth/switch-academy', async ({ request }) => {
+      const { academyId } = await readBody(request); // 먼저 읽는다 — 아래는 기다림 없이 (Y-1)
+      const { scenario, st } = current();
+      const denied = guard(request, st);
+      if (denied) return denied;
+      const result = scenario.switchAcademy ?? 'ok';
+      switch (result) {
+        case 'ok':
+          break;
+        case 'not-found':
+          return errorResponse(404, ErrorCode.NOT_FOUND);
+        case 'not-selectable':
+          return errorResponse(409, ErrorCode.ACADEMY_NOT_SELECTABLE, {
+            message: NOT_SELECTABLE_MESSAGE,
+          });
+        case 'invalid-session':
+          // 상태는 바꾸지 않는다 (앱이 파싱에 실패해 토큰을 쓰지 않음)
+          return HttpResponse.json({
+            accessToken: 'mock-invalid-session-token',
+            accessTokenExpiresAt: '2026-12-03T01:15:00.000Z',
+            session: { user: { id: 'x' }, state: 'SOMETHING_NEW', memberships: null },
+          });
+        default:
+          return failure(result);
+      }
+      const session = currentSession(scenario, st);
+      const target = session?.memberships.find((m) => m.academyId === academyId);
+      // 목록 밖 404, 선택 불가 409 (01-auth 3.3)
+      if (!session || !target) return errorResponse(404, ErrorCode.NOT_FOUND);
+      if (!target.selectable) {
+        return errorResponse(409, ErrorCode.ACADEMY_NOT_SELECTABLE, {
+          message: NOT_SELECTABLE_MESSAGE,
+        });
+      }
+      const next = switchedSession(session, target);
+      st.session = next;
+      return HttpResponse.json(
+        { ...issueAccess(scenario, st), session: next },
         { headers: { 'X-Request-Id': requestId() } },
       );
     }),

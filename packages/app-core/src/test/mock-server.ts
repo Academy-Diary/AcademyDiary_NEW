@@ -112,6 +112,8 @@ const DEFAULT_MESSAGE_5_3: Record<string, string> = {
   AUTH_REFRESH_INVALID: '로그인이 만료됐어요. 다시 로그인해 주세요.',
   AUTH_REFRESH_CONCURRENT: '잠시 후 다시 시도해 주세요.',
   CSRF_REJECTED: '요청을 처리하지 못했어요. 페이지를 새로고침한 뒤 다시 시도해 주세요.',
+  NOT_FOUND: '찾을 수 없는 항목이에요.',
+  ACADEMY_NOT_SELECTABLE: '지금은 이 학원으로 전환할 수 없어요.',
   RATE_LIMITED: '요청이 많아 잠시 막혔어요. 잠시 후 다시 시도해 주세요.',
   INTERNAL_ERROR: '일시적인 문제로 처리하지 못했어요. 잠시 후 다시 시도해 주세요.',
 };

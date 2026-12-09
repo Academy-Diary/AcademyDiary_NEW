@@ -1,5 +1,5 @@
 // 인증 MSW 시나리오 — 로그인·로그아웃·재발급(시작·사용 중 만료) (1-1 계획 1.1 MSW 행)
-// 앱이 쓰는 클라이언트·인증 동작으로 결과를 확인한다
+// 앱이 쓰는 클라이언트·인증 동작으로 결과를 확인한다. 전환·잘못된 데이터는 switch-and-bad-data.test.ts
 import { SessionResponseSchema } from '@academy/shared';
 import { getResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
@@ -41,6 +41,9 @@ describe('시나리오 데이터', () => {
 describe('에러 응답 형식 (00-common 5.1·5.3)', () => {
   it.each([
     ['signed-out', '/auth/refresh', 401, 'AUTH_REFRESH_INVALID'],
+    ['refresh-csrf', '/auth/refresh', 403, 'CSRF_REJECTED'],
+    ['refresh-concurrent', '/auth/refresh', 409, 'AUTH_REFRESH_CONCURRENT'],
+    ['refresh-rate-limited', '/auth/refresh', 429, 'RATE_LIMITED'],
     ['refresh-error', '/auth/refresh', 500, 'INTERNAL_ERROR'],
     ['login-invalid', '/auth/login', 401, 'AUTH_INVALID_CREDENTIALS'],
     ['login-locked', '/auth/login', 429, 'RATE_LIMITED'],
@@ -254,6 +257,32 @@ describe('사용 중 만료 (화면 2.3·2.8)', () => {
       retryAfterSeconds: 30,
     });
     expect(onSessionExpired).not.toHaveBeenCalled();
+  });
+});
+
+describe('시작 재발급 오류', () => {
+  it('refresh-csrf → 배너 없이 로그인 화면', async () => {
+    pick('refresh-csrf');
+    await expect(api().start()).resolves.toEqual({
+      status: 'signed-out',
+      showExpiredBanner: false,
+    });
+  });
+
+  it('refresh-rate-limited → 429 + Retry-After 120', async () => {
+    pick('refresh-rate-limited');
+    await expect(api().start()).rejects.toMatchObject({ status: 429, retryAfterSeconds: 120 });
+  });
+
+  it('refresh-concurrent → 409 두 번이면 실패', async () => {
+    pick('refresh-concurrent');
+    await expect(api().start()).rejects.toMatchObject({ status: 409 });
+    expect(refreshCalls).toHaveLength(2);
+  });
+
+  it('refresh-timeout → TimeoutError', async () => {
+    pick('refresh-timeout');
+    await expect(api().start()).rejects.toBeInstanceOf(TimeoutError);
   });
 });
 
