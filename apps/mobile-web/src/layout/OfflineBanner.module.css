@@ -1,0 +1,12 @@
+/* 화면 최상단 고정 (z-offline: 모든 층 위). 셸 밖 브라우저에서는 상태 표시줄(안전 영역) 아래, 셸 안에서는 inset 0 — 00-layout 3.4 */
+.fixed {
+  position: fixed;
+  top: env(safe-area-inset-top, 0);
+  right: 0;
+  left: 0;
+  z-index: var(--z-offline);
+}
+
+.fixed > * {
+  border-radius: 0;
+}

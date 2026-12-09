@@ -10,6 +10,7 @@ import { z } from 'zod';
 import { FullPageLayout } from '../layout/FullPageLayout.tsx';
 import { LOGIN_PREPARING } from '../nav/preparing.ts';
 import { PreparingState } from '../states/PreparingState.tsx';
+import { FullPageRouteError } from '../states/RouteErrorState.tsx';
 
 const SearchSchema = z.object({
   reason: z.literal('expired').optional().catch(undefined),
@@ -17,6 +18,8 @@ const SearchSchema = z.object({
 
 export const Route = createFileRoute('/login')({
   validateSearch: SearchSchema,
+  // 로그인 화면은 전체 화면 틀 — 1-1 M2에서 beforeLoad(시작·판정)가 생겨도 시작 오류가 전체 화면으로 (QA C1-3 I-1)
+  errorComponent: FullPageRouteError,
   component: LoginPage,
 });
 

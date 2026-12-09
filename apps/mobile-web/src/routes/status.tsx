@@ -9,12 +9,15 @@ import { requireSession } from '../app/guards.ts';
 import { FullPageLayout } from '../layout/FullPageLayout.tsx';
 import { STATUS_PREPARING } from '../nav/preparing.ts';
 import { PreparingState } from '../states/PreparingState.tsx';
+import { FullPageRouteError } from '../states/RouteErrorState.tsx';
 
 export const Route = createFileRoute('/status')({
   beforeLoad: async ({ context }) => {
     const session = await requireSession(context);
     if (canEnterMobileAcademy(session)) throw redirect({ to: '/', replace: true });
   },
+  // 시작 단계(재발급·세션) 오류는 전체 화면 (L-S3a·L-S7)
+  errorComponent: FullPageRouteError,
   component: StatusPage,
 });
 
