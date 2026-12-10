@@ -40,6 +40,10 @@ export {
   type MenuItemProps,
   type MenuProps,
 } from './components/Menu/Menu.tsx';
+export {
+  PasswordField,
+  type PasswordFieldProps,
+} from './components/PasswordField/PasswordField.tsx';
 export { Popover, PopoverTrigger, type PopoverProps } from './components/Popover/Popover.tsx';
 export { Pressable, type PressableProps } from './components/Pressable/Pressable.tsx';
 export {

@@ -90,4 +90,13 @@ describe('U1a 입력 칸 (designer 결정안 2026-12-10 승인)', () => {
     expect(transparent).toContain('[data-invalid]');
     expect(transparent).toContain('[data-disabled]');
   });
+
+  it('보기 버튼 터치 영역(모바일 44)·Caps Lock 안내 색', () => {
+    const password = strip(read('components/PasswordField/PasswordField.module.css'));
+    const toggle = password.match(/\.toggle\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(toggle).toContain('--toggle-height: max(2rem, var(--inline-button-hit-size))');
+    expect(toggle).toContain('min-width: var(--inline-button-hit-size)');
+    expect(mobile).toMatch(/--inline-button-hit-size:\s*2\.75rem/);
+    expect(password).toMatch(/\.capsLock\s*\{\s*color: var\(--color-status-warning-fg\)/);
+  });
 });
