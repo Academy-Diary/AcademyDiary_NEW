@@ -61,6 +61,7 @@ export {
   type StateScreenProps,
   type StateTone,
 } from './components/StateScreen/StateScreen.tsx';
+export { TextField, type TextFieldProps } from './components/TextField/TextField.tsx';
 export {
   TOAST_DURATION_MS,
   TOAST_DURATION_WITH_ACTION_MS,

@@ -28,3 +28,66 @@ describe('디자인 규칙 (design-system 3.3·7.12·8장)', () => {
     expect(html).toContain('touch-action: manipulation');
   });
 });
+
+/** 토큰 값 꺼내기 — 실패하면 어떤 토큰이 바뀌었는지 객체 비교로 보인다 */
+const values = (css: string, names: string[]) =>
+  Object.fromEntries(names.map((n) => [n, css.match(new RegExp(`--${n}:\\s*([^;]+);`))?.[1]]));
+const web = strip(read('styles/tokens-web.css'));
+const mobile = strip(read('styles/tokens-mobile.css'));
+
+describe('U1a 입력 칸 (designer 결정안 2026-12-10 승인)', () => {
+  const field = strip(read('components/TextField/TextField.module.css'));
+  const names = ['input-padding-x', 'field-message-size', 'field-message-line'];
+
+  it('토큰: 에러 danger-600, 칸 안 여백 12 / 16, 칸 아래 문구 13·18 / 14·20', () => {
+    expect(strip(read('styles/tokens.css'))).toMatch(/--color-field-error:\s*var\(--danger-600\);/);
+    expect(values(web, names)).toEqual({
+      'input-padding-x': 'var(--space-4)',
+      'field-message-size': 'var(--text-caption-size)',
+      'field-message-line': 'var(--text-caption-line)',
+    });
+    expect(values(mobile, names)).toEqual({
+      'input-padding-x': 'var(--space-5)',
+      'field-message-size': '0.875rem',
+      'field-message-line': '1.25rem',
+    });
+  });
+
+  it('간격: 라벨 → 칸 8, 칸 → 문구 8, 문구끼리 4', () => {
+    expect(field).toMatch(/\.label\s*\{[^}]*margin-bottom: var\(--space-3\)/);
+    expect(field).toMatch(/\.message\s*\{[^}]*margin: var\(--space-3\) 0 0/);
+    expect(field).toMatch(/\.message \+ \.messageSlot > \.message\s*\{[^}]*var\(--space-2\)/);
+  });
+
+  it('에러는 danger 2px(1px 테두리 + 안쪽 1px), hover 규칙은 에러·읽기 전용 칸을 뺀다', () => {
+    const error = field.match(/\.control\[data-invalid\]\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(error).toContain('border-color: var(--color-field-error)');
+    expect(error).toContain('box-shadow: inset 0 0 0 1px var(--color-field-error)');
+    const hover = field.match(
+      /\.field:not\(\[data-readonly\]\)\s+\.control\[data-hovered\]:not\(([^)]*)\)\s*\{/,
+    )?.[1];
+    expect(hover).toContain('[data-invalid]');
+    expect(hover).toContain('[data-focus-within]'); // 포커스 칸도 hover에 덮이지 않는다
+  });
+
+  it('테두리 우선순위 disabled > error > focus, 읽기 전용도 focus·error 2px (QA 설계 이슈 결정안 3.3)', () => {
+    // 포커스는 brand 2px(1px 테두리 + 안쪽 1px) — 8장
+    const focus = field.match(/\.control\[data-focus-within\]\s*\{([^}]*)\}/)?.[1] ?? '';
+    expect(focus).toContain('border-color: var(--color-border-focus)');
+    expect(focus).toContain('box-shadow: inset 0 0 0 1px var(--color-border-focus)');
+    const at = (selector: string) => field.indexOf(`${selector} {`);
+    expect(at('.control[data-focus-within]')).toBeLessThan(at('.control[data-invalid]'));
+    expect(at('.control[data-invalid]')).toBeLessThan(at('.control[data-disabled]'));
+    expect(field).toMatch(/\.control\[data-disabled\]\s*\{[^}]*box-shadow: none/);
+    // 읽기 전용은 배경만 바꾸고, 투명 테두리는 focus·error·disabled가 아닐 때만
+    expect(field.match(/\.field\[data-readonly\] \.control\s*\{([^}]*)\}/)?.[1]).not.toContain(
+      'border',
+    );
+    const transparent = field.match(
+      /\.field\[data-readonly\] \.control:not\(([^)]*)\)\s*\{\s*border-color: transparent/,
+    )?.[1];
+    expect(transparent).toContain('[data-focus-within]');
+    expect(transparent).toContain('[data-invalid]');
+    expect(transparent).toContain('[data-disabled]');
+  });
+});

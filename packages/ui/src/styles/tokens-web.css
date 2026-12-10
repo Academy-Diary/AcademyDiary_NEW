@@ -53,6 +53,10 @@
   /* ---------- 7.2 입력 ---------- */
   --input-height: 2.5rem; /* 40 */
   --input-font-size: 0.9375rem; /* 15 */
+  --input-padding-x: var(--space-4); /* 칸 안 좌우 12 */
+  /* 칸 아래 도움말·에러 글자 = caption 13/18 */
+  --field-message-size: var(--text-caption-size);
+  --field-message-line: var(--text-caption-line);
 
   /* ---------- 7.7 배지·태그 ---------- */
   --badge-height: 1.375rem; /* 22 */
