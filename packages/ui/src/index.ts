@@ -40,6 +40,10 @@ export {
   type MenuItemProps,
   type MenuProps,
 } from './components/Menu/Menu.tsx';
+export {
+  PasswordField,
+  type PasswordFieldProps,
+} from './components/PasswordField/PasswordField.tsx';
 export { Popover, PopoverTrigger, type PopoverProps } from './components/Popover/Popover.tsx';
 export { Pressable, type PressableProps } from './components/Pressable/Pressable.tsx';
 export {
@@ -61,6 +65,7 @@ export {
   type StateScreenProps,
   type StateTone,
 } from './components/StateScreen/StateScreen.tsx';
+export { TextField, type TextFieldProps } from './components/TextField/TextField.tsx';
 export {
   TOAST_DURATION_MS,
   TOAST_DURATION_WITH_ACTION_MS,

@@ -1,0 +1,135 @@
+/*
+ * design-system 7.2 입력: 라벨(위) → 칸 → 도움말 또는 에러. 칸 높이 웹 40 / 모바일 48, 테두리 1px, radius-md.
+ * 간격(U1 결정안 2.1·2.2): 라벨 → 칸 8, 칸 → 문구 8, 문구끼리 4. 테두리는 칸 틀(.control)에 — 보기 버튼이 칸 안에 있으므로.
+ * 2px 테두리(포커스·에러)는 1px 테두리 + 안쪽 1px 그림자로 그려 크기가 변하지 않게 한다.
+ * 테두리 우선순위(QA 설계 이슈 결정안 3.3): disabled > error > focus > hover(웹) > 기본 — 아래 규칙 순서가 곧 우선순위.
+ */
+.field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.label {
+  margin-bottom: var(--space-3);
+  font-size: var(--text-label-size);
+  line-height: var(--text-label-line);
+  font-weight: var(--text-label-weight);
+  color: var(--color-text-primary);
+}
+
+.control {
+  display: flex;
+  align-items: center;
+  min-height: var(--input-height);
+  border: 1px solid var(--color-border-input);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-surface);
+  color: var(--color-text-primary);
+  transition:
+    border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard);
+}
+
+.input {
+  flex: 1;
+  align-self: stretch;
+  min-width: 0;
+  width: 100%;
+  padding: 0 var(--input-padding-x);
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: inherit;
+  font-size: var(--input-font-size);
+  line-height: var(--text-body-line);
+  /* 7.2: 입력 칸 포커스는 링 대신 칸 테두리(brand 2px)로 표현한다 — 아래 .control[data-focus-within] */
+  outline: none;
+}
+
+/* base.css의 :focus-visible 외곽선은 컴포넌트 CSS보다 나중에 불러와 같은 우선순위면 이긴다 → 우선순위를 높여 끈다 */
+.input:focus-visible {
+  outline: none;
+}
+
+.input::placeholder {
+  color: var(--color-text-secondary);
+  opacity: 1;
+}
+
+/* hover는 마우스가 있는 기기(웹)에서만 (7장 공통 상태). 에러 칸은 빼서 danger 2px를 유지한다 */
+@media (hover: hover) {
+  .field:not([data-readonly])
+    .control[data-hovered]:not([data-focus-within], [data-disabled], [data-invalid]) {
+    border-color: var(--color-border-strong);
+  }
+}
+
+/* read-only: neutral-100 배경, 글자는 본문색(복사 가능). 기본·hover 테두리만 없애고 focus·error 테두리는 그대로 (결정안 3.3) */
+/* 배경은 read-only 규칙이 disabled보다 구체적 — 두 토큰(color-bg-subtle·color-disabled-bg)이 같은 값일 때만 맞음 */
+.field[data-readonly] .control {
+  background: var(--color-bg-subtle);
+}
+
+.field[data-readonly] .control:not([data-focus-within], [data-invalid], [data-disabled]) {
+  border-color: transparent;
+}
+
+.control[data-focus-within] {
+  border-color: var(--color-border-focus);
+  box-shadow: inset 0 0 0 1px var(--color-border-focus);
+}
+
+/* 에러: danger 2px — 포커스·hover 중에도 유지 (프로토타입 00-foundation is-error). 포커스 규칙보다 뒤에 둔다 */
+.control[data-invalid] {
+  border-color: var(--color-field-error);
+  box-shadow: inset 0 0 0 1px var(--color-field-error);
+}
+
+.control[data-disabled] {
+  border-color: var(--color-disabled-border);
+  box-shadow: none;
+  background: var(--color-disabled-bg);
+  color: var(--color-text-disabled);
+  cursor: not-allowed;
+}
+
+.control[data-disabled] .input {
+  cursor: not-allowed;
+}
+
+/* 고대비 모드는 그림자를 지우므로 포커스를 외곽선으로 보인다 */
+@media (forced-colors: active) {
+  .control[data-focus-within] {
+    outline: var(--focus-ring-width) solid Highlight;
+  }
+}
+
+/* 칸 아래 도움말·에러·Caps Lock 안내 (웹 13/18 · 모바일 14/20 — field-message-*) */
+.message {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  font-size: var(--field-message-size);
+  line-height: var(--field-message-line);
+  font-weight: var(--font-weight-regular);
+  color: var(--color-text-secondary);
+}
+
+/* 도움말·에러 다음에 오는 둘째 문구(Caps Lock 안내 — 라이브 영역 안)는 첫 문구에서 4 */
+.message + .messageSlot > .message {
+  margin-top: var(--space-2);
+}
+
+.error {
+  color: var(--color-field-error);
+}
+
+/* 아이콘 16 (7.18), 문구 첫 줄 행간 안에서 가운데 */
+.messageIcon {
+  flex: none;
+  width: 1rem;
+  height: 1rem;
+  margin-top: calc((var(--field-message-line) - 1rem) / 2);
+}
