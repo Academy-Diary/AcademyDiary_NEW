@@ -59,17 +59,21 @@ svg.i16{width:16px;height:16px}svg.i24{width:24px;height:24px}svg.i32{width:32px
 .spin.lg{width:32px;height:32px;border-width:3px}
 @keyframes rot{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:2s}}
-.field{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
-.field label{font-size:14px;font-weight:600;color:var(--neutral-800)}
+.field{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.field label{font-size:14px;font-weight:600;color:var(--neutral-900)}
 .inp{position:relative}
 .inp input{width:100%;height:40px;border:1px solid var(--neutral-500);border-radius:8px;padding:0 12px;font-size:15px;color:var(--neutral-900);background:#fff}
 .inp input:hover{border-color:var(--neutral-700)}
 .inp input:focus{outline:none;border:2px solid var(--brand-600);padding:0 11px}
-.inp input[readonly]{background:var(--neutral-100);border-color:var(--neutral-200)}
+.inp input[readonly]{background:var(--neutral-100);border-color:transparent}
 .inp.err input{border:2px solid var(--danger-600);padding:0 11px}
-.inp .show{position:absolute;right:4px;top:4px;height:32px;padding:0 10px;border:0;background:transparent;color:var(--brand-600);font-size:13px;font-weight:600;border-radius:6px;cursor:pointer}
+/* 테두리 우선순위 disabled > error > focus > hover > 기본 — read-only는 배경·기본 테두리만 (design-system 7.2, 2026-12-10 U1 QA) */
+.inp input[readonly]:focus{border-color:var(--brand-600)}.inp.err input[readonly]{border-color:var(--danger-600)}
+.inp .show{position:absolute;right:4px;top:4px;height:32px;display:grid;place-items:center;padding:0 8px;border:0;background:transparent;color:var(--brand-600);font-size:14px;font-weight:600;border-radius:6px;cursor:pointer}
+.inp .show span{grid-area:1/1}.inp .show span+span,.inp .show.on span:first-child{visibility:hidden}.inp .show.on span+span{visibility:visible}
+.srst{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .inp.pw input{padding-right:64px}
-.ferr{display:flex;gap:6px;align-items:flex-start;color:var(--danger-600);font-size:13px;line-height:18px}
+.ferr{display:flex;gap:4px;align-items:flex-start;color:var(--danger-600);font-size:13px;line-height:18px}
 .fhelp{color:var(--neutral-600);font-size:13px;line-height:18px}
 .fwarn{display:flex;gap:6px;align-items:center;color:var(--warning-700);font-size:13px;line-height:18px}
 .banner{display:flex;gap:10px;align-items:flex-start;border-radius:12px;padding:12px 14px;font-size:14px;line-height:20px;margin-bottom:16px}
@@ -144,7 +148,7 @@ svg.i16{width:16px;height:16px}svg.i24{width:24px;height:24px}svg.i32{width:32px
 .ddmsg{color:var(--danger-600);font-size:13px;line-height:18px;padding:6px 10px}
 .dim{position:absolute;inset:0;background:rgba(22,26,33,.48);z-index:800;display:none}
 .dim.on{display:block}
-.modal{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;border-radius:16px;box-shadow:var(--shadow-xl);z-index:850;width:400px;display:none}
+.modal{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#fff;border-radius:12px;box-shadow:var(--shadow-xl);z-index:850;width:400px;display:none}
 .modal.on{display:block}
 .modal .mh{display:flex;align-items:center;justify-content:space-between;padding:20px 16px 8px 24px}
 .modal .mh h2{font-size:20px;line-height:28px;font-weight:700}
@@ -207,9 +211,13 @@ let view='login', ls='base';
 
 function brand(){return `<div class="brand"><div class="sym">${IC.book}</div>아카데미 다이어리</div>`}
 function pwInput(id,label,extra='',err=''){
-  return `<div class="field"><label for="${id}">${label}</label><div class="inp pw ${err?'err':''}"><input id="${id}" type="password" ${extra}><button type="button" class="show" aria-pressed="false" aria-label="비밀번호 보기" onclick="togglePw(this)">보기</button></div>${err}</div>`;
+  return `<div class="field"><label for="${id}">${label}</label><div class="inp pw ${err?'err':''}"><input id="${id}" type="password" ${extra}><span class="srst" aria-live="polite"></span><button type="button" class="show" aria-controls="${id}" aria-label="${label} 보기" data-l="${label}" onclick="togglePw(this)"><span aria-hidden="true">보기</span><span aria-hidden="true">숨기기</span></button></div>${err}</div>`;
 }
-function togglePw(b){const i=b.previousElementSibling;const on=i.type==='password';i.type=on?'text':'password';b.textContent=on?'숨기기':'보기';b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'비밀번호 숨기기':'비밀번호 보기')}
+// 이름이 글자와 함께 바뀜, aria-pressed 없음, 누른 직후 polite 알림 (design-system 7.2, 01-auth 11장 — 2026-12-10)
+function togglePw(b){const w=b.parentElement,i=w.querySelector('input'),s=w.querySelector('.srst');const on=i.type==='password';i.type=on?'text':'password';b.classList.toggle('on',on);b.setAttribute('aria-label',b.dataset.l+(on?' 숨기기':' 보기'));s.textContent=on?'비밀번호가 보여요':'비밀번호가 숨겨졌어요'}
+// 제출할 때·뒤로가기 복원 때 숨김으로 되돌림 — 알림은 읽지 않고 비움 (design-system 7.2, 2026-12-10 U1 QA)
+function hidePws(root){root.querySelectorAll('.inp.pw').forEach(w=>{const i=w.querySelector('input'),b=w.querySelector('.show'),s=w.querySelector('.srst');i.type='password';b.classList.remove('on');b.setAttribute('aria-label',b.dataset.l+' 보기');s.textContent=''})}
+window.addEventListener('pageshow',e=>{if(e.persisted)hidePws(document)});
 function rid(){return `<div class="rid">요청 ID 0193a6f2<button type="button" aria-label="요청 ID 복사" onclick="copyRid(this)">${IC.copy} 복사</button></div>`}
 function copyRid(b){b.innerHTML=IC.check+' 복사됨';setTimeout(()=>b.innerHTML=IC.copy+' 복사',2000)}
 
@@ -231,7 +239,7 @@ function loginScreen(){
     ${ls==='expired'?`<div class="banner info" role="status">${IC.info}<div class="bt">로그인이 만료됐어요. 다시 로그인해 주세요.</div></div>`:''}
     <h1>로그인</h1><p class="lead">원장·강사 계정으로 로그인해 주세요.</p>
     ${B?`<div class="banner ${B[0]}" role="alert" tabindex="-1">${IC.alert}<div class="bt">${B[1]}</div></div>`:''}
-    <form onsubmit="return false" novalidate>
+    <form onsubmit="hidePws(this);return false" novalidate>
       <div class="field"><label for="lid">아이디</label><div class="inp ${idErr?'err':''}"><input id="lid" autocomplete="username" autocapitalize="none" spellcheck="false" enterkeyhint="next" value="${idv}" ${ro} ${idErr?'aria-invalid="true" aria-describedby="e1"':''}></div>${idErr}</div>
       ${pwInput('lpw','비밀번호',`autocomplete="current-password" enterkeyhint="go" value="${pwv}" ${ro}`,pwErr)}
       ${caps}
