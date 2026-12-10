@@ -149,6 +149,14 @@
     - **안 함(PM 결정)**: QA Y-1·Gemini M2·Y-5 → 1-1 W3·M3(공용 코드로), Y-2·Z-2 → 사용자 확인 대기(Primary 유지), Y-3·Z-1 → C2 designer, I-8 → M3, I-3 → C2·C3, 사용 중 네트워크 오류 콘텐츠 L-S7(agy Claude L-2) → 미해결 유지
     - **W1에서 웹도 반영**: 오프라인 배너 타이머, `refresh-recovery` 요청 순서 검사, `/login` errorComponent (1-1 계획 10장 기록)
 
+- **1-1 U1 ui 폼·대화상자 (2026-12-10, worktree `feat-ui-form-dialog`, 미커밋)** 1,000줄을 넘어 PR 둘로: U1a TextField·PasswordField(입력 토큰 포함) / U1b Dialog(대화상자 토큰 포함). ui 테스트 128(U1a만 118). designer 결정안 `docs/designer/changes/2026-12-10-u1-field-dialog-values.md` 사용자 승인(2026-12-10) 반영
+  - `TextField`: RAC TextField + `Group`(테두리는 칸 틀 — 2px = 1px 테두리 + 안쪽 1px 그림자), `validationBehavior="aria"`, `errorMessage`가 도움말 자리를 대신, `ref`는 input. 간격 라벨→칸 8·칸→문구 8·문구끼리 4(`.messageSlot`), 토큰 `input-padding-x` 12/16·`field-message-size/line` 13·18/14·20
+  - `PasswordField`: 일반 RAC Button(`aria-pressed` 없음), 이름 `${label} 보기/숨기기`, 칸 바로 뒤 숨은 polite 영역 "비밀번호가 보여요/숨겨졌어요"(처음 비어 있음), 대문자·자동 고침 끔, `capsLockHint`(웹만, `data-slot="caps-lock-hint"`)
+  - `Dialog` = 7.10 확인 대화상자(X 없음, `actions` 필수, `alertdialog`), 토큰 `dialog-*`(모바일 폭 440), 본문이 넘칠 때만 `tabIndex=0`(ResizeObserver로 본문·내용 크기 감시). 닫기 막기 옵션은 M4
+  - 리뷰(QA 🔴0 🟠1 🟡1, agy·PM 지적 없음) 반영: O-1 에러 칸 hover 때 바깥 1px가 neutral-700 → hover 규칙에서 `[data-invalid]` 제외. Y-1 `styles.test.ts`에 결정안 토큰 값·에러 2px·hover 제외·보기 버튼 터치 영역·대화상자 최대 높이 검사 + Caps Lock keydown만 오는 경우 테스트 → 변이 27개 모두 잡힘. S-4 주석 "바깥 inert(대체: aria-hidden)"
+  - QA 설계 이슈 결정안(`docs/designer/changes/2026-12-10-u1-qa-design-issues.md`, 사용자 승인 2026-12-10) 반영: S-1 Dialog·Drawer `isDismissable` 끔 → 딤은 `utils/useDimDismiss.ts`(누른 곳·뗀 곳 모두 딤일 때만, 닫기는 click에서), Dialog 숨은 버튼 없음, Drawer는 숨은 버튼 "{이름} 닫기"(tabIndex −1) — RAC `DismissButton`은 `aria-label`을 받지만 RAC가 다시 내보내지 않아(`react-aria` 직접 의존성 필요) 같은 모양의 버튼을 직접 둠(U1b). S-2 PasswordField가 문서 캡처 단계 `submit`에서 제출된 폼이 칸의 `input.form`(ref로 읽음)일 때·`pageshow` persisted에서 `flushSync`로 숨김 + 알림 비움 — 화면의 React onSubmit(Capture 포함)보다 먼저(U1a, QA I-10 반영). S-3 읽기 전용은 배경만, 투명 테두리는 focus·error·disabled가 아닐 때만, disabled는 그림자도 지움(U1a). 변이 20개 모두 잡힘
+  - 알게 된 것: 앱이 base.css를 컴포넌트 CSS보다 나중에 불러와 같은 우선순위 `outline: none`이 `:focus-visible`에 진다 → `.input:focus-visible`·`.dialog:focus-visible`로 해결. 기존 Drawer·Popover·Menu·Sheet 6곳도 같은 패턴(미수정, PM 보고). user-event는 CapsLock을 끈 상태를 다음 키부터 보고, 헤드리스 Chromium은 CapsLock을 못 켬(`modifierCapsLock` 합성 이벤트로 실측)
+
 ## 결정 사항 (승인됨)
 - 2026-12-02 0-5 계획 ② 승인 (plans/0-5 9.1): Q1 Vite 프록시 / **Q2 jsdom 29.1.1 + 루트 engines >=24.11 유지(사용자 결정, 추천과 다름)** / Q3 "준비 중" 자리 화면 / **Q4 web·mobile-web react·react-dom 19.3.0 정확 고정(catalog)** — 19.3.0 취약점 0건, 19.3.1은 react-server-dom RCE(GHSA-xqc2-xf4c-x3h3) 패치라 SPA 무관, Dependabot 19.3.1 알림은 이 근거로 무시, react-dom 보안 패치가 Expo보다 먼저 나오면 웹 분리 재검토·PM 보고 / Q5 packages/app-core / Q6 셸 포함(출처 검사·callShell 타임아웃) / Q7 개발 MSW / Q8 tokens 분리 안 함 / Q9 user-scalable=no 제거 / catalog는 backend B1이 먼저 만들고 frontend는 항목만 추가
 - 2026-12-01 사용자 결정 → `docs/frontend/decisions/frontend-stack.md` **승인됨 (2026-12-01)**, 10장 결정 기록
@@ -162,6 +170,8 @@
 ## 미해결 질문
 - (C1-2, 2026-12-03) `/status` 자리 문구("학원 상태 안내 … Phase 0-5") 임시 사용 — PM 답(2026-12-09): C1-4에서 교체하므로 그대로 둠. C1-3은 `c12-moved/`(작업 폴더 밖이라 읽지 않음) 대신 `backup/c1-full`·웹 코드 기준으로 다시 씀
 - (C1-3, 2026-12-04) 탭 경로 안 오류의 L-S3a·L-S7은 콘텐츠 영역에 그림(00-layout 4장 "상단 바와 탭 바 사이"). 탭 경로에 아직 loader가 없어 앱 흐름으로는 서버 403·404를 만들 수 없음 → 작은 라우터 테스트로 확인
+- (U1, 2026-12-10) QA 설계 이슈 S-1~S-3은 결정안 승인으로 해소·반영. 기록만: I-5 넘칠 때 포커스 받는 본문에 역할·이름 없음(tester 스크린리더 확인), I-6 보기 버튼 `2rem`·아이콘 `1rem` 리터럴(토큰 검사 허용, 7.2 문장 값), I-9 `label: string`이라 "(선택)" 표시 불가 → 1-3·1-4 가입 화면 때 API 결정
+- (U1, 2026-12-10) designer 질문 ①~⑦은 결정안 승인으로 해소. 남은 것: AU-M5 진행 중 닫기 막기(designer 추천 = 막음) → M4에서 `Dialog` 옵션 추가, 기존 오버레이 4종 `outline` 우선순위 문제 처리 시점(PM)
 - (F2b, 2026-12-03) ① 운영자인데 웹 소속이 하나도 없고 state가 NO_ACADEMY가 아닌 경우(MEMBERSHIP_INACTIVE + activeAcademy null 등) — 표 그대로 아래 판정(L-S6d). 운영자 영역으로 보낼지 designer 확인 ② APPROVED∧ACTIVE인데 selectable=false(방어) 이유 문구 — 일반 문구 "지금은 선택할 수 없는 학원이에요" ③ 웹 READY+approvalAckRequired인데 강사 역할(방어) → 지금 ack
 - (F1, 2026-12-03) 사용 중 재발급 403 뒤 동작 — fix1에서 access 유지 + 다음 요청 먼저 재발급으로 바꿈. 배너 표시·해제는 W3 때 designer·qa 확인(PM)
 - (1-1 계획, 2026-12-03) Q1~Q7 결정됨(9.2). 남은 backend 요청(backend 계획에 없음 → PM 전달): shared 스키마 PR 먼저, 개발 `AUTH_COOKIE_SECURE=false` 안내(셸 밖 LAN IP·Safari localhost), 상태별 시드 계정
@@ -206,6 +216,10 @@
 - (2026-12-02) Pretendard 3굵기 dynamic subset → 앱 CSS 180KB(gzip 64KB, @font-face 276개) + woff 폴백 파일까지 출력(브라우저는 woff2만 받음)
 
 ## 작업 로그
+- 2026-12-10: 1-1 U1 구현 → designer 결정안 승인분 반영(간격·토큰·보기 버튼 알림·모바일 폭 440·넘침 스크롤, 포커스 외곽선 우선순위 버그 수정). 전체 검증·브라우저 실측 통과, 커밋 안 함
+- 2026-12-10: U1 리뷰 수정(QA O-1·Y-1·S-4·I-2), PR을 U1a·U1b로 나눔 — U1a만 둔 임시 worktree에서 build·typecheck·lint·test 통과 확인
+- 2026-12-10: U1 QA 설계 이슈 S-1~S-3 반영(딤 직접 처리·서랍 "메뉴 닫기"·제출 때 숨김·읽기 전용 포커스 2px). 브라우저 실측(CDP 접근성 트리) 확인, U1a 단독 검증
+- 2026-12-10: QA 재검사 1 통과 뒤 Y-2 테스트 보강(focus 2px·hover/read-only `:not`·딤은 click에서·숨김 클래스)·I-10(ref로 폼, 리스너 정리 테스트)·I-12 주석. 변이 11개 모두 잡힘, I-13은 유지
 - 2026-12-10: F2c ② 되돌림(브랜치 `feat/app-core-auth-mocks-switch-bad-data`) — 보관본과 동일 확인, docs 분할 기록 갱신. ② 상태 typecheck·lint·test(순차) 통과, 커밋 안 함
 - 2026-12-10: F2c PR 분할 — Gemini Low 반영 뒤 ② 최종본 scratch 보관, 작업 폴더를 ①로 만듦. ① 단독 typecheck·lint·test(순차)·app-core build 통과, 커밋 안 함
 - 2026-12-10: F2c 리뷰 반영(QA Y-1~Y-5·I-1·I-3·I-4 일부, agy·PM L-2). 전체 검증 통과, 코드 1,331줄 → PR 2개 분할안 보고, 커밋 안 함
