@@ -112,7 +112,7 @@ table.spec th{background:var(--neutral-100);font-size:13px;color:var(--color-tex
 @keyframes spin{to{transform:rotate(360deg)}}
 
 /* ---------- 입력 ---------- */
-.field{display:flex;flex-direction:column;gap:6px;width:280px}
+.field{display:flex;flex-direction:column;gap:8px;width:280px}
 .field label,.field .label{font-size:14px;font-weight:600;line-height:20px}
 .field .opt{font-weight:400;color:var(--color-text-secondary)}
 .input{font-family:inherit;height:40px;border:1px solid var(--color-border-input);border-radius:var(--radius-md);padding:0 12px;font-size:15px;color:var(--color-text-primary);background:#fff;width:100%;display:flex;align-items:center;gap:8px}
@@ -122,6 +122,8 @@ table.spec th{background:var(--neutral-100);font-size:13px;color:var(--color-tex
 .input.is-readonly{background:var(--neutral-100);border-color:transparent}
 .input:disabled,.input.is-disabled{background:var(--neutral-100);border-color:var(--neutral-300);color:var(--neutral-400)}
 .input.is-error{border:2px solid var(--danger-600);padding:0 11px}
+/* 테두리 우선순위 disabled > error > focus > hover > 기본 — read-only는 배경·기본 테두리만 (7.2, 2026-12-10 U1 QA) */
+.input.is-readonly:focus,.input.is-readonly.is-focus{border-color:var(--brand-600)}.input.is-readonly.is-error{border-color:var(--danger-600)}
 .help{font-size:13px;line-height:18px;color:var(--color-text-secondary)}
 .err{font-size:13px;line-height:18px;color:var(--danger-600);display:flex;gap:4px;align-items:flex-start}
 .input-wrap{position:relative}
@@ -234,7 +236,7 @@ table.dt .chev{color:var(--neutral-500);width:32px}
 .modal.sm{width:400px}
 .modal .mh{display:flex;align-items:center;justify-content:space-between;padding:20px 24px 8px}
 .modal .mh h4{font-size:20px;line-height:28px;font-weight:700}
-.modal .mb{padding:8px 24px 20px;color:var(--neutral-700)}
+.modal .mb{padding:8px 24px 20px;color:var(--neutral-900)}
 .modal .mf{display:flex;justify-content:flex-end;gap:8px;padding:16px 24px;border-top:1px solid var(--color-border-default)}
 .modal.sm .mf{border-top:0;padding-top:4px}
 .xbtn{width:40px;height:40px;border:0;background:transparent;border-radius:8px;display:grid;place-items:center;color:var(--neutral-600);cursor:pointer}
@@ -694,12 +696,13 @@ table.dt .chev{color:var(--neutral-500);width:32px}
     </div>
     <div class="row" style="align-items:flex-start;gap:24px;margin-top:20px">
       <div class="field"><span class="label">학원 키</span><div class="input is-readonly num">DAON-7K2Q</div><span class="dmemo-tag">read-only (복사 가능)</span></div>
+      <div class="field"><span class="label">학원 키</span><div class="input is-readonly is-focus num">DAON-7K2Q</div><span class="dmemo-tag">read-only + 포커스 (brand 2px)</span></div>
       <div class="field"><label for="a2">학교 <span class="opt">(선택)</span></label><input id="a2" class="input" disabled placeholder="예: 다온중학교"><span class="dmemo-tag">disabled</span></div>
       <div class="field"><label for="a3">생년월일</label><input id="a3" class="input is-error num" value="2012315" aria-invalid="true" aria-describedby="e3"><span class="err" id="e3"><svg class="i i16"><use href="#i-alert"/></svg>생년월일 8자리를 입력해 주세요 (예: 20120315)</span></div>
       <div class="field"><label for="a4">아이디</label><input id="a4" class="input is-error" value="haneul01" aria-invalid="true"><span class="err"><svg class="i i16"><use href="#i-alert"/></svg>이미 사용 중인 아이디예요. 다른 아이디를 입력해 주세요</span></div>
     </div>
     <div class="row" style="align-items:flex-start;gap:24px;margin-top:20px">
-      <div class="field"><label for="a5">비밀번호</label><div class="input-wrap"><input id="a5" class="input" type="password" value="abcd1234"><button class="suffix-btn" type="button">보기</button></div><span class="help">8자 이상, 영문과 숫자를 섞어 주세요</span></div>
+      <div class="field"><label for="a5">비밀번호</label><div class="input-wrap"><input id="a5" class="input" type="password" value="abcd1234"><button class="suffix-btn" type="button" aria-controls="a5" aria-label="비밀번호 보기">보기</button></div><span class="help">8자 이상, 영문과 숫자를 섞어 주세요</span></div>
       <div class="field"><label for="a6">수강료</label><div class="input-wrap"><input id="a6" class="input num" value="180,000" style="text-align:right;padding-right:36px"><span class="suffix">원</span></div><span class="dmemo-tag">금액: 오른쪽 정렬, 단위 고정</span></div>
       <div class="field"><label for="a7" style="position:absolute;left:-9999px">구성원 검색</label><div class="input"><svg class="i" style="color:var(--neutral-600)"><use href="#i-search"/></svg><input id="a7" placeholder="이름으로 검색" style="border:0;outline:0;font:inherit;flex:1;min-width:0"><svg class="i i16" style="color:var(--neutral-500)"><use href="#i-x"/></svg></div><span class="dmemo-tag">검색</span></div>
       <div class="field"><label for="a8">공지 내용</label><textarea id="a8" class="input">이번 주 토요일은 보강 수업이 있어요.</textarea><span class="help" style="text-align:right">22/2000</span></div>
@@ -936,7 +939,7 @@ table.dt .chev{color:var(--neutral-500);width:32px}
         <div style="position:absolute;inset:0;background:var(--color-bg-overlay)"></div>
         <div class="cdialog" role="alertdialog" aria-labelledby="m4">
           <h4 id="m4" style="font-size:19px;line-height:26px;font-weight:700">로그아웃할까요?</h4>
-          <p style="margin-top:8px;color:var(--neutral-700);font-size:16px">다시 이용하려면 아이디와 비밀번호를 입력해야 해요.</p>
+          <p style="margin-top:8px;color:var(--neutral-900);font-size:16px">다시 이용하려면 아이디와 비밀번호를 입력해야 해요.</p>
           <div style="display:flex;gap:8px;margin-top:20px"><button class="btn btn-secondary btn-m" style="flex:1">취소</button><button class="btn btn-primary btn-m" style="flex:2">로그아웃</button></div>
         </div>
       </div>
