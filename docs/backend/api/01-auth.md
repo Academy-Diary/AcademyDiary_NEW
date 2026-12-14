@@ -1,6 +1,6 @@
 # 01. 인증 API 명세 (Phase 1-1)
 
-> 문서 상태: 승인됨 (2026-12-03, 개정 승인 2026-12-10 — 4.2 `@AllowAcademyStates`) · 담당: backend · 작성: 2026-12-03 (designer 화면 명세와 맞추기 1·2회차 반영, 사용자 결정 2026-12-03 반영 — 13.1·15장)
+> 문서 상태: 승인됨 (2026-12-03, 개정 승인 2026-12-10 — 4.2 `@AllowAcademyStates`, 개정 2026-12-14 — 4.1·4.2 내부 필드 이름·3.1 ☑️Q4 오류 응답 쿠키(PM 결정, 15장 — API 계약 영향 없음)) · 담당: backend · 작성: 2026-12-03 (designer 화면 명세와 맞추기 1·2회차 반영, 사용자 결정 2026-12-03 반영 — 13.1·15장)
 > 기준: `CLAUDE.md`, `docs/pm/requirements.md`(승인됨), `docs/pm/roadmap.md`(1-1 행), `docs/dba/erd.md`(v1.1), `docs/dba/changes/2026-12-01-phase1-initial-schema.md`(승인됨 — 3.1·3.4·3.7·3.8·10.3·12.1), `docs/backend/api/00-common.md`(승인됨 — 5장·7장·8장·14장·16장·18.1), `docs/designer/design-system.md`(승인됨), `docs/designer/screens/00-layout.md`(승인됨 — 2.3·2.5·3.3·4장)
 > 함께 보는 문서: `docs/designer/screens/01-auth.md`(초안 — 화면, 같은 단계에서 작성), `docs/backend/decisions/auth.md`(초안 — 라이브러리 비교, 추천: `jose` 직접 구현 + Node 내장 argon2id)
 > 표기: ✅ 이 문서의 규칙(승인 대상) · ☑️ 사용자 결정됨(13.1) · ❓ 사용자 결정 필요(13장 Q번호, 추천 포함) · 🔁 00-common 변경 제안(12장) · 🤝 상대 역할 확인 필요(11장)
@@ -188,6 +188,7 @@
 }
 ```
 - ☑️Q4: COOKIE일 때 두 필드는 **`null`**. 응답 스키마를 `refreshTransport` 판별 유니온(`COOKIE` → `z.null()`, `BODY` → 문자열)으로 정의해, 실수로 COOKIE 응답에 토큰을 넣으면 **직렬화 단계에서 500** — 본문에 실리지 않는다.
+  - 응답 스키마 검증에 실패한 500에는 `Set-Cookie`도 없다(쿠키는 검증을 통과한 뒤에만 붙인다).
 
 **에러**
 | 상태 | code | 언제 |
@@ -629,6 +630,7 @@ B4의 `src/config/app-config.ts`(Zod로 env 1회 파싱, 실패 시 기동 중�
 | 2026-12-10 | 사용자 결정(A5 리뷰, QA S-1): 4.2 `@AllowAcademyStates` — 지정한 state의 조건만 면제하고 다시 판정(뒤 순서 막힘·역할 확인 유지), 지정 가능 6종, `@AcademyRoles`와 함께만 |
 | 2026-12-03 | 사용자 결정 S-1(A1 리뷰): 3.1 로그인 길이 초과 문구("아이디는 30자 이하로 입력해 주세요" / "비밀번호는 128자 이하로 입력해 주세요") 지정, 프론트 입력 칸 `maxLength` 30/128 |
 | 2026-12-14 | 내부 컨텍스트 필드 이름 academyId → tokenAcademyId (QA A5 Y-4, API 계약 영향 없음) — 4.1·4.2 |
+| 2026-12-14 | 3.1 ☑️Q4 응답 스키마 검증에 실패한 500에는 `Set-Cookie`도 없음 (QA A6a Y-2, 정상 흐름 계약 영향 없음) |
 
 ---
 

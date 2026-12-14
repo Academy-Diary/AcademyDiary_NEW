@@ -10,6 +10,9 @@
 import { Inject, Module, type OnModuleInit } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 
+import { AuthController } from './auth.controller.js';
+import { AuthService } from './auth.service.js';
+import { RefreshCookie } from './cookies.js';
 import { AcademyGuard } from './guards/academy.guard.js';
 import { AdminGuard } from './guards/admin.guard.js';
 import { AuthGuard } from './guards/auth.guard.js';
@@ -19,9 +22,12 @@ import { SessionService } from './session/session.service.js';
 import { AccessTokenService } from './tokens/access-token.service.js';
 
 @Module({
+  controllers: [AuthController],
   providers: [
     AccessTokenService,
     SessionService,
+    AuthService,
+    RefreshCookie,
     { provide: PasswordHasher, useFactory: () => new PasswordHasher() },
     { provide: LoginFailureLimiter, useFactory: (): LoginFailureLimiter => new MemoryLoginFailureLimiter() },
     { provide: APP_GUARD, useClass: AuthGuard },
