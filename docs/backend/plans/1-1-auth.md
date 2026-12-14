@@ -37,7 +37,7 @@
 |---|---|---|
 | DB 스키마 | `apps/api/src/db/schema/index.ts` | 테이블 없음 → D1이 A4보다 먼저 |
 | AppConfig | `apps/api/src/config/app-config.ts` 29행 | DI 등록은 "1-1에서 첫 소비자가 생길 때"(0-5 계획 편차 ④) → A2 |
-| throttler | `apps/api/src/common/throttling/app-throttler.ts`, 00-common 14장 | 수치 없는 `default` + 경로별 `@Throttle` 필수(B4) → A6·A7은 이 방식(01-auth 6.2의 "이름 2개"는 이 방식으로 읽음 — 01-auth 12장 주석) |
+| throttler | `apps/api/src/common/throttling/app-throttler.ts`, 00-common 14장 | 수치 없는 `default` + 경로별 `@Throttle` 필수(B4) → A6·A7은 이 방식(01-auth 본문 표기도 이 방식 — 2026-12-14, QA A6b D-1) |
 | e2e | `apps/api/vitest.config.e2e.ts` | `globalSetup`이 마이그레이션 적용, `fileParallelism: false` → 인증 e2e는 파일 단위 직렬. 테이블 초기화 방식은 ❓Q3 |
 | turbo | `turbo.json` | `test:e2e` 작업 없음 → B5 |
 | shared | `packages/shared/src/api/common/session.ts` | `SessionState` 8개만, `SessionResponse` 없음 → A1 |
@@ -134,7 +134,10 @@
 | | 2. 쿠키 | `auth/cookies.ts`(`RefreshCookie` — Nest 내장 `setCookie`·`clearCookie`, 읽기는 `@Cookies`) + spec | 97 |
 | | 3. 로그인 | `auth/auth.repository.ts`·`auth.service.ts`(3.1 ③~⑩)·`auth.controller.ts`(`POST /auth/login`, `Set-Cookie`는 응답 스키마 검증 뒤 — A6a Y-2) + spec, `auth.module.ts` 등록, 01-auth 3.1 ☑️Q4 | 712 |
 | A6a-2 | 4. 로그인 e2e | `test/auth-login.e2e-spec.ts`(5장 login 행 + 공통 행 + A6a Y-1 실제 DB 2건), `test/support/auth-fixtures.ts`(`passwordHash`), 이 계획 문서, backend memory | 473 |
-| A6b | (A6b 지시 때 확정) | `GET /auth/session`, `POST /auth/logout`(본문 → 쿠키 → 만료 허용 Bearer), B5 Q3 `@SerializeOptions` 검사 확장(health는 응답 schema), 01-auth throttler 이름 표기 정리(A6a D-1), `test/auth-session-logout.e2e-spec.ts` | ~510 (추정) |
+| A6b | 1. 응답 스키마 검사(B5 Q3) | `test/support/route-metadata.ts`(`findRoutesWithoutResponseSchema` — 운영 `AppModule` 컨트롤러만, `@HttpCode(204)` 자동 제외, 허용 목록 없음) + spec 대조군, `app.controller.ts`(health 응답 스키마) + spec | 101 |
+| | 2. 세션·로그아웃 | `auth.service.ts`(`session` — 토큰 `aid` 기준, `logout` — ① 본문 → ② 쿠키 → ③ 만료 허용 Bearer, 처음 찾은 세션 1개), `auth.controller.ts`(`GET auth/session` AuthGuard만, `POST auth/logout` `@Public`·204·쿠키 먼저 삭제) + spec. 리뷰 반영: 세션 조회 탈퇴 사용자 401(Gemini #1) | 345 |
+| | 3. e2e | `test/auth-session-logout.e2e-spec.ts`(5장 session·logout 행, `refreshToken: ''`, 본문 없는 요청, CSRF, 5xx에도 쿠키 삭제, 로그 전체 검사, 응답 키 정확 비교. 리뷰 반영: 위조 서명 Bearer·폐기된 본문 토큰에서 멈춤(Gemini #2), DB 오류형 5xx) + `test/auth-login.e2e-spec.ts`(로그 검사에 refresh 해시 — QA A6b I-1) | 381 |
+| | 4. 문서 | 01-auth throttler 표기 정리(QA A6a D-1, PM Q2)·3.5 쿠키 삭제 범위·에러 줄(QA A6b D-2)·15장 이력, 이 계획 문서(1장 낡은 문구 — D-1), backend memory | 45 |
 
 ### 3.8 A7 `feat/1-1-a7-refresh-switch` (~950, A6 필요)
 | 커밋 | 파일 | 줄 |
@@ -224,3 +227,4 @@
 | 2026-12-03 | 초안 |
 | 2026-12-03 | ② 계획 승인 반영: 8.1 결정 기록, 8.2 frontend 요청 반영 위치 |
 | 2026-12-14 | 3.7 A6 나누기 기록: A6a-1(커밋 1~3) / A6a-2(커밋 4, 로그인 e2e) / A6b (PM 결정 2026-12-14, QA A6a D-3) |
+| 2026-12-14 | 3.7 A6b 커밋 구성·실측 줄 수 (B5 Q3 응답 스키마 검사, 세션·로그아웃, e2e, 문서), 1장 throttler 행의 낡은 문구 정리(QA A6b D-1) |
