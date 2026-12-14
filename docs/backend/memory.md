@@ -29,9 +29,14 @@
 - A3 사실: jose 6.2.19 검증 순서 = 서명 → typ 헤더 → requiredClaims → iss·sub·aud → nbf → exp(`exp <= now - tolerance`면 만료) → maxTokenAge. `JWTExpired.payload`는 서명·iss·aud 통과한 값. `@nestjs/throttler`의 `normalizeIp`는 Node ESM named import 가능
 - A2 사실: Node 24 `crypto.argon2`는 namespace로 접근(이름 import는 없는 빌드에서 링크 오류), 빈 message 허용, memory 최소 8·p. proxy-addr은 `/0`·틀린 주소를 **값이 든 메시지**로 던짐 → AppConfig가 먼저 거부. `@Ip()`는 Express `req.ip`(trust proxy 반영). Nest 12 `HttpServer.getInstance()`는 타입 인자 없음
 - **1-1 A4 세션 상태 계산 구현(미커밋, 브랜치 `feat/api-session-state`, main 035306b — D1·A3 병합 상태)**: `auth/session/session-state.ts`(순수 함수: `computeSessionState` 2.4 — 가드 공유, `selectDefaultAcademyId` 2.5, `isListed/isSelectable/canKeepOnRefresh` 2.6, `toActiveAcademy`·`toSessionMemberships` 3.4), `membership.repository.ts`(`findMembershipsByUser`·`findMembershipByAcademy`·`findSessionUser`), `session-state.seed.spec.ts`(D2 시드 대조), `session.service.ts`(`buildSession`·`resolveDefaultAcademyId`, `executor`로 tx 가능, 모듈 등록은 A5), `test/support/auth-fixtures.ts`(`truncateTestTables` + 행 생성), `test/session-state.e2e-spec.ts`. 리뷰 반영 후 단위 api 626, e2e 74(5파일) 통과. PM 결정: `findSessionUser` 유지(A5와 합칠지는 A5에서), 2.5 1단계 명세 그대로, 리뷰 후 1,000줄 넘으면 A4a(계산·조회)/A4b(조립·e2e) 분할
+- **1-1 A6a 로그인 구현(미커밋, 2026-12-14, 브랜치 `feat/api-login-session-logout`, main c030345)**: 커밋 4개로 나눔 — ① 이월 기반(`AuthContext.tokenAcademyId` 개명·`AuthModule` `useFactory` 해시·카운터 + `onModuleInit` warmUp·`SessionService.resolveLoginSession`(소속 1회 조회, tx 가능)·01-auth 4.1/00-common 8장) ② 쿠키(`auth/cookies.ts` `RefreshCookie` — Nest `httpAdapter.setCookie/clearCookie`) ③ 로그인(`auth.repository.ts`·`auth.service.ts`(3.1 ③~⑩, `LoginRateLimitedException`)·`auth.controller.ts`(`POST auth/login`, Retry-After)) ④ e2e(`test/auth-login.e2e-spec.ts` 19개, 픽스처 `passwordHash`). 단위 api 675, e2e 104(7파일), 커밋별 단독 빌드 통과. 보고서 `/private/tmp/claude-501/s/305233042753/scratchpad/a6a-report.md`. **리뷰 반영(2026-12-14, QA·Gemini·PM)**: Y-2 Set-Cookie는 응답 스키마 검증 뒤, Y-1 실제 DB 2건, I-1 단위, 공백 비밀번호 e2e, 01-auth 4.2·3.1 ☑️Q4, 계획 3.7 나누기 기록 → PR A6a-1(커밋 1~3) / A6a-2(커밋 4). 보고서 `a6a-fix-report.md`. 다음: A6b(세션·로그아웃 + B5 Q3) — PM 지시 대기
+- **1-1 A6 착수 전 중단 (2026-12-14, 브랜치 `feat/api-login-session-logout`, main c030345)**: 이월 포함 ~1,450줄 추정 → 코드 변경 없이 나누기안 보고(A6a 쿠키+로그인+이월 기반 ~950 / A6b 세션·로그아웃+B5 Q3 ~510). 추천: Y-4 = `AuthContext.academyId` → `tokenAcademyId` 개명, B5 Q3 = `@SerializeOptions` 검사 확장(운영 컨트롤러만, `@HttpCode(204)` 자동 제외, `health` 허용 목록). PM 결정 대기. 보고서 `/private/tmp/claude-501/s/305233042753/scratchpad/a6-report.md`
 - **1-1 A5 가드 구현(미커밋, 브랜치 `feat/api-auth-guards`, A4b PR #34 위)**: `auth/auth-context.ts`(Symbol 키, `AuthContext`·`AcademyAuthContext`), `auth/decorators/*`(`@Public`·`@CurrentAuth`·`@AcademyRoles`(역할 1개 이상)·`@AllowAcademyStates`(허용 가능 6종)·`@AdminOnly`), `auth/guards/{auth,academy,admin}.guard.ts`(세 가드 모두 `APP_GUARD`, 등록 순서대로 실행 — 학원·운영자 가드는 메타데이터 있을 때만, `ROLE_INCLUDES`·`STATE_ERROR_CODES`·`resolveGuardState`), `auth/session/auth-session.repository.ts`(`findAuthSession`), `AuthModule`(AccessTokenService·SessionService 등록·export), `/health`·`TestController` `@Public`, e2e `GuardTestController`·`createSession`. 리뷰 반영(QA Y-1~Y-3) 후 **A5a(데코레이터·가드·단위, 전역 등록 없음) / A5b(전역 등록·`@Public`·e2e·메타데이터 검사 `findAuthDecoratorMisuse`·docs)로 분할**(PM 2026-12-10)
 
 ## 결정 사항 (승인됨)
+- (PM 2026-12-14, A6a 리뷰) Q1 = A안: PR A6a-1(커밋 1~3) / A6a-2(커밋 4, e2e), 그 위에 A6b — 각 PR 1,000줄 미만(넘치면 테스트를 A6a-2로). Q2 throttler 이름 표기 정리는 A6b. Q3 01-auth 4.2에 확인된 `academyId` 추가(커밋 1). Q4 `password_hash` 콜레이션은 기록만(PM이 다음 DBA 작업 때 문의)
+- (PM 2026-12-14, QA A6a Y-2) **refresh 쿠키는 응답 스키마 검증을 통과한 뒤에만 붙인다** — 컨트롤러가 `assertResponseSchema(schema, 응답)`(auth.controller.ts, Nest 직렬화 실패와 같은 `Serialization failed:` 오류 → 500) 뒤 `RefreshCookie.set`. 전역 필터는 건드리지 않는다(로그아웃의 쿠키 삭제와 충돌 방지). 01-auth 3.1 ☑️Q4 "응답 스키마 검증에 실패한 500에는 Set-Cookie도 없다". **A7 재발급(COOKIE)도 같은 규칙**
+- (PM 2026-12-14) A6 나누기: A6a 로그인(커밋 4개) → 같은 작업 폴더에서 A6b(세션·로그아웃 + B5 Q3) 쌓기, PR 2개. Y-4 = `AuthContext.academyId` → `tokenAcademyId`(문서 4.1·8장 표기만, API 계약 영향 없음). B5 Q3 = `@SerializeOptions` 검사 확장(A6b), health는 허용 목록 대신 응답 schema를 붙인다(예외 없이 규칙 하나)
 - (2026-12-01) 0-3 공통 API 규칙: 토큰 활성 학원+재발급에 academyId / access 15분·refresh 웹 7일·앱 60일 / 셸 secureStore+BODY / envelope 없음 / 평면 에러(code 분기) / 문구는 서버 기본+프론트 code 덮어쓰기, 필드 문구는 shared 스키마 / Zod 4 shared 공유+pnpm catalog / 응답 스키마+직렬화 인터셉터 / 오프셋+누적 목록 커서 / 요청 ID 5xx만 / throttler 도입 / 인증 라이브러리는 1-1(잠정 jose)
 - API 명세는 백엔드가 `docs/backend/api/<기능>.md`로 설계 → 승인 후 구현
 - **ORM: Drizzle 최종 확정 (2026-12-01)** — drizzle-orm 0.45.4 + drizzle-kit 0.31.11 + mysql2 3.24.6 + `@nestjs/drizzle` 0.0.2. `docs/backend/decisions/orm.md` "채택 확정"
@@ -54,6 +59,7 @@
 - 테스트 임시 테이블 접두사는 `test/setup/test-database-url.ts` 상수로 공유. information_schema LIKE는 `ESCAPE '!'` 명시(sql_mode 무관) + 정규식으로 재확인 후 DROP
 
 ## 조사에서 알게 된 사실 (2026-11-30 기준)
+- (2026-12-14 A6 사전 확인, Nest 12.6.3) `@Cookies('ad_rt')`는 cookie-parser 없이 `Cookie` 헤더를 요청당 1회 파싱(같은 이름은 첫 값) → 계획 Q4 자체 파서 불필요. `httpAdapter.setCookie`(maxAge 초·정수) / `clearCookie`(Max-Age=0 + Expires 1970). 직렬화 메타데이터 키 `class_serializer:options`(`@nestjs/common/serializer/class-serializer.constants.js`), `@HttpCode` 키 `__httpCode__`. throttler tracker = `normalizeIp(req.ip, ipv6SubnetPrefix)`
 - (2026-12-02 B4 실측) Nest 12.6.3 `useSecurityHeaders`·`enableCsrfProtection`은 한 훅을 **처음 호출한 위치**에 `app.use()`로 등록(init 전·1회만), 거부는 `next(ForbiddenException)` → 전역 필터. `useSecurityHeaders`는 express `x-powered-by`도 disable. throttler는 **모듈에 등록된 이름의 throttler에만** `@Throttle` 값을 적용(`throttlers: []`면 경고만 하고 아무것도 제한 안 함), blockDuration 기본 = ttl, `timeToBlockExpire`는 초(올림). ThrottlerModule은 @Global, ESM named import 동작. `cors` 패키지는 출처 불일치여도 Allow-Credentials·Expose-Headers는 붙임
 - (2026-12-03 1-1 실측) `@nestjs/authentication` 0.1.8: claims·refresh 매퍼로 사용자 클레임 지원, **refresh 동시 사용 = 재사용 → family 폐기(유예 없음)**, refresh ttl 1개(기본 30d)+absoluteTtl 90d, 브라우저는 서버 세션 쿠키 `__Host-sid`, JwtBearerProvider는 폐기 확인 안 함, 로그인 실패 제한 없음(throttler 몫), PasswordHasher = scrypt N=2^17 PHC 형식. 2026-09-29~11-26 10회 릴리스
 - (2026-12-03) Node 24.7+ `crypto.argon2` 내장(OpenSSL 3.2+, 로컬 24.23/OpenSSL 3.5.9). M3 실측: argon2id m=19MiB t=2 12ms / scrypt N=2^17 166ms·128MiB. jose 6.2.19 ESM 0 deps, 오류 코드 `ERR_JWT_EXPIRED`·`ERR_JWS_SIGNATURE_VERIFICATION_FAILED`, 검증 0.02ms
@@ -110,7 +116,7 @@
 - [x] 코딩 규칙 문서화(conventions.md 초안), turbo `test:e2e` 분리 — B5 (2026-12-03)
 - [ ] e2e 격리(TRUNCATE) 검토 — ① 적용 PR에서
 - [x] B5 결정(PM 2026-12-03): Q1 e2e 실행 완료 / Q2 루트 `pnpm test:e2e`가 web Playwright도 실행 — 유지 / Q4 `drizzle.config.ts` lint 포함은 B5에서 제외(DBA 동의는 D1 쪽에서)
-- [ ] (B5 Q3 보류) 메타데이터 검사를 `@SerializeOptions` 누락까지 확장 — 1-1 A6(첫 응답 있는 운영 경로) 때 제외 목록과 함께 결정
+- [ ] A6b (B5 Q3, PM 2026-12-14 승인) 메타데이터 검사를 `@SerializeOptions` 누락까지 확장 — health는 응답 schema를 붙여 예외 목록 없이
 - [ ] (B5 Q4) `drizzle.config.ts`를 api lint 범위에 추가 — D1에서 DBA 동의 받은 뒤
 - [ ] (B5 Q5) `docs/backend/conventions.md` — QA 검사 뒤 승인(PM)
 - [x] globalSetup "건너뜀" 경로 실제 실행 확인 (drizzle/ 없음 → `적용할 마이그레이션 없음`, 2026-12-01)
@@ -121,15 +127,25 @@
 
 - [x] A5: `SessionService` AuthModule 등록, 탈퇴 → AuthGuard 401(학원·운영자 경로 e2e). `findSessionUser`와 가드 조회는 합치지 않음(가드는 세션+상태·권한 열만 — `findAuthSession`)
 - [x] A5 Q1(사용자 2026-12-10): `@AllowAcademyStates` = 지정 state의 조건만 면제(뒤 순서 막힘·역할 확인 유지), 지정 가능 6종, `@AcademyRoles`와 함께만 → 01-auth 4.2·00-common 8장(상태 화면 API 목록·WEB 동의 대기 문구) 반영
-- [ ] A6 (QA A5 Y-4): `AuthContext.academyId`(토큰 값, 소속 미확인)와 `AcademyAuthContext.academyId`(확인 값) 이름이 같고 `@CurrentAuth()` 타입은 검사 안 됨 → 첫 실제 핸들러에서 `tokenAcademyId` 개명 또는 `@CurrentMember()` + 메타데이터 검사 중 결정
+- [x] A6a (QA A5 Y-4) `tokenAcademyId` 개명 반영(PM 2026-12-14): `AuthContext.academyId`(토큰 값, 소속 미확인)와 `AcademyAuthContext.academyId`(확인 값) 이름이 같고 `@CurrentAuth()` 타입은 검사 안 됨 → 첫 실제 핸들러에서 `tokenAcademyId` 개명 또는 `@CurrentMember()` + 메타데이터 검사 중 결정
+- [ ] (A6a Q4, 기록만) `user.password_hash`는 기본 콜레이션(대소문자·악센트 무시) — 재해시 조건 UPDATE는 `COLLATE utf8mb4_bin` 비교로 처리(e2e로 고정). `utf8mb4_bin` 변경 여부는 PM이 다음 DBA 작업 때 문의
+- [ ] A7: 재발급 COOKIE 응답도 `assertResponseSchema` 뒤에 `Set-Cookie`(A6a Y-2 규칙), 401 쿠키 삭제는 그대로
+- [ ] (QA A6a I-2, 기록) 같은 계정 동시 성공 로그인 6개 이상이면 예약 5개가 차서 뒤 요청이 429 + `Retry-After: 900`(먼저 성공한 요청이 곧 reset해 실제로는 바로 풀림). A3 "동시 성공 30개 초과 429"와 같은 성격
+- [ ] (QA A6a I-3, 기록) 저장 해시가 손상되면 401이 아니라 500(`PasswordHashFormatError` — 의도, 단위 테스트로 고정). DB 손상 전제
+- [ ] (QA A6a I-4, 기록) ⑦ 쿠키 세션 폐기가 ⑧ 트랜잭션보다 먼저라 ⑧이 실패하면 옛 세션만 폐기되고 500 — 01-auth 3.1 순서대로, 다시 로그인하면 됨
+- [ ] (QA A6a I-5, 선택) `auth/cookies.ts`가 `app.setup.js`에서 `API_PREFIX`를 import — 지금은 순환 없음. `app.setup`이 auth를 참조하게 되면 상수를 별도 파일로 옮긴다
+- [ ] 1-6 탈퇴 기능 (PM A6a P3): 탈퇴 사용자의 `password_hash`는 **유효한 PHC 문자열로 유지**해야 한다(비우거나 형식 밖 값이면 로그인 `verify`가 500 → "없는 아이디 401"과 구분되어 계정 존재가 드러남). 또는 로그인에서 탈퇴면 더미 검증으로 — 탈퇴 설계 때 결정
 - [ ] 1-3 (QA A5 I-2): `@AllowAcademyStates`는 **추가 허용**(READY도 통과) → 재신청 서비스가 학원 `REJECTED`인지 직접 확인해 409
 - (PM 2026-12-10, QA A5 I-1) `Bearer a b`·빈 토큰 → `AUTH_REQUIRED` 유지
-- [ ] A6 (QA A4 I-2 = PM L-1): 로그인에서 소속을 한 번만 읽어 기본 학원·세션 둘 다 계산(지금 `resolveDefaultAcademyId` + `buildSession` = 같은 쿼리 2회)
-- [ ] A6 (QA A4 I-1): `GET /auth/session`·login·switch 핸들러에 `@SerializeOptions({ schema })`, e2e에서 응답 키 집합 정확 비교
+- [x] A6a (QA A4 I-2 = PM L-1) `resolveLoginSession` — 로그인 트랜잭션 안에서 1회: 로그인에서 소속을 한 번만 읽어 기본 학원·세션 둘 다 계산(지금 `resolveDefaultAcademyId` + `buildSession` = 같은 쿼리 2회)
+- [ ] A6b·A7 (QA A4 I-1, login은 A6a 완료): `GET /auth/session`·switch 핸들러에 `@SerializeOptions({ schema })`, e2e에서 응답 키 집합 정확 비교
 - [x] A4: 2.5 1단계는 `last_*` 학원이 정지·대기여도 고른다 — 의도대로(PM 2026-12-09, 상태 화면을 보여 줌)
 - 메모(A4 리뷰): e2e 픽스처 `truncateTestTables`는 테스트 DB 전체 테이블(마이그레이션 이력 제외)을 비우고 테이블 이름순 i번째를 `(i+1)×1000+1`부터 시작 → A5~A7 e2e도 이것을 쓴다. 모르는 학원·소속 상태는 `MEMBERSHIP_INACTIVE`(닫힌 쪽)
 
 ## 작업 로그
+- 2026-12-14: A6a 리뷰 반영(QA Y-1·Y-2·I-1·D-2·D-3, Gemini #1~#3 일부, PM P1·P3) — 컨트롤러 Set-Cookie를 응답 스키마 검증 뒤로, 실제 DB e2e 2건(조건부 재해시·이미 폐기된 세션 보존), `verifyDummy` 대기 단위, 공백 비밀번호 e2e. 변이 R1·R2·R3·Y-2·M5 모두 잡힘. 단위 api 677, e2e 107
+- 2026-12-14: A6a 구현 — 커밋 4개(이월 기반·쿠키·로그인·e2e), typecheck·lint·test(api 675)·e2e(academy_test 104) 통과, 커밋별 단독 빌드(스크래치 트리에서 HEAD + 커밋 파일 겹치기) 모두 통과. 질문: `password_hash` 콜레이션(재해시 조건 UPDATE는 `COLLATE utf8mb4_bin`으로 처리) 등 보고서 참조
+- 2026-12-14: A6 사전 분석 — 이월 포함 ~1,450줄로 1,000 초과 예상 → PM 지시대로 구현 전 중단, 나누기안(A6a 로그인 / A6b 세션·로그아웃)·Y-4·B5 Q3 추천을 보고. 코드 변경 없음, 검증 미실행
 - 2026-12-10: A5 재검사 1 반영 — R1-1 `resolveGuardState` 고정 상한 3(넘으면 `MEMBERSHIP_INACTIVE`)·`waive` switch + never, 상한 직접 테스트(판정 함수 감싸기). QA 변이 N1·N3·N4·상한 제거 모두 멈춤 없이 실패. R1-2 01-auth 13.1 결정 행. 단위 651
 - 2026-12-10: A5 Q1 사용자 결정 문서 반영(01-auth 4.2·15장, 00-common 8장·20장), AdminGuard 클래스 단위 테스트. 단위 650
 - 2026-12-10: A5 리뷰 반영 — Y-1 `@AllowAcademyStates` 정의 시점 검사 + `resolveGuardState` 허용 가능 state만 면제, Y-2 허용만 있으면 가드 설정 오류 + `findAuthDecoratorMisuse`(대조군), Y-3 클래스 단위 테스트. 변이 6종 잡힘(Y-1 방어 제거는 테스트 멈춤으로)

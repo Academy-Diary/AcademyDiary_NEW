@@ -114,13 +114,27 @@
 
 - 주의: 전역 `AuthGuard`가 들어가면 **`@Public` 없는 기존 경로가 모두 401**이 된다. 이 PR에서 기존 경로·e2e를 함께 고친다.
 
-### 3.7 A6 `feat/1-1-a6-login-session-logout` (~950, A5 필요)
+### 3.7 A6 `feat/1-1-a6-login-session-logout` (~950, A5 필요) — 3개 PR로 나눔(아래, PM 결정 2026-12-14)
+원안:
 | 커밋 | 파일 | 줄 |
 |---|---|---|
 | 1. 쿠키 | `auth/cookies.ts`(`ad_rt` 설정·삭제·읽기 — 🔎 Nest 내장으로 요청 쿠키 읽기, 안 되면 ❓Q4) + spec | ~100 |
 | 2. 로그인 | `auth/auth.service.ts`(로그인 흐름 3.1 1~10, 트랜잭션), `auth/auth.controller.ts`(`@Throttle` 60/분) | ~300 |
 | 3. 세션·로그아웃 | 컨트롤러·서비스에 `GET /auth/session`, `POST /auth/logout`(본문 → 쿠키 → 만료 허용 Bearer) | ~130 |
 | 4. e2e | `test/auth-login.e2e-spec.ts`·`auth-session-logout.e2e-spec.ts`(01-auth 5장 login·session·logout 행 + CSRF·로그 전체 검사) | ~420 |
+
+**나누기 (PM 결정 2026-12-14, QA A6a D-3)**
+- 이월 항목(QA A2 Y-2·A4 I-1·I-2·A5 Y-4)을 더하면 ~1,450줄이라 A6a(로그인)와 A6b(세션·로그아웃)로 나눴다.
+- A6a 구현이 1,320줄이 되어 다시 A6a-1(코드·단위)과 A6a-2(로그인 e2e)로 나눴다(Q1 = A안). QA는 두 PR을 함께 검사한다.
+- 작업 폴더 `feat-api-login-session-logout` 하나에서 A6a-1 ← A6a-2 ← A6b 순서로 쌓는다(브랜치 `feat/api-login-session-logout`).
+
+| PR | 커밋 | 파일 | 줄(실측) |
+|---|---|---|---|
+| A6a-1 | 1. 이월 기반 | `auth/auth-context.ts`(`tokenAcademyId` — A5 Y-4)와 가드·spec·e2e 개명, `auth/auth.module.ts`(해시·카운터 `useFactory` + `onModuleInit` warmUp — A2 Y-2), `session/session.service.ts`(`resolveLoginSession` 소속 1회 조회 — A4 I-2), 01-auth 4.1·4.2·00-common 8장 | 158 |
+| | 2. 쿠키 | `auth/cookies.ts`(`RefreshCookie` — Nest 내장 `setCookie`·`clearCookie`, 읽기는 `@Cookies`) + spec | 97 |
+| | 3. 로그인 | `auth/auth.repository.ts`·`auth.service.ts`(3.1 ③~⑩)·`auth.controller.ts`(`POST /auth/login`, `Set-Cookie`는 응답 스키마 검증 뒤 — A6a Y-2) + spec, `auth.module.ts` 등록, 01-auth 3.1 ☑️Q4 | 712 |
+| A6a-2 | 4. 로그인 e2e | `test/auth-login.e2e-spec.ts`(5장 login 행 + 공통 행 + A6a Y-1 실제 DB 2건), `test/support/auth-fixtures.ts`(`passwordHash`), 이 계획 문서, backend memory | 473 |
+| A6b | (A6b 지시 때 확정) | `GET /auth/session`, `POST /auth/logout`(본문 → 쿠키 → 만료 허용 Bearer), B5 Q3 `@SerializeOptions` 검사 확장(health는 응답 schema), 01-auth throttler 이름 표기 정리(A6a D-1), `test/auth-session-logout.e2e-spec.ts` | ~510 (추정) |
 
 ### 3.8 A7 `feat/1-1-a7-refresh-switch` (~950, A6 필요)
 | 커밋 | 파일 | 줄 |
@@ -209,3 +223,4 @@
 |---|---|
 | 2026-12-03 | 초안 |
 | 2026-12-03 | ② 계획 승인 반영: 8.1 결정 기록, 8.2 frontend 요청 반영 위치 |
+| 2026-12-14 | 3.7 A6 나누기 기록: A6a-1(커밋 1~3) / A6a-2(커밋 4, 로그인 e2e) / A6b (PM 결정 2026-12-14, QA A6a D-3) |
