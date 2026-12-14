@@ -8,8 +8,11 @@ import type { AuthProduct, MemberRole, SystemRole, UserStatus } from '@academy/s
 export interface AuthContext {
   userId: number;
   sessionId: number;
-  /** 토큰의 `aid`. **소속 확인 전 값** — 학원 범위 데이터는 `AcademyGuard`를 지난 `AcademyAuthContext`로만 쓴다 */
-  academyId: number | null;
+  /**
+   * 토큰의 `aid`. **소속 확인 전 값** — 학원 범위 데이터에는 쓰지 않는다(`AcademyGuard`를 지난 `AcademyAuthContext.academyId`만).
+   * 이름을 확인된 값(`academyId`)과 달리 둬서, `@AcademyRoles` 없는 핸들러가 학원 범위 쿼리에 실수로 넣을 수 없게 한다(QA A5 Y-4)
+   */
+  tokenAcademyId: number | null;
   /** 로그인 때 고정된 세션의 제품 */
   product: AuthProduct;
   userStatus: UserStatus;
@@ -19,6 +22,7 @@ export interface AuthContext {
 
 /** `AcademyGuard`(`@AcademyRoles`) 통과 — 활성 학원의 소속이 확인됨 */
 export interface AcademyAuthContext extends AuthContext {
+  /** 소속을 확인한 활성 학원 id (= `tokenAcademyId`). 학원 범위 쿼리는 이 값만 쓴다 */
   academyId: number;
   memberId: number;
   role: MemberRole;

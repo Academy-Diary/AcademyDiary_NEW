@@ -1,6 +1,6 @@
 # 00. 공통 API 규칙 (Phase 0-3)
 
-> 문서 상태: 승인됨 (2026-12-01, 개정 승인 2026-12-03·2026-12-10 — 8장) · 담당: backend · 작성: 2026-12-01
+> 문서 상태: 승인됨 (2026-12-01, 개정 승인 2026-12-03·2026-12-10 — 8장, 개정 2026-12-14 — 8장 내부 필드 이름(PM 결정, API 계약 영향 없음)) · 담당: backend · 작성: 2026-12-01
 > 기준: `CLAUDE.md`, `docs/pm/requirements.md`(승인됨), `docs/pm/roadmap.md`(0-3 행), `docs/dba/erd.md`(v1.0), `docs/backend/decisions/orm.md`(Drizzle 확정), `docs/frontend/decisions/frontend-stack.md`(승인됨 — 3.4·6.3·11.2), `docs/designer/design-system.md`(승인됨 — 6.1·6.4·7.15·7.16·9.3), `docs/designer/screens/00-layout.md`(승인됨 — 2.3·3.3·4장)
 > 이 문서는 **모든 기능 명세가 따르는 규칙**만 정한다. 인증 엔드포인트의 요청·응답 세부(필드 목록, 비밀번호 규칙 등)는 Phase 1-1 `docs/backend/api/01-auth.md`에서 확정한다. 여기서는 1-1이 지켜야 할 계약(토큰 형태·저장 위치·오류 코드·화면 분기 방식)을 정한다.
 > 표기: ✅ 확정 규칙 · ☑️ 사용자 결정(2026-12-01, 18장 Q번호) · 🔎 확인 필요(정식 구현 첫 PR에서 실측)
@@ -421,7 +421,7 @@
 | `AdminGuard` (`@AdminOnly()`) | DB의 `user.system_role = ADMIN` (토큰 값 아님) | 403 `FORBIDDEN` |
 | 서비스 리소스 정책 | 리소스가 **같은 학원**인지(아니면 404), 담당 강의실·가족 관계 등 | 404 / 403 기능 코드 |
 
-- 가드가 만든 결과는 요청 컨텍스트로 넘긴다: `@CurrentAuth()` → `{ userId, sessionId, academyId, memberId, role, systemRole }`. 서비스는 **이 값만** 쓰고 요청 본문·쿼리의 academyId·memberId를 믿지 않는다.
+- 가드가 만든 결과는 요청 컨텍스트로 넘긴다: `@CurrentAuth()` → `{ userId, sessionId, tokenAcademyId, systemRole, … }`(`tokenAcademyId` = 토큰의 `aid`, 소속 확인 전 값), `@AcademyRoles` 경로는 여기에 소속을 확인한 `academyId`·`memberId`·`role`을 더한다. 서비스는 **이 값만** 쓰고 요청 본문·쿼리의 academyId·memberId를 믿지 않는다.
 - **원장 ⊃ 강사**: `@AcademyRoles(TEACHER)`는 `CHIEF`도 통과시킨다(역할 포함 관계 표 한 곳에 정의: `CHIEF → {CHIEF, TEACHER}`). 단 이것은 "강사 기능 화면에 들어갈 수 있다"까지만이다. 강의실 단위 권한은 서비스 정책에서:
   - 쓰기(수강생·시간표·출석·퀴즈·성적·강의실 설정): `lecture.teacher_member_id = 내 memberId`만.
   - 읽기: 담당 강사 또는 `CHIEF`(요구사항 1장 "원장은 전체 강의실 조회만").
@@ -692,3 +692,4 @@ packages/shared/src/
 | 2026-12-02 | **사용자 승인 반영 (0-5 B3)**: 5.1 `field: ''`(본문 없음·객체 전체 검사 → 폼 상단 배너)·fieldErrors 최대 50개, 5.2 503에 DB 쿼리 시간 초과(10초)·잠금 대기 초과, 5.3 멱등 키 2개·`AUTH_REFRESH_CONCURRENT` 임시 문구(1-1 인증 설계 때 designer 확정), 5.4 Zod 한국어 기본 문구(`z.locales.ko()`), 5.5 신설(DB 오류 → 응답, `max_statement_time` 10초·적용 범위) |
 | 2026-12-10 | **1-1 A5 사용자 결정(QA S-1·S-2)**: 8장 상태 화면 API 목록을 실제와 맞춤(세션 조회 = `AuthGuard`만, L-S5d 확인 기록 = `@AcademyRoles(CHIEF)`만, 재신청 = `@AllowAcademyStates(ACADEMY_REJECTED)` + 서비스 상태 확인), `@AcademyRoles` 기본 조건에 WEB은 보호자 동의 대기를 보지 않음 추가 |
 | 2026-12-03 | **1-1 A1 사용자 결정(F1-P1)**: 5.4 공백만 있는 문자열도 빈 문자열로 봄(필수 `REQUIRED` / 선택 `INVALID_FORMAT`) |
+| 2026-12-14 | 내부 컨텍스트 필드 이름 academyId → tokenAcademyId (QA A5 Y-4, API 계약 영향 없음) — 8장 |

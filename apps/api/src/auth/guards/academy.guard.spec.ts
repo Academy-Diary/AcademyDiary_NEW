@@ -60,7 +60,7 @@ class PendingClass {
 }
 type RouteClass = new () => object;
 
-const AUTH: AuthContext = { userId: 12, sessionId: 34, academyId: 5, product: AuthProduct.WEB, userStatus: UserStatus.ACTIVE, systemRole: SystemRole.USER };
+const AUTH: AuthContext = { userId: 12, sessionId: 34, tokenAcademyId: 5, product: AuthProduct.WEB, userStatus: UserStatus.ACTIVE, systemRole: SystemRole.USER };
 
 const DAY = new Date('2026-11-01T00:00:00Z');
 const member = (o: Partial<MembershipRecord> = {}): MembershipRecord => ({
@@ -116,8 +116,8 @@ describe('AcademyGuard', () => {
   });
 
   it('aid 없음 → 조회 없이 ACADEMY_NOT_SELECTED, MOBILE 동의 대기는 CONSENT_PENDING이 먼저 (WEB 건너뜀은 e2e)', async () => {
-    expect(await codeOf('teacher', { ...AUTH, academyId: null })).toBe(ErrorCode.ACADEMY_NOT_SELECTED);
-    const consent = { ...AUTH, academyId: null, product: AuthProduct.MOBILE, userStatus: UserStatus.PENDING_CONSENT };
+    expect(await codeOf('teacher', { ...AUTH, tokenAcademyId: null })).toBe(ErrorCode.ACADEMY_NOT_SELECTED);
+    const consent = { ...AUTH, tokenAcademyId: null, product: AuthProduct.MOBILE, userStatus: UserStatus.PENDING_CONSENT };
     expect(await codeOf('family', consent)).toBe(ErrorCode.CONSENT_PENDING);
     expect(lookup).not.toHaveBeenCalled();
   });
@@ -136,10 +136,10 @@ describe('AcademyGuard', () => {
     expect(await codeOf('teacher', mobile, member({ role: MemberRole.PARENT }))).toBe(ErrorCode.FORBIDDEN);
   });
 
-  it('통과: 컨텍스트에 DB의 소속 id·역할·학원 id, 접근 로그 academyId', async () => {
+  it('통과: 컨텍스트에 토큰 값(tokenAcademyId)은 그대로 + DB로 확인한 학원 id·소속 id·역할, 접근 로그 academyId', async () => {
     const { request, result } = run('teacher', AUTH, member({ role: MemberRole.CHIEF }));
     await result;
-    expect(getAuthContext(request)).toEqual({ ...AUTH, academyId: 5, memberId: 2001, role: MemberRole.CHIEF });
+    expect(getAuthContext(request)).toEqual({ ...AUTH, tokenAcademyId: 5, academyId: 5, memberId: 2001, role: MemberRole.CHIEF });
     expect(getRequestContextOf(request)?.academyId).toBe(5);
   });
 

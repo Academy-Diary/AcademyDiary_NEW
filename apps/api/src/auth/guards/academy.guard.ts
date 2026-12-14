@@ -122,9 +122,9 @@ export class AcademyGuard implements CanActivate {
     // AuthGuard 뒤에 등록돼 있으므로 없으면 경로 설정 오류(@Public + @AcademyRoles) → 500
     if (auth === undefined) throw new Error('AcademyGuard: 인증 컨텍스트가 없습니다 (@Public 경로에 @AcademyRoles를 붙일 수 없음)');
 
-    const { userId, academyId, product, userStatus } = auth;
-    const membership = academyId === null ? null : await findMembershipByAcademy(this.db, userId, academyId);
-    const state = resolveGuardState({ product, userStatus, academyId, membership }, allowed ?? []);
+    const { userId, tokenAcademyId, product, userStatus } = auth;
+    const membership = tokenAcademyId === null ? null : await findMembershipByAcademy(this.db, userId, tokenAcademyId);
+    const state = resolveGuardState({ product, userStatus, academyId: tokenAcademyId, membership }, allowed ?? []);
     if (state !== SessionState.READY) throw new AppException(STATE_ERROR_CODES[state]);
     // READY면 aid의 이 제품 역할 소속이 있다(computeSessionState) — 타입을 좁히기 위한 확인
     if (membership === null) throw new AppException(ErrorCode.MEMBERSHIP_INACTIVE);
