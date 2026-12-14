@@ -13,11 +13,20 @@
  * - 행은 DB CHECK를 지키는 기본값으로 만든다: 학원 `PENDING` ↔ 처리 정보 없음, 소속 `ACTIVE`·`LEFT` ↔ `joined_at`, 학부모·학생 ↔ 가족.
  * - 비밀번호 해시는 로그인하지 않는 테스트용 더미 문자열이다(로그인 e2e는 A6에서 실제 해시를 넣는다).
  */
-import { AcademyStatus, MemberRole, MemberStatus, SystemRole, UserStatus } from '@academy/shared/domain';
+import {
+  AcademyStatus,
+  AuthProduct,
+  MemberRole,
+  MemberStatus,
+  RefreshTransport,
+  SessionRevokeReason,
+  SystemRole,
+  UserStatus,
+} from '@academy/shared/domain';
 import type { RowDataPacket } from 'mysql2';
 
 import type { Database } from '../../src/db/database.js';
-import { academy, academyMember, family, user } from '../../src/db/schema/index.js';
+import { academy, academyMember, authSession, family, user } from '../../src/db/schema/index.js';
 import { MIGRATIONS_TABLE } from '../setup/test-database-url.js';
 
 /** 테이블마다 id 범위 간격 (한 테스트에서 테이블당 1,000행 미만 전제) */
@@ -156,6 +165,33 @@ export async function createMember(db: Database, userId: number, academyId: numb
       leftAt: status === MemberStatus.LEFT ? daysAgo(1) : null,
       academyApprovalAckedAt: o.academyApprovalAckedAt ?? null,
       ...(o.createdAt ? { createdAt: o.createdAt } : {}),
+    })
+    .$returningId();
+  return row!.id;
+}
+
+export interface SessionFixture {
+  product?: AuthProduct;
+  /** 기본 7일 뒤 */
+  expiresAt?: Date;
+  /** 주면 `LOGOUT`으로 폐기된 세션 */
+  revokedAt?: Date;
+}
+
+/** 로그인 세션(refresh 토큰 행 없음). `created_at` 2일 전 — 만료 세션도 `ck_auth_session_expiry`(expires_at > created_at)를 지키게 */
+export async function createSession(db: Database, userId: number, o: SessionFixture = {}): Promise<number> {
+  const createdAt = daysAgo(2);
+  const [row] = await db
+    .insert(authSession)
+    .values({
+      userId,
+      product: o.product ?? AuthProduct.WEB,
+      refreshTransport: RefreshTransport.COOKIE,
+      lastUsedAt: createdAt,
+      expiresAt: o.expiresAt ?? daysAgo(-7),
+      revokedAt: o.revokedAt ?? null,
+      revokeReason: o.revokedAt ? SessionRevokeReason.LOGOUT : null,
+      createdAt,
     })
     .$returningId();
   return row!.id;

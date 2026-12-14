@@ -3,6 +3,7 @@
  * - schema 누락: `@Body`·`@Query`·`@Param`에 `{ schema }`가 없으면 전역 검증 파이프가 그 값을 검증하지 않는다(B3 4.3).
  * - `@Throttle` 누락: `AppThrottlerGuard`를 붙이고 수치를 지정하지 않으면 첫 요청에서 500이 된다(B4 4.4, QA B4 Y3).
  * - 기본 `ThrottlerGuard` 직접 사용: 모듈의 수치 없는 default throttler 때문에 500이 되고 `Retry-After`·`RATE_LIMITED` 형식도 빠진다(QA B5 W2).
+ * - 인증 데코레이터 오용(QA A5 Y-2): `@Public` + `@AcademyRoles`/`@AdminOnly`, `@AcademyRoles` 없는 `@AllowAcademyStates` — 요청 때 500.
  * 의도적 예외는 호출하는 쪽의 허용 목록(`<컨트롤러>.<메서드>` 또는 `<컨트롤러>.<메서드>#<파라미터 번호>`)으로 뺀다.
  */
 import { GUARDS_METADATA, MODULE_METADATA, PATH_METADATA, ROUTE_ARGS_METADATA } from '@nestjs/common/constants.js';
@@ -10,6 +11,10 @@ import { RouteParamtypes } from '@nestjs/common/enums/route-paramtypes.enum.js';
 import type { Type } from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
 
+import { ACADEMY_ROLES_KEY } from '../../src/auth/decorators/academy-roles.js';
+import { ADMIN_ONLY_KEY } from '../../src/auth/decorators/admin-only.js';
+import { ALLOW_ACADEMY_STATES_KEY } from '../../src/auth/decorators/allow-academy-states.js';
+import { IS_PUBLIC_KEY } from '../../src/auth/decorators/public.js';
 import { APP_THROTTLER, AppThrottlerGuard } from '../../src/common/throttling/app-throttler.js';
 
 /** `@nestjs/throttler` 6.8.0 `throttler.constants.js`의 키(패키지 진입점에서 내보내지 않음) + throttler 이름 */
@@ -129,6 +134,33 @@ export function findThrottledWithoutLimits(controllers: Type<unknown>[], allow: 
         Reflect.getMetadata(key, route.handler) !== undefined || Reflect.getMetadata(key, controller) !== undefined;
       if ((!has(THROTTLER_LIMIT_KEY) || !has(THROTTLER_TTL_KEY)) && !allow.includes(label(route))) {
         problems.push(label(route));
+      }
+    }
+  }
+  return problems.sort();
+}
+
+/** 메서드 값이 있으면 그것, 없으면 클래스 값 — 가드의 `getAllAndOverride([handler, class])`와 같은 규칙 */
+function routeMeta(route: RouteHandler, key: string): unknown {
+  return Reflect.getMetadata(key, route.handler) ?? Reflect.getMetadata(key, route.controller);
+}
+
+/**
+ * 인증 데코레이터 오용 (QA A5 Y-2). 모두 컴파일은 되지만 요청 때 500이다:
+ * - `@Public` + `@AcademyRoles`/`@AdminOnly`: AuthGuard가 건너뛰어 인증 컨텍스트가 없다
+ * - `@AllowAcademyStates`만 있고 `@AcademyRoles` 없음: 학원 확인 없이 열리지 않게 `AcademyGuard`가 설정 오류를 낸다
+ */
+export function findAuthDecoratorMisuse(controllers: Type<unknown>[]): string[] {
+  const problems: string[] = [];
+  for (const controller of controllers) {
+    for (const route of routeHandlers(controller)) {
+      const hasRoles = routeMeta(route, ACADEMY_ROLES_KEY) !== undefined;
+      if (routeMeta(route, IS_PUBLIC_KEY) === true) {
+        if (hasRoles) problems.push(`${label(route)} @Public + @AcademyRoles`);
+        if (routeMeta(route, ADMIN_ONLY_KEY) === true) problems.push(`${label(route)} @Public + @AdminOnly`);
+      }
+      if (routeMeta(route, ALLOW_ACADEMY_STATES_KEY) !== undefined && !hasRoles) {
+        problems.push(`${label(route)} @AllowAcademyStates without @AcademyRoles`);
       }
     }
   }

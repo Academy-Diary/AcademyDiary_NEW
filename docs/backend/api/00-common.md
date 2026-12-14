@@ -1,6 +1,6 @@
 # 00. 공통 API 규칙 (Phase 0-3)
 
-> 문서 상태: 승인됨 (2026-12-01, 개정 승인 2026-12-03) · 담당: backend · 작성: 2026-12-01
+> 문서 상태: 승인됨 (2026-12-01, 개정 승인 2026-12-03·2026-12-10 — 8장) · 담당: backend · 작성: 2026-12-01
 > 기준: `CLAUDE.md`, `docs/pm/requirements.md`(승인됨), `docs/pm/roadmap.md`(0-3 행), `docs/dba/erd.md`(v1.0), `docs/backend/decisions/orm.md`(Drizzle 확정), `docs/frontend/decisions/frontend-stack.md`(승인됨 — 3.4·6.3·11.2), `docs/designer/design-system.md`(승인됨 — 6.1·6.4·7.15·7.16·9.3), `docs/designer/screens/00-layout.md`(승인됨 — 2.3·3.3·4장)
 > 이 문서는 **모든 기능 명세가 따르는 규칙**만 정한다. 인증 엔드포인트의 요청·응답 세부(필드 목록, 비밀번호 규칙 등)는 Phase 1-1 `docs/backend/api/01-auth.md`에서 확정한다. 여기서는 1-1이 지켜야 할 계약(토큰 형태·저장 위치·오류 코드·화면 분기 방식)을 정한다.
 > 표기: ✅ 확정 규칙 · ☑️ 사용자 결정(2026-12-01, 18장 Q번호) · 🔎 확인 필요(정식 구현 첫 PR에서 실측)
@@ -427,7 +427,11 @@
   - 읽기: 담당 강사 또는 `CHIEF`(요구사항 1장 "원장은 전체 강의실 조회만").
   - 원장의 다른 강사 강의실 기본 정보 수정·담당 변경: `CHIEF`만(요구사항 5장).
   - 이 정책의 실패 코드(예: `LECTURE_READ_ONLY`, `LECTURE_NOT_ASSIGNED`)는 Phase 2-1 명세에서 정의.
-- `@AcademyRoles`의 기본은 "학원 `APPROVED` + 소속 `ACTIVE` + 사용자 `ACTIVE`". 상태 화면에서 써야 하는 API(재신청, L-S5d 확인 기록, 세션 조회)만 `@AllowAcademyStates(...)`로 예외를 명시한다.
+- `@AcademyRoles`의 기본은 "학원 `APPROVED` + 소속 `ACTIVE` + 사용자 `ACTIVE`"(탈퇴는 `AuthGuard` 401). 단 `product = WEB`이면 보호자 동의 대기(`PENDING_CONSENT`)를 보지 않는다(01-auth 2.4 — 웹에는 학생 소속이 없다).
+- 상태 화면에서 부르는 API (사용자 결정 2026-12-10, `@AllowAcademyStates` 규칙은 01-auth 4.2):
+  - 세션 조회(`GET /auth/session`): 학원 가드 없이 **`AuthGuard`만** — 학원 상태와 무관하게 200(7.6).
+  - L-S5d 확인 기록(1-3): 그 학원은 `READY`라 **`@AcademyRoles(CHIEF)`만**.
+  - 재신청(1-3): `@AcademyRoles(CHIEF)` + **`@AllowAcademyStates(ACADEMY_REJECTED)`**. `@AllowAcademyStates`는 추가 허용(`READY`도 통과)이므로 서비스가 학원이 반려 상태인지 직접 확인한다(QA A5 I-2).
 - 학부모·학생 데이터: 학부모는 같은 `family_id`의 학생만, 학생은 본인만 — 서비스 정책(기능 명세에서 정의).
 - 모든 학원 범위 쿼리는 `academy_id = 컨텍스트 academyId` 조건을 포함한다. 테스트 규칙: 엔드포인트마다 **권한 없는 역할 → 403**, **다른 학원 리소스 ID → 404** 단위 테스트 필수.
 
@@ -686,4 +690,5 @@ packages/shared/src/
 | 2026-12-03 | **1-1 인증 명세 반영**(01-auth 12장 C1~C15, 승인 2026-12-03): 7.3 refresh 필드 `null`+판별 유니온·재발급 `activeAcademyId`·로그아웃 `@Public`과 세션 찾는 순서, 7.4 재사용·폐기·transport 불일치·쿠키 삭제·`LEFT` 학원 유지, 7.5 소속 구분·`selectable`만 전환(404/409), 7.6 `MEMBERSHIP_INACTIVE`·WEB `CONSENT_PENDING` 건너뜀·`memberships` 규칙, 5.3 `ACADEMY_NOT_SELECTABLE`·임시 문구 3개 확정, 6장 분기 추가, 7.10 jose+argon2id, 8장 가드 세부, 14장 수치·실패 카운터·`TRUST_PROXY`, 16장 환경변수, 18.1 1-1 이월 종결. 비밀번호 변경 관련(C16·C17)은 1-6 |
 | 2026-12-03 | **0-5 B4 반영**: 7.8 `CORS_ORIGINS` 검증·정규화 위치(AppConfig + `configureApp` 재검증)와 production 빈 값 기동 실패, 14장 수치 없는 `default` throttler + `@Throttle` 필수(계획 편차 ① 승인), 18.1 🔎 목록에서 CSRF 예외 구분 제거(B4 e2e로 종결) |
 | 2026-12-02 | **사용자 승인 반영 (0-5 B3)**: 5.1 `field: ''`(본문 없음·객체 전체 검사 → 폼 상단 배너)·fieldErrors 최대 50개, 5.2 503에 DB 쿼리 시간 초과(10초)·잠금 대기 초과, 5.3 멱등 키 2개·`AUTH_REFRESH_CONCURRENT` 임시 문구(1-1 인증 설계 때 designer 확정), 5.4 Zod 한국어 기본 문구(`z.locales.ko()`), 5.5 신설(DB 오류 → 응답, `max_statement_time` 10초·적용 범위) |
+| 2026-12-10 | **1-1 A5 사용자 결정(QA S-1·S-2)**: 8장 상태 화면 API 목록을 실제와 맞춤(세션 조회 = `AuthGuard`만, L-S5d 확인 기록 = `@AcademyRoles(CHIEF)`만, 재신청 = `@AllowAcademyStates(ACADEMY_REJECTED)` + 서비스 상태 확인), `@AcademyRoles` 기본 조건에 WEB은 보호자 동의 대기를 보지 않음 추가 |
 | 2026-12-03 | **1-1 A1 사용자 결정(F1-P1)**: 5.4 공백만 있는 문자열도 빈 문자열로 봄(필수 `REQUIRED` / 선택 `INVALID_FORMAT`) |

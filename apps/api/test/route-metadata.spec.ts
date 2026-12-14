@@ -4,16 +4,23 @@
  */
 import { Body, Controller, Get, Headers, Param, Post, Query, UseGuards } from '@nestjs/common';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
+import { MemberRole, SessionState } from '@academy/shared';
 import { z } from 'zod';
 
 import { AppModule } from '../src/app.module.js';
+import { AcademyRoles } from '../src/auth/decorators/academy-roles.js';
+import { AdminOnly } from '../src/auth/decorators/admin-only.js';
+import { AllowAcademyStates } from '../src/auth/decorators/allow-academy-states.js';
+import { Public } from '../src/auth/decorators/public.js';
 import { APP_THROTTLER, AppThrottlerGuard } from '../src/common/throttling/app-throttler.js';
 import {
   collectControllers,
+  findAuthDecoratorMisuse,
   findBaseThrottlerGuards,
   findParamsWithoutSchema,
   findThrottledWithoutLimits,
 } from './support/route-metadata.js';
+import { GuardTestController } from './support/guard-test.controller.js';
 import { TestController } from './support/test-app.js';
 
 /** 의도적 예외 — 추가할 때는 이유를 주석으로 남긴다 */
@@ -24,7 +31,7 @@ const THROTTLE_ALLOWLIST: readonly string[] = [
 ];
 
 async function targets() {
-  return [...(await collectControllers(AppModule)), TestController];
+  return [...(await collectControllers(AppModule)), TestController, GuardTestController];
 }
 
 describe('라우트 메타데이터 검사', () => {
@@ -43,6 +50,10 @@ describe('라우트 메타데이터 검사', () => {
 
   it('기본 ThrottlerGuard를 직접 쓰는 경로가 없다 (AppThrottlerGuard만)', async () => {
     expect(findBaseThrottlerGuards(await targets())).toEqual([]);
+  });
+
+  it('인증 데코레이터 오용이 없다 (@Public + 학원·운영자 가드, @AcademyRoles 없는 @AllowAcademyStates)', async () => {
+    expect(findAuthDecoratorMisuse(await targets())).toEqual([]);
   });
 
   it('허용 목록 항목이 실제로 위반일 때만 남아 있다 (낡은 예외 방지)', async () => {
@@ -134,6 +145,53 @@ describe('라우트 메타데이터 검사', () => {
       expect(findBaseThrottlerGuards([BaseGuardController, BaseClassController, BadController, SubGuardController])).toEqual([
         'BaseClassController.list',
         'BaseGuardController.a',
+      ]);
+    });
+
+    it('인증 데코레이터 오용(메서드·클래스 단위 조합)을 찾고, 올바른 조합은 통과', () => {
+      @Controller('public-class')
+      @Public()
+      class PublicClassController {
+        @Get('roles')
+        @AcademyRoles(MemberRole.TEACHER)
+        roles() {}
+
+        @Get('admin')
+        @AdminOnly()
+        admin() {}
+
+        @Get('open')
+        open() {}
+      }
+
+      @Controller('allow-class')
+      @AllowAcademyStates(SessionState.ACADEMY_PENDING)
+      class AllowClassController {
+        @Get('alone')
+        alone() {}
+
+        @Get('paired')
+        @AcademyRoles(MemberRole.CHIEF)
+        paired() {}
+      }
+
+      @Controller('roles-class')
+      @AcademyRoles(MemberRole.CHIEF)
+      class RolesClassController {
+        @Get('allow')
+        @AllowAcademyStates(SessionState.ACADEMY_REJECTED)
+        allow() {}
+
+        @Get('public')
+        @Public()
+        open() {}
+      }
+
+      expect(findAuthDecoratorMisuse([PublicClassController, AllowClassController, RolesClassController])).toEqual([
+        'AllowClassController.alone @AllowAcademyStates without @AcademyRoles',
+        'PublicClassController.admin @Public + @AdminOnly',
+        'PublicClassController.roles @Public + @AcademyRoles',
+        'RolesClassController.open @Public + @AcademyRoles',
       ]);
     });
 

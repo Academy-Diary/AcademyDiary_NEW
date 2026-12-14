@@ -29,6 +29,7 @@
 - A3 사실: jose 6.2.19 검증 순서 = 서명 → typ 헤더 → requiredClaims → iss·sub·aud → nbf → exp(`exp <= now - tolerance`면 만료) → maxTokenAge. `JWTExpired.payload`는 서명·iss·aud 통과한 값. `@nestjs/throttler`의 `normalizeIp`는 Node ESM named import 가능
 - A2 사실: Node 24 `crypto.argon2`는 namespace로 접근(이름 import는 없는 빌드에서 링크 오류), 빈 message 허용, memory 최소 8·p. proxy-addr은 `/0`·틀린 주소를 **값이 든 메시지**로 던짐 → AppConfig가 먼저 거부. `@Ip()`는 Express `req.ip`(trust proxy 반영). Nest 12 `HttpServer.getInstance()`는 타입 인자 없음
 - **1-1 A4 세션 상태 계산 구현(미커밋, 브랜치 `feat/api-session-state`, main 035306b — D1·A3 병합 상태)**: `auth/session/session-state.ts`(순수 함수: `computeSessionState` 2.4 — 가드 공유, `selectDefaultAcademyId` 2.5, `isListed/isSelectable/canKeepOnRefresh` 2.6, `toActiveAcademy`·`toSessionMemberships` 3.4), `membership.repository.ts`(`findMembershipsByUser`·`findMembershipByAcademy`·`findSessionUser`), `session-state.seed.spec.ts`(D2 시드 대조), `session.service.ts`(`buildSession`·`resolveDefaultAcademyId`, `executor`로 tx 가능, 모듈 등록은 A5), `test/support/auth-fixtures.ts`(`truncateTestTables` + 행 생성), `test/session-state.e2e-spec.ts`. 리뷰 반영 후 단위 api 626, e2e 74(5파일) 통과. PM 결정: `findSessionUser` 유지(A5와 합칠지는 A5에서), 2.5 1단계 명세 그대로, 리뷰 후 1,000줄 넘으면 A4a(계산·조회)/A4b(조립·e2e) 분할
+- **1-1 A5 가드 구현(미커밋, 브랜치 `feat/api-auth-guards`, A4b PR #34 위)**: `auth/auth-context.ts`(Symbol 키, `AuthContext`·`AcademyAuthContext`), `auth/decorators/*`(`@Public`·`@CurrentAuth`·`@AcademyRoles`(역할 1개 이상)·`@AllowAcademyStates`(허용 가능 6종)·`@AdminOnly`), `auth/guards/{auth,academy,admin}.guard.ts`(세 가드 모두 `APP_GUARD`, 등록 순서대로 실행 — 학원·운영자 가드는 메타데이터 있을 때만, `ROLE_INCLUDES`·`STATE_ERROR_CODES`·`resolveGuardState`), `auth/session/auth-session.repository.ts`(`findAuthSession`), `AuthModule`(AccessTokenService·SessionService 등록·export), `/health`·`TestController` `@Public`, e2e `GuardTestController`·`createSession`. 리뷰 반영(QA Y-1~Y-3) 후 **A5a(데코레이터·가드·단위, 전역 등록 없음) / A5b(전역 등록·`@Public`·e2e·메타데이터 검사 `findAuthDecoratorMisuse`·docs)로 분할**(PM 2026-12-10)
 
 ## 결정 사항 (승인됨)
 - (2026-12-01) 0-3 공통 API 규칙: 토큰 활성 학원+재발급에 academyId / access 15분·refresh 웹 7일·앱 60일 / 셸 secureStore+BODY / envelope 없음 / 평면 에러(code 분기) / 문구는 서버 기본+프론트 code 덮어쓰기, 필드 문구는 shared 스키마 / Zod 4 shared 공유+pnpm catalog / 응답 스키마+직렬화 인터셉터 / 오프셋+누적 목록 커서 / 요청 ID 5xx만 / throttler 도입 / 인증 라이브러리는 1-1(잠정 jose)
@@ -118,13 +119,21 @@
 - [ ] 가족 합류 정식 명세에서 정할 것: 학부모 수에 PENDING 포함 여부, 코드 정규화, 오류 코드
 - [ ] ERD 지적: `bill_item` UNIQUE(`session_id`, 청구 학생) → DBA A2(생성 컬럼)로 구현 가능 확인됨, 정책 결정 대기
 
-- [ ] A5: `SessionService`를 `AuthModule`에 등록, `findSessionUser`와 AuthGuard 사용자 조회를 합칠지 결정. (QA A4 I-3) 탈퇴 사용자는 AuthGuard 401로 학원 가드까지 가지 않는지 테스트(`computeSessionState`는 `WITHDRAWN`을 보지 않음)
+- [x] A5: `SessionService` AuthModule 등록, 탈퇴 → AuthGuard 401(학원·운영자 경로 e2e). `findSessionUser`와 가드 조회는 합치지 않음(가드는 세션+상태·권한 열만 — `findAuthSession`)
+- [x] A5 Q1(사용자 2026-12-10): `@AllowAcademyStates` = 지정 state의 조건만 면제(뒤 순서 막힘·역할 확인 유지), 지정 가능 6종, `@AcademyRoles`와 함께만 → 01-auth 4.2·00-common 8장(상태 화면 API 목록·WEB 동의 대기 문구) 반영
+- [ ] A6 (QA A5 Y-4): `AuthContext.academyId`(토큰 값, 소속 미확인)와 `AcademyAuthContext.academyId`(확인 값) 이름이 같고 `@CurrentAuth()` 타입은 검사 안 됨 → 첫 실제 핸들러에서 `tokenAcademyId` 개명 또는 `@CurrentMember()` + 메타데이터 검사 중 결정
+- [ ] 1-3 (QA A5 I-2): `@AllowAcademyStates`는 **추가 허용**(READY도 통과) → 재신청 서비스가 학원 `REJECTED`인지 직접 확인해 409
+- (PM 2026-12-10, QA A5 I-1) `Bearer a b`·빈 토큰 → `AUTH_REQUIRED` 유지
 - [ ] A6 (QA A4 I-2 = PM L-1): 로그인에서 소속을 한 번만 읽어 기본 학원·세션 둘 다 계산(지금 `resolveDefaultAcademyId` + `buildSession` = 같은 쿼리 2회)
 - [ ] A6 (QA A4 I-1): `GET /auth/session`·login·switch 핸들러에 `@SerializeOptions({ schema })`, e2e에서 응답 키 집합 정확 비교
 - [x] A4: 2.5 1단계는 `last_*` 학원이 정지·대기여도 고른다 — 의도대로(PM 2026-12-09, 상태 화면을 보여 줌)
 - 메모(A4 리뷰): e2e 픽스처 `truncateTestTables`는 테스트 DB 전체 테이블(마이그레이션 이력 제외)을 비우고 테이블 이름순 i번째를 `(i+1)×1000+1`부터 시작 → A5~A7 e2e도 이것을 쓴다. 모르는 학원·소속 상태는 `MEMBERSHIP_INACTIVE`(닫힌 쪽)
 
 ## 작업 로그
+- 2026-12-10: A5 재검사 1 반영 — R1-1 `resolveGuardState` 고정 상한 3(넘으면 `MEMBERSHIP_INACTIVE`)·`waive` switch + never, 상한 직접 테스트(판정 함수 감싸기). QA 변이 N1·N3·N4·상한 제거 모두 멈춤 없이 실패. R1-2 01-auth 13.1 결정 행. 단위 651
+- 2026-12-10: A5 Q1 사용자 결정 문서 반영(01-auth 4.2·15장, 00-common 8장·20장), AdminGuard 클래스 단위 테스트. 단위 650
+- 2026-12-10: A5 리뷰 반영 — Y-1 `@AllowAcademyStates` 정의 시점 검사 + `resolveGuardState` 허용 가능 state만 면제, Y-2 허용만 있으면 가드 설정 오류 + `findAuthDecoratorMisuse`(대조군), Y-3 클래스 단위 테스트. 변이 6종 잡힘(Y-1 방어 제거는 테스트 멈춤으로)
+- 2026-12-10: 1-1 A5 가드 구현 — 01-auth 4장·4.4 표 e2e, 변이 4종(탈퇴 검사·역할 표·허용 state 통째 통과·조회 사용자 id) 잡힘 확인, 커밋 경계 4개 단독 typecheck·lint·test 확인. 변경 998줄(문서 포함)
 - 2026-12-09: A4 리뷰 반영(QA 2026-12-09 O-1·Y-1~Y-4·I-1·I-5·I-6, Gemini L-1·L-2) — id 시작값 분리(변이 R5·R7·M8 잡힘 직접 확인), never 철저성, 시드 대조 spec, 전체 테이블 TRUNCATE, MOBILE e2e. 단위 api 626·e2e 74 통과. A4a/A4b로 분할
 - 2026-12-09: A4 e2e 실행 — 멈춰 있던 `academy-diary-mariadb-1` 컨테이너를 `docker start`(재생성 없음, 127.0.0.1:3307) 후 api e2e 73 통과(academy_test만)
 - 2026-12-04: 1-1 A4 세션 상태 계산 — 순수 함수·조회·세션 조립·e2e 픽스처. typecheck·lint·test 통과, e2e는 작성만. 1,000줄 기준 맞추려 단위와 겹치는 테스트 정리
