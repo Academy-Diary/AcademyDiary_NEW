@@ -1,6 +1,19 @@
 # Designer 메모리
 
 ## 현재 상태
+- **2026-12-10 U1 QA 설계 이슈 결정안 사용자 승인(추천안 그대로) → 반영 완료**: 결정안 상태 승인됨, design-system 7.2(read-only 포커스·테두리 우선순위·제출 시 숨김)·7.9(inert)·7.10(숨은 닫기 버튼 없음)·13장, 00-layout 2.4(서랍 "메뉴 닫기" — 768~1023 서랍도 같은 규칙으로 표 아래 줄 추가)·7장, 01-auth 11장·13장, U1 결정안 5장 표현(inert). 프로토타입: web-auth·mobile-auth(read-only 테두리 neutral-200 → 투명 + 포커스 brand·에러 danger, 제출·pageshow 때 `hidePws`), foundation(read-only + 포커스 견본·규칙). web-layout은 서랍·숨은 버튼 없어 수정 없음. 상단 상태 줄은 PM 몫
+- **2026-12-10 U1 QA 설계 이슈 S-1~S-4 결정안 — `docs/designer/changes/2026-12-10-u1-qa-design-issues.md`**
+  - S-1: 확인 대화상자 숨은 "무시" 버튼 없앰(B, 딤 클릭 직접 처리 — 누르기 시작·뗀 곳 모두 딤일 때만), 서랍은 숨은 버튼 유지·이름 "{서랍 이름} 닫기" = "메뉴 닫기"(C, 비용 크면 A' 당분간 유지)
+  - S-2: 제출할 때마다·`pageshow` 복원 때 숨김으로, 자동 숨김은 알림 없이 알림 영역 비움(근거 GOV.UK 블로그 — type=text 제출 시 자동 완성 기록)
+  - S-3: read-only + focus = 편집 칸과 같은 brand-600 2px(1px + 안쪽 1px) on neutral-100, 대비 약 5.6:1. 테두리 우선순위 disabled > error > focus > hover > 기본, read-only는 배경·기본/hover 테두리만. 3.4에 PM 비교 페이지용 값
+  - S-4: 7.9·결정안 5장 "aria-hidden" → "inert(대체: aria-hidden)" 표현만
+- **2026-12-10 U1 결정안 사용자 승인(추천안 그대로) → 반영 완료**: 결정안 문서 상태 `승인됨 (2026-12-10)`, design-system 3.3·4.2·5.1·5.2·7.2·7.9·7.10·13장(머리말 갱신 줄 포함), 01-auth 4.1·11장·13장, 프로토타입 4개(foundation design-system·web-layout, web-auth, mobile-auth — 8.3 + 6.2의 라벨색 900·에러 아이콘 간격 4도 맞춤). 6.3·7장은 반영 대상 아님. 문서 상태 줄(design-system·01-auth)은 PM 몫이라 미수정
+- **2026-12-10 1-1 U1(packages/ui TextField·PasswordField·Dialog) 값 결정안 작성 — `docs/designer/changes/2026-12-10-u1-field-dialog-values.md`**. 워크트리 `feat-ui-form-dialog`
+  - 추천: 라벨↔칸 8(5.1의 12 고침) · 칸↔문구 8(문구끼리 4) · 칸 안 여백 웹 12/모바일 16(`input-padding-x`) · 대화상자 본문 `color-text-primary` 유지 · 모바일 최대 높이 화면−80·본문 스크롤 유지 · 보기 글자 14/15·웹 모달 12·모바일 보기 폭 글자 폭(최소 44) 유지
+  - ② 보기 버튼: 이름 "{라벨} 보기/숨기기"가 글자와 함께 바뀜, `aria-pressed` 없음, 누른 직후 polite "비밀번호가 보여요"/"비밀번호가 숨겨졌어요"(GOV.UK 방식)
+  - ③ `color-field-error`(폼 컨트롤 전체 error)·`dialog-*`(7.10 전용, 7.9 일반 모달은 `modal-*`) 승인, **모바일 `dialog-width` 100% → 440**(481+ 화면 앱 폭 480 안)
+  - ④ alertdialog·바깥 aria-hidden 유지, 문서엔 "바깥 숨김" 결과만. 7.10에 X 없음·대화상자 자체 포커스·Tab 첫 [취소] 추가
+  - 추가 발견: 모바일 도움말·에러 14/20(`field-message-*`). ⑤ 의견: AU-M5 로그아웃 중 닫기 막기 추천
 - **2026-12-03 Phase 1-1 인증 화면 설계 초안 완료** (워크트리 `feat-1-1-auth-design`, 문서 상태 `초안` → PM 점검·사용자 ① 설계 승인 대기). backend `01-auth.md`와 동시 설계라 상대 가정은 문서 10장에 목록화
   - `docs/designer/screens/01-auth.md` — 범위(0장: 비밀번호 변경은 1-1 추천, 계정 찾기·초기화·가입은 진입점만), 흐름(2장), **진입 판정 표(3장)**, 웹 AU-W1~W4, 모바일 AU-M1~M5, 로그아웃(6장: 웹 실패 시 로그인 유지 / 셸은 실패해도 로그아웃), **임시 문구 3개·429 규칙 확정안(7장)**, L-S6d 신설 제안(8.2), 질문 AU-Q1~Q8(9장), 상대 확인 B-1~B-13·D-1·F-1~F-7(10장)
   - `docs/designer/prototypes/01-auth/web-auth.html`(1280), `mobile-auth.html`(390) — 로그인 상태 9종 전환, 강제 변경, 학원 전환 실행(실패→성공), 로그아웃, 상태 화면 + 학원 선택
@@ -71,6 +84,8 @@
   - L-D1 준비 중(개발 전용): 상태 화면 모양 + "개발용" 태그 + `construction`, 버튼 없음
 
 ## 미해결 질문 (PM → 사용자/타 역할)
+- (2026-12-10 U1 QA) S-1~S-4 승인·반영 완료 — 남은 사용자 질문 없음
+- (2026-12-10 U1 승인·반영 완료) **M4 전 확정 필요**: AU-M5 "로그아웃 중" 닫기 막기(결정안 7장 추천 — [취소]·딤·Esc·Android 뒤로가기 무시), 이를 위한 `Dialog` 닫기 막기 옵션(결정안 6.3). 그 밖 6.3 frontend 참고(tokens.css 주석 정리)는 반영 대상 아님
 - (2026-12-03 맞추기 3회차 후 — 기준) 1-1 미해결 사용자 질문 없음. 1-6에서 AU-Q8(추천 A) 결정 필요. PM: 00-layout 변경 문장(01-auth 10.4) 반영
 - (2026-12-03 맞추기 2회차 후) 미해결은 backend Q1(추천 A = 1-1)과 AU-Q8(추천 A, Q1 = 1-1이면 지금 결정 필요)뿐. 나머지 AU-Q3~Q7·backend Q2~Q12·B-4는 결정됨. 아래 1회차·초안 기록은 이력
 - (2026-12-03 맞추기 1회차 후) 겹치는 주제는 backend Q1·Q2·Q3·Q9 기준(designer 모두 A 동의, Q3은 AU-B1 배너 조건). designer 전용: AU-Q3~Q7, AU-Q8은 변경 강제 만드는 단계로 보류. backend 미해결 B-4. 아래 초안 기록 중 AU-Q1·AU-Q2·B-1·B-2·B-5·B-6·B-7·B-12·B-13은 해결·철회됨
@@ -100,3 +115,7 @@
 - 2026-12-03: 4회차 — 1회차 문장 정리, QA D-1~D-5 확정(01-auth 8.4), CSRF 배너(2.8), 승인 문서 변경 문장(10.4). lucide.dev에서 `circle-exclamation-point`·`search` 이름 확인. 프로토타입 미수정.
 - 2026-12-03: 최종 정리 — backend 교차 확인 ③④ 반영, backend 최신본 대조(불일치 0, CSRF 셸 표현만 내 쪽 수정).
 - 2026-12-03: 1-1 승인 후 PM 지시로 00-layout·design-system에 01-auth 10.4 문장 반영(rebase 후 main c10e929 기준, commit 안 함).
+- 2026-12-10: U1 값 결정안 `changes/2026-12-10-u1-field-dialog-values.md` 작성(구현·tokens·프로토타입 4개 대조, 읽기만). GOV.UK password-input 소스(govuk-frontend 5.7.1)로 aria-pressed 없음·polite 알림 확인. Bash 없어 git diff 대신 파일 직접 읽음.
+- 2026-12-10: U1 QA 승인 반영 — design-system·00-layout·01-auth·U1 결정안 5장, 프로토타입 3개(web-auth·mobile-auth·foundation). Bash 없어 HTML은 육안 검토만.
+- 2026-12-10: U1 QA 설계 이슈 결정안 `changes/2026-12-10-u1-qa-design-issues.md` 작성(QA 보고서 5장, Drawer·Sheet 코드 읽기만, GOV.UK 블로그로 제출 시 숨김 이유 확인).
+- 2026-12-10: U1 승인 반영 — 결정안 상태 승인됨, design-system·01-auth 8.1·8.2 문장, 프로토타입 4개(보기 버튼은 두 글자 겹침 + `.srst` polite 알림, `aria-pressed` 삭제). Bash 없어 HTML은 육안 검토만.

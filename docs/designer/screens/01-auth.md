@@ -1,6 +1,6 @@
 # 01. 인증 화면 명세 (Phase 1-1)
 
-> 문서 상태: **승인됨 (2026-12-03)** · 담당: designer · 작성: 2026-12-03
+> 문서 상태: **승인됨 (2026-12-03, 개정 승인 2026-12-10)** · 담당: designer · 작성: 2026-12-03
 > 로드맵 1-1 인증: 로그인·로그아웃·토큰 갱신, 소속 학원 목록·활성 학원 전환, 역할별 진입(웹/앱 구분)
 > 기준: `CLAUDE.md`, `docs/pm/requirements.md`(승인), `docs/pm/roadmap.md`(승인), `docs/dba/erd.md` v1.1(승인), `docs/dba/changes/2026-12-01-phase1-initial-schema.md`(승인), `docs/backend/api/00-common.md`(승인 — 5장·7장·14장·18.1), `docs/designer/design-system.md`(승인), `docs/designer/screens/00-layout.md`(승인)
 > 프로토타입: `docs/designer/prototypes/01-auth/web-auth.html`(데스크톱 1280), `mobile-auth.html`(390) — 목업 안은 이 문서의 실제 문구만, 설계 설명은 목업 밖 노란 "설계 메모"(design-system 머리말 규칙)
@@ -196,7 +196,7 @@
 |---|---|
 | 카드 | 폭 440, 흰 배경, 1px neutral-200, radius-lg, 안 여백 40. 화면 세로 가운데(위 여백 최소 64). 768 미만은 폭 화면−32·안 여백 24(00-layout 2.4 "깨지지 않음") |
 | 아이디 칸 | 라벨 "아이디". `autocomplete="username"`, `autocapitalize="none"`, `spellcheck="false"`, `enterkeyhint="next"`. 앞뒤 공백은 보낼 때 제거(00-common 3장). 대소문자는 서버가 무시하므로 화면은 바꾸지 않는다 |
-| 비밀번호 칸 | 라벨 "비밀번호". `type="password"`, `autocomplete="current-password"`, `enterkeyhint="go"`. 오른쪽 "보기"/"숨기기" 글자 버튼(design-system 7.2, `aria-pressed`, `aria-label="비밀번호 보기"`) |
+| 비밀번호 칸 | 라벨 "비밀번호". `type="password"`, `autocomplete="current-password"`, `enterkeyhint="go"`. 오른쪽 "보기"/"숨기기" 글자 버튼(design-system 7.2 — 이름 "비밀번호 보기" / "비밀번호 숨기기"가 글자와 함께 바뀜, `aria-pressed` 없음, 누른 직후 상태 알림 — 11장) |
 | Caps Lock 안내 | 비밀번호 칸에 포커스가 있고 Caps Lock이 켜져 있으면 칸 아래 도움말(warning-700, 아이콘 `triangle-exclamation-point` 16) "Caps Lock이 켜져 있어요". 에러가 아니므로 테두리는 바꾸지 않는다. `aria-live="polite"` |
 | [로그인] | Primary lg 폭 100%. 칸이 비어 있어도 **비활성으로 두지 않는다**(누르면 검증 문구). Enter로 제출. loading: 스피너 + "로그인 중", 입력 칸 read-only |
 | 아이디·비밀번호 찾기 | Tertiary 글자 버튼 → 1-6 화면(구현 전 L-D1) |
@@ -647,7 +647,7 @@
 |---|---|
 | 폼 | 모든 칸에 보이는 라벨 + `<label for>`. 에러는 `aria-invalid` + `aria-describedby`. 폼 상단 배너 `role="alert"`, L-S8 info 배너 `role="status"` |
 | 자동 완성 | `autocomplete="username"`/`current-password` — 비밀번호 관리자·iOS 키체인 동작(`new-password`는 1-6 변경 화면) |
-| 보기/숨기기 | 글자 버튼 "보기"/"숨기기", `aria-pressed`, `aria-controls`. 누른 뒤에도 포커스는 버튼에 |
+| 보기/숨기기 | 글자 버튼 "보기"/"숨기기", 이름 "비밀번호 보기" / "비밀번호 숨기기"(보이는 글자를 포함 — WCAG 2.5.3, `aria-pressed` 없음), `aria-controls`. 누른 직후 `aria-live="polite"`로 "비밀번호가 보여요" / "비밀번호가 숨겨졌어요". 누른 뒤에도 포커스는 버튼에. 제출할 때는 숨김으로 되돌린다(알림 없음 — design-system 7.2) (2026-12-10 U1 확인·QA 반영) |
 | 포커스 | 로그인 화면 진입 시 아이디 칸에 포커스(웹만 — 모바일은 키보드가 바로 올라와 화면을 가리므로 자동 포커스 안 함). 로그인 실패 → 비밀번호 칸 / 그 밖 실패 → 배너(`tabindex="-1"`). 화면 전환(로그인 성공·학원 전환·상태 화면) 후 → 새 화면 h1 |
 | 문서 제목 | 화면마다 `{화면 제목} · 아카데미 다이어리` (로그인 / 상태 화면 제목) |
 | 로딩 | 버튼 loading은 버튼 글자 자체가 "로그인 중"으로 바뀌어 읽힘, 앱 시작 로딩 `aria-busy` + "불러오는 중" |
@@ -727,3 +727,5 @@
 | 2026-12-03 | 4회차: 1회차 문장 정리(머리말을 현재 기준 하나로, AU-B1·"철회"·변경 강제 판정 줄 제거 — 3장 판정 번호 1~12로 다시 매김), 0-5 웹 골격 QA D-1~D-5 확정(8.4 — 배지 규칙·[다른 학원 선택] 조건·[새로고침] 실패·비운영자 /admin = L-S3b·상태 화면 아이콘·내비 접기), 사용 중 배경 재발급 CSRF 거부 배너(2.3·2.8), 00-layout·design-system 변경 문장 추가(10.4) |
 | 2026-12-03 | 최종 정리(backend 교차 확인): 3장 판정 3·10.1 B-4를 "`product = WEB`이면 `CONSENT_PENDING` 판정을 건너뛴다"로, 10.1 B-2 경고 문구 삭제, 10.5 X-1~X-3 해소, backend 최신본과 대조해 CSRF 셸 표현(2.3·2.8·6장)을 backend 3.2에 맞춤(X-4), backend 참조 번호(16장·3.5·10장) 갱신 |
 | 2026-12-03 | 사용자 결정 반영(7.3·9.1): 비밀번호 한글·띄어쓰기 별도 안내 삭제 → 형식 오류 문구 하나 "비밀번호는 영문과 숫자를 섞어 8~64자로 입력해 주세요. 띄어쓰기는 쓸 수 없어요."(1-3~1-6에서 사용, 1-1 로그인은 형식 검사 안 함), 모바일 키보드 동작은 해당 기능 tester 실기기 시나리오로 확인 |
+| 2026-12-10 | U1 확인 반영(사용자 승인 2026-12-10, 근거 `docs/designer/changes/2026-12-10-u1-field-dialog-values.md` 3장·8.2): 4.1 비밀번호 칸·11장 보기/숨기기 — 이름이 보이는 글자와 함께 "비밀번호 보기" ↔ "비밀번호 숨기기"로 바뀌고 `aria-pressed` 삭제, 누른 직후 polite 알림 "비밀번호가 보여요" / "비밀번호가 숨겨졌어요" 추가 |
+| 2026-12-10 | U1 QA 설계 이슈 반영(사용자 승인 2026-12-10, 근거 `docs/designer/changes/2026-12-10-u1-qa-design-issues.md` S-2): 11장 보기/숨기기 — 제출할 때(로그인 실패로 비밀번호를 비우는 경우 포함)는 숨김으로 되돌림, 알림 없음. "로그인 중" read-only 칸 포커스 모양은 design-system 7.2(S-3) |

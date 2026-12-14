@@ -59,16 +59,20 @@ svg.i16{width:16px;height:16px}svg.i24{width:24px;height:24px}svg.i32{width:32px
 .spin.md{width:24px;height:24px;border-width:3px}.spin.lg{width:32px;height:32px;border-width:3px}
 @keyframes rot{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.spin{animation-duration:2s}}
-.field{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
-.field label{font-size:15px;font-weight:600;color:var(--neutral-800)}
+.field{display:flex;flex-direction:column;gap:8px;margin-bottom:16px}
+.field label{font-size:15px;font-weight:600;color:var(--neutral-900)}
 .inp{position:relative}
-.inp input{width:100%;height:48px;border:1px solid var(--neutral-500);border-radius:8px;padding:0 14px;font-size:16px;background:#fff;color:var(--neutral-900)}
-.inp input:focus{outline:none;border:2px solid var(--brand-600);padding:0 13px}
-.inp input[readonly]{background:var(--neutral-100);border-color:var(--neutral-200)}
-.inp.err input{border:2px solid var(--danger-600);padding:0 13px}
+.inp input{width:100%;height:48px;border:1px solid var(--neutral-500);border-radius:8px;padding:0 16px;font-size:16px;background:#fff;color:var(--neutral-900)}
+.inp input:focus{outline:none;border:2px solid var(--brand-600);padding:0 15px}
+.inp input[readonly]{background:var(--neutral-100);border-color:transparent}
+.inp.err input{border:2px solid var(--danger-600);padding:0 15px}
+/* 테두리 우선순위 disabled > error > focus > 기본 — read-only는 배경·기본 테두리만 (design-system 7.2, 2026-12-10 U1 QA) */
+.inp input[readonly]:focus{border-color:var(--brand-600)}.inp.err input[readonly]{border-color:var(--danger-600)}
 .inp.pw input{padding-right:76px}
-.inp .show{position:absolute;right:2px;top:2px;width:72px;height:44px;border:0;background:transparent;color:var(--brand-600);font-size:15px;font-weight:600;border-radius:6px;cursor:pointer}
-.ferr{display:flex;gap:6px;align-items:flex-start;color:var(--danger-600);font-size:14px;line-height:20px}
+.inp .show{position:absolute;right:2px;top:2px;min-width:44px;height:44px;display:grid;place-items:center;padding:0 8px;border:0;background:transparent;color:var(--brand-600);font-size:15px;font-weight:600;border-radius:6px;cursor:pointer}
+.inp .show span{grid-area:1/1}.inp .show span+span,.inp .show.on span:first-child{visibility:hidden}.inp .show.on span+span{visibility:visible}
+.srst{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ferr{display:flex;gap:4px;align-items:flex-start;color:var(--danger-600);font-size:14px;line-height:20px}
 .fhelp{color:var(--neutral-600);font-size:14px;line-height:20px}
 .banner{display:flex;gap:10px;align-items:flex-start;border-radius:12px;padding:12px 14px;font-size:15px;line-height:22px;margin-bottom:16px}
 .banner .bt{flex:1}
@@ -130,7 +134,7 @@ hr{border:0;border-top:1px solid var(--neutral-200);margin:20px 0 16px}
 .dialog{position:absolute;left:20px;right:20px;top:50%;transform:translateY(-50%);background:#fff;border-radius:16px;box-shadow:var(--shadow-xl);padding:24px 20px 20px;z-index:1200;display:none}
 .dialog.on{display:block}
 .dialog h2{font-size:19px;line-height:26px;font-weight:700;margin-bottom:8px}
-.dialog p{color:var(--neutral-700);font-size:16px;line-height:24px}
+.dialog p{color:var(--neutral-900);font-size:16px;line-height:24px}
 .dialog .row{display:flex;gap:8px;margin-top:20px}
 .dialog .row .btn:first-child{flex:1}.dialog .row .btn:last-child{flex:2}
 .toast{position:absolute;left:20px;right:20px;bottom:calc(56px + var(--safe-bottom) + 12px);background:var(--neutral-800);color:#fff;border-radius:8px;padding:12px 16px;font-size:15px;box-shadow:var(--shadow-lg);z-index:1300;display:none}
@@ -186,8 +190,12 @@ const IC={
 const $=s=>document.querySelector(s);
 let view='login',ls='base';
 const SB='<div class="statusbar"><span>9:41</span><div class="notch"></div><span>●●●</span></div>';
-function pwInput(id,label,extra='',after=''){return `<div class="field"><label for="${id}">${label}</label><div class="inp pw ${after.includes('ferr')?'err':''}"><input id="${id}" type="password" ${extra}><button type="button" class="show" aria-pressed="false" aria-label="비밀번호 보기" onclick="togglePw(this)">보기</button></div>${after}</div>`}
-function togglePw(b){const i=b.previousElementSibling;const on=i.type==='password';i.type=on?'text':'password';b.textContent=on?'숨기기':'보기';b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'비밀번호 숨기기':'비밀번호 보기')}
+function pwInput(id,label,extra='',after=''){return `<div class="field"><label for="${id}">${label}</label><div class="inp pw ${after.includes('ferr')?'err':''}"><input id="${id}" type="password" ${extra}><span class="srst" aria-live="polite"></span><button type="button" class="show" aria-controls="${id}" aria-label="${label} 보기" data-l="${label}" onclick="togglePw(this)"><span aria-hidden="true">보기</span><span aria-hidden="true">숨기기</span></button></div>${after}</div>`}
+// 이름이 글자와 함께 바뀜, aria-pressed 없음, 누른 직후 polite 알림 (design-system 7.2, 01-auth 11장 — 2026-12-10)
+function togglePw(b){const w=b.parentElement,i=w.querySelector('input'),s=w.querySelector('.srst');const on=i.type==='password';i.type=on?'text':'password';b.classList.toggle('on',on);b.setAttribute('aria-label',b.dataset.l+(on?' 숨기기':' 보기'));s.textContent=on?'비밀번호가 보여요':'비밀번호가 숨겨졌어요'}
+// 제출할 때·뒤로가기 복원 때 숨김으로 되돌림 — 알림은 읽지 않고 비움 (design-system 7.2, 2026-12-10 U1 QA)
+function hidePws(root){root.querySelectorAll('.inp.pw').forEach(w=>{const i=w.querySelector('input'),b=w.querySelector('.show'),s=w.querySelector('.srst');i.type='password';b.classList.remove('on');b.setAttribute('aria-label',b.dataset.l+' 보기');s.textContent=''})}
+window.addEventListener('pageshow',e=>{if(e.persisted)hidePws(document)});
 function copyRid(b){b.innerHTML=IC.check+' 복사됨';setTimeout(()=>b.innerHTML=IC.copy+' 복사',2000)}
 const RID='<div class="rid">요청 ID 0193a6f2<button type="button" aria-label="요청 ID 복사" onclick="copyRid(this)">'+IC.copy+' 복사</button></div>';
 
@@ -205,7 +213,7 @@ function login(){
    ${B?`<div class="banner danger" role="alert">${IC.alert}<div class="bt">${B}</div></div>`:''}
    <div class="field"><label for="mid">아이디</label><div class="inp ${e1?'err':''}"><input id="mid" autocomplete="username" autocapitalize="none" spellcheck="false" enterkeyhint="next" value="${idv}" ${ro}></div>${e1}</div>
    ${pwInput('mpw','비밀번호',`autocomplete="current-password" enterkeyhint="go" value="${pwv}" ${ro}`,e2)}
-   ${ls==='loading'?'<button class="btn btn-primary btn-lg" aria-busy="true"><span class="spin"></span>로그인 중</button>':`<button class="btn btn-primary btn-lg" onclick="act('[로그인] → 진입 판정(3장): 학부모·학생 → 출석 탭. 조작 패널에서 결과 상태 선택')">로그인</button>`}
+   ${ls==='loading'?'<button class="btn btn-primary btn-lg" aria-busy="true"><span class="spin"></span>로그인 중</button>':`<button class="btn btn-primary btn-lg" onclick="hidePws(this.parentElement);act('[로그인] → 진입 판정(3장): 학부모·학생 → 출석 탭. 조작 패널에서 결과 상태 선택')">로그인</button>`}
    <button class="btn btn-tertiary" style="margin-top:8px" onclick="act('아이디·비밀번호 찾기 → 1-6 (구현 전 L-D1). 학생은 1-6에서 학부모 계정 안내')">아이디·비밀번호 찾기</button>
    <hr><p style="color:var(--neutral-600);font-size:15px;margin-bottom:8px">처음이신가요?</p>
    <button class="btn btn-secondary" onclick="act('[가족 코드로 가입] → 1-4 (구현 전 L-D1)')">가족 코드로 가입</button>
