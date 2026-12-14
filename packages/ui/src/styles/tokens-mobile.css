@@ -60,6 +60,18 @@
   --field-message-size: 0.875rem; /* 14 */
   --field-message-line: 1.25rem; /* 20 */
 
+  /* ---------- 7.10 확인 대화상자 — 가운데 대화상자 폭 화면 −40, 최대 440 (값은 프로토타입 00-foundation .cdialog) ---------- */
+  /* 화면 −40은 오버레이 양옆 여백 20 + max-width 100%로 만든다 (Dialog.module.css).
+     440 = 앱 폭 480(5.6 — 481px 이상 화면) − 40 */
+  --dialog-width: 27.5rem; /* 440 */
+  --dialog-radius: var(--radius-xl);
+  /* 위 24 · 양옆 20 · 아래 20 */
+  --dialog-padding: var(--space-7) var(--space-6) var(--space-6);
+  --dialog-body-gap: var(--space-3); /* 제목 → 본문 8 */
+  --dialog-actions-gap: var(--space-6); /* 본문 → 버튼 20 */
+  /* 버튼 가로 2개 [보조 1/3] [주 2/3] (7.1) */
+  --dialog-actions-columns: 1fr 2fr;
+
   /* ---------- 7.7 배지·태그 ---------- */
   --badge-height: 1.5rem; /* 24 */
   --badge-font-size: 0.8125rem; /* 13 */

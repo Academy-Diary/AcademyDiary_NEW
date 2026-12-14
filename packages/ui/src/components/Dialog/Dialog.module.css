@@ -1,0 +1,80 @@
+/*
+ * design-system 7.10 확인 대화상자 (7.9 모달 규칙 중 크기·닫기·접근성).
+ * 웹: sm 400, radius-lg / 모바일: 가운데, 폭 화면 −40(최대 440), radius-xl, 버튼 가로 2개 — 값은 tokens-web/mobile --dialog-*.
+ * shadow-xl, 딤 color-bg-overlay, z-modal. 내용이 길면 제목·버튼은 고정하고 본문만 스크롤(넘칠 때 본문이 Tab 포커스를 받음).
+ */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* 위아래 40 → 최대 높이 화면 −80 (7.9), 양옆 20 → 모바일 폭 화면 −40 (7.10). 안전 영역은 위아래에 더한다 */
+  padding: calc(var(--space-9) + env(safe-area-inset-top)) var(--space-6)
+    calc(var(--space-9) + env(safe-area-inset-bottom));
+  background: var(--color-bg-overlay);
+}
+
+.overlay[data-entering] {
+  animation: dialog-fade var(--duration-slow) var(--ease-standard);
+}
+
+.modal {
+  display: flex;
+  flex-direction: column;
+  width: var(--dialog-width);
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: var(--dialog-radius);
+  background: var(--color-bg-surface);
+  box-shadow: var(--shadow-xl);
+  outline: none;
+}
+
+.dialog {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: var(--dialog-padding);
+}
+
+/* 열릴 때 대화상자 자체가 포커스를 받는다(제목부터 읽힘) — 링은 그리지 않는다.
+   앱이 base.css(:focus-visible)를 나중에 불러오므로 우선순위를 높여 둔다 */
+.dialog,
+.dialog:focus-visible {
+  outline: none;
+}
+
+.title {
+  flex: none;
+  font-size: var(--text-h2-size);
+  line-height: var(--text-h2-line);
+  font-weight: var(--text-h2-weight);
+}
+
+.body {
+  min-height: 0;
+  margin-top: var(--dialog-body-gap);
+  overflow-y: auto;
+  font-size: var(--text-body-size);
+  line-height: var(--text-body-line);
+  color: var(--color-text-primary);
+}
+
+.actions {
+  flex: none;
+  display: grid;
+  grid-auto-flow: column;
+  grid-template-columns: var(--dialog-actions-columns);
+  justify-content: end;
+  gap: var(--space-3);
+  margin-top: var(--dialog-actions-gap);
+}
+
+/* 투명도만 바꾼다 — 움직임 줄이기 설정에서도 그대로 (5.5) */
+@keyframes dialog-fade {
+  from {
+    opacity: 0;
+  }
+}

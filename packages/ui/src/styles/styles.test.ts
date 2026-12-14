@@ -100,3 +100,41 @@ describe('U1a 입력 칸 (designer 결정안 2026-12-10 승인)', () => {
     expect(password).toMatch(/\.capsLock\s*\{\s*color: var\(--color-status-warning-fg\)/);
   });
 });
+
+describe('U1b 확인 대화상자 (designer 결정안 2026-12-10 승인)', () => {
+  const names = [
+    'dialog-width',
+    'dialog-radius',
+    'dialog-padding',
+    'dialog-body-gap',
+    'dialog-actions-gap',
+    'dialog-actions-columns',
+  ];
+
+  it('토큰: 웹 sm 400 / 모바일 최대 440', () => {
+    expect(values(web, names)).toEqual({
+      'dialog-width': '25rem',
+      'dialog-radius': 'var(--radius-lg)',
+      'dialog-padding': 'var(--space-6) var(--space-7) var(--space-5)',
+      'dialog-body-gap': 'var(--space-5)',
+      'dialog-actions-gap': 'var(--space-7)',
+      'dialog-actions-columns': 'none',
+    });
+    expect(values(mobile, names)).toEqual({
+      'dialog-width': '27.5rem',
+      'dialog-radius': 'var(--radius-xl)',
+      'dialog-padding': 'var(--space-7) var(--space-6) var(--space-6)',
+      'dialog-body-gap': 'var(--space-3)',
+      'dialog-actions-gap': 'var(--space-6)',
+      'dialog-actions-columns': '1fr 2fr',
+    });
+  });
+
+  it('최대 높이 화면 −80(위아래 40), 넘치면 본문만 스크롤', () => {
+    const dialog = strip(read('components/Dialog/Dialog.module.css'));
+    expect(dialog).toMatch(
+      /\.overlay\s*\{[^}]*padding: calc\(var\(--space-9\) \+ env\(safe-area-inset-top\)\)/,
+    );
+    expect(dialog).toMatch(/\.body\s*\{[^}]*overflow-y: auto/);
+  });
+});
