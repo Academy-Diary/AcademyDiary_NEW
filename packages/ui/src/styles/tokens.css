@@ -143,9 +143,11 @@
   --color-menu-item-danger-fg: var(--danger-600);
   /* 7.9 바텀시트 손잡이 */
   --color-sheet-handle: var(--neutral-300);
+  /* 7.2 입력·7.3·7.4 폼 컨트롤 error — 테두리 2px·칸 아래 문구·⚠ 아이콘 모두 danger-600 (흰 배경 4.8:1) */
+  --color-field-error: var(--danger-600);
   /*
    * 진한 배경(토스트 neutral-800·danger-700) 위 글자 버튼의 hover·pressed 배경 — 흰색 반투명.
-   * 7장 공통 상태(hover 한 단계·pressed 두 단계)를 진한 배경에 맞춘 것. 🔎 designer 확인 대상(3.3 미등록)
+   * 7장 공통 상태(hover 한 단계·pressed 두 단계)를 진한 배경에 맞춘 것 (3.3 등록 2026-12-02, pressed 0.18)
    */
   --color-on-inverse-hover: rgba(255, 255, 255, 0.12);
   --color-on-inverse-pressed: rgba(255, 255, 255, 0.18);

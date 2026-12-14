@@ -55,6 +55,10 @@
   /* ---------- 7.2 입력 (iOS 자동 확대 방지 16px 이상) ---------- */
   --input-height: 3rem; /* 48 */
   --input-font-size: 1rem; /* 16 */
+  --input-padding-x: var(--space-5); /* 칸 안 좌우 16 */
+  /* 칸 아래 도움말·에러 글자 14/20 — 학부모 연령대, 다음 할 일을 알려 주는 핵심 정보 (U1 결정안 6.1) */
+  --field-message-size: 0.875rem; /* 14 */
+  --field-message-line: 1.25rem; /* 20 */
 
   /* ---------- 7.7 배지·태그 ---------- */
   --badge-height: 1.5rem; /* 24 */
