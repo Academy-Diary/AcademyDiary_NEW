@@ -11,7 +11,7 @@
  *   academy 1001 · academy_member 2001 · auth_session 3001 · family 4001 · refresh_token 5001 · user 6001).
  * - `FOREIGN_KEY_CHECKS`는 세션 변수라 풀에서 연결 하나를 잡아 그 연결에서만 끄고 켠다. 다시 켜지 못한 연결은 버린다(QA I-5).
  * - 행은 DB CHECK를 지키는 기본값으로 만든다: 학원 `PENDING` ↔ 처리 정보 없음, 소속 `ACTIVE`·`LEFT` ↔ `joined_at`, 학부모·학생 ↔ 가족.
- * - 비밀번호 해시는 로그인하지 않는 테스트용 더미 문자열이다(로그인 e2e는 A6에서 실제 해시를 넣는다).
+ * - 비밀번호 해시는 기본이 로그인하지 않는 테스트용 더미 문자열이다. 로그인 e2e는 `passwordHash`로 실제 해시를 넣는다(A6).
  */
 import {
   AcademyStatus,
@@ -78,6 +78,8 @@ export interface UserFixture {
   systemRole?: SystemRole;
   lastWebAcademyId?: number | null;
   lastMobileAcademyId?: number | null;
+  /** 로그인 e2e용 실제 해시 (기본: 검증할 수 없는 더미 문자열) */
+  passwordHash?: string;
 }
 
 export async function createUser(db: Database, o: UserFixture = {}): Promise<number> {
@@ -85,7 +87,7 @@ export async function createUser(db: Database, o: UserFixture = {}): Promise<num
     .insert(user)
     .values({
       loginId: o.loginId ?? `u_${nextSeq()}`,
-      passwordHash: 'fixture-not-a-real-hash',
+      passwordHash: o.passwordHash ?? 'fixture-not-a-real-hash',
       name: o.name ?? '테스트',
       status: o.status ?? UserStatus.ACTIVE,
       systemRole: o.systemRole ?? SystemRole.USER,
