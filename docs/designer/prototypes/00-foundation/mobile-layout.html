@@ -84,13 +84,13 @@ svg.i16{width:16px;height:16px}svg.i24{width:24px;height:24px}svg.i32{width:32px
 @media (prefers-reduced-motion:reduce){.sk{animation:none}}
 
 /* 상태 */
-.state{display:flex;flex-direction:column;align-items:center;text-align:center;padding:48px 4px 24px;gap:8px}
+.state{display:flex;flex-direction:column;align-items:center;text-align:center;padding:48px 24px 24px;gap:8px}
 .state .ic{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;margin-bottom:8px;background:var(--neutral-100);color:var(--neutral-500)}
 .state .ic.danger{background:var(--danger-50);color:var(--danger-500)}
 .state .ic.warning{background:var(--warning-50);color:var(--warning-600)}
 .state h2{font-size:19px;line-height:26px;font-weight:700}
 .state p{color:var(--neutral-600);font-size:17px;line-height:26px}
-.state .btns{display:flex;flex-direction:column;gap:8px;margin-top:20px;width:100%}
+.state .btns{display:flex;flex-direction:column;gap:8px;margin-top:12px;width:100%}
 .btn{display:flex;align-items:center;justify-content:center;gap:8px;height:48px;padding:0 16px;border-radius:8px;font-size:16px;font-weight:600;border:1px solid transparent;cursor:pointer;width:100%}
 .btn-primary{background:var(--brand-600);color:#fff}.btn-primary:active{background:var(--brand-800)}
 .btn-secondary{background:#fff;border-color:var(--neutral-500);color:var(--neutral-900)}.btn-secondary:active{background:var(--neutral-100)}
@@ -149,7 +149,8 @@ svg.i16{width:16px;height:16px}svg.i24{width:24px;height:24px}svg.i32{width:32px
 /* 전체 화면 상태 */
 .fullstate{position:absolute;left:0;right:0;bottom:0;top:var(--safe-top);background:var(--neutral-50);z-index:900;display:none;flex-direction:column}
 .is-full .fullstate{display:flex}
-.fullstate .fs-body{flex:1;padding:24px 20px calc(24px + var(--safe-bottom));display:flex;flex-direction:column;justify-content:center}
+.fullstate .fs-body{flex:1;padding:20px 16px calc(20px + var(--safe-bottom));display:flex;flex-direction:column;justify-content:center}
+.fullstate .state{padding:40px 24px} /* 전체 화면 여백 = 틀 16·20 + 상태 블록 24·40 → 좌우 40·위아래 60 (00-layout 4장, 2026-12-15) */
 
 /* 주석 */
 .notes{width:440px;font-size:14px;line-height:22px;color:#2A303A}
@@ -374,7 +375,7 @@ svg.i16{width:16px;height:16px}svg.i24{width:24px;height:24px}svg.i32{width:32px
         memo('빈 상태 (L-S2) — 예시',['빈 상태 문구 예시예요. 화면별 문구는 각 기능 명세에서 정의해요(design-system 7.13).','학부모·학생에게는 주 동작 버튼이 없는 "볼 것이 없음" 유형이에요.']);break;
       case 'error':
         h=stateBlock({k:'danger',i:'alert',t:'일시적인 문제로 화면을 불러오지 못했어요',d:'잠시 후 다시 시도해 주세요. 문제가 계속되면 원장님에게 알려 주세요.',b:'<button class="btn btn-secondary">다시 시도</button>'});
-        memo('에러 — 일시적 (L-S3a)',['5xx·시간 초과. 상단 바와 탭 바 사이에 표시해요.','문의 대상: 모바일 = 원장님 / 웹 = 운영자.','[다시 시도]는 탭 안이든 화면 전체든 Secondary(2026-12-14 사용자 결정, design-system 7.1).']);break;
+        memo('에러 — 일시적 (L-S3a)',['5xx·시간 초과. 상단 바와 탭 바 사이에 표시해요.','문의 대상: 모바일 = 원장님 / 웹 = 운영자.','[다시 시도]는 탭 안이든 화면 전체든 Secondary(2026-12-14 사용자 결정, design-system 7.1).','여백: 탭 안 상태 화면은 콘텐츠 좌우 20 + 상태 블록 안쪽 24 = 44, 설명 → 버튼 간격 20(00-layout 4장, 2026-12-15).']);break;
       case 'forbidden':
         h=stateBlock({k:'warning',i:'lock',t:'이 화면을 볼 수 있는 권한이 없어요',d:'학부모만 이용할 수 있는 메뉴예요. 권한이 필요하면 원장님에게 문의해 주세요.',b:'<button class="btn btn-secondary">처음 화면으로</button>'});
         memo('권한 없음 (L-S4)',['예: 학생이 학원비 알림 링크를 연 경우.','문구는 00-layout 4장 L-S4 "{역할}만 이용할 수 있는 메뉴예요. 권한이 필요하면 원장님에게 문의해 주세요."를 따라요.']);break;
@@ -397,15 +398,15 @@ svg.i16{width:16px;height:16px}svg.i24{width:24px;height:24px}svg.i32{width:32px
     };});
     // 전체 화면 상태
     var fs=document.getElementById('fullstate'),f='';
-    var FULLNOTE=['학원 단위로 막힌 상태라 상단 바·탭 바 없이 전체 화면으로 보여줘요. 셸 탭 바도 숨겨요(셸에 알림 — 3.5 브리지 검토).','이 상태에서는 알림함을 볼 수 없고 푸시로만 받아요(1차 허용 — D-Q9). 푸시를 탭해도 이 화면을 그대로 보여줘요.'];
+    var FULLNOTE=['학원 단위로 막힌 상태라 상단 바·탭 바 없이 전체 화면으로 보여줘요. 셸 탭 바도 숨겨요(셸에 알림 — 3.5 브리지 검토).','이 상태에서는 알림함을 볼 수 없고 푸시로만 받아요(1차 허용 — D-Q9). 푸시를 탭해도 이 화면을 그대로 보여줘요.','여백: 화면 가장자리에서 내용까지 좌우 40·위아래 60(+안전 영역) — 390 폭에서 버튼 310(00-layout 4장, 2026-12-15). 이 프로토타입은 기기 테두리 10px 안쪽이라 버튼이 290으로 보여요.'];
     if(S.state==='consent'){
       f=stateBlock({k:'warning',i:'hourglass',t:'보호자 동의를 기다리고 있어요',d:'만 14세 미만은 보호자 동의가 있어야 이용할 수 있어요. 학부모님 앱으로 동의 요청을 보냈어요.',
         b:'<button class="btn btn-primary">새로고침</button><button class="btn btn-secondary">로그아웃</button>'});
       memo('보호자 동의 대기 — 학생 (L-S5c)',FULLNOTE.concat(['user.status = PENDING_CONSENT. 위 설명은 같은 가족의 학부모가 이미 가입한 경우예요.','버튼: [새로고침] Primary + [로그아웃] Secondary. [로그아웃]은 어느 상태 화면에서나 Secondary(2026-12-14 사용자 결정, design-system 7.1).','학부모 미가입 시(00-layout 4장 L-S5c): "학부모님이 가족 코드로 가입한 뒤 동의할 수 있어요." — 두 번째 문장 대신 쓸지 덧붙일지는 Phase 1 가입 설계 때 확정(사용자 결정, 2026-12-01).']));
     }else if(S.state==='noacad'){
       f=stateBlock({i:'inbox',t:'이용할 수 있는 학원이 없어요',d:'가족 코드가 있다면 학원을 추가할 수 있어요. 원장·강사는 웹에서 이용해 주세요.',
-        b:'<button class="btn btn-primary">'+ic('plus')+'가족 코드로 학원 추가</button><button class="btn btn-secondary">로그아웃</button>'});
-      memo('이용할 학원 없음 (L-S9)',FULLNOTE.concat(['로그인했지만 모바일에서 쓸 수 있는 ACTIVE 소속(학부모·학생)이 없을 때.','버튼: [가족 코드로 학원 추가] Primary + [로그아웃] Secondary(2026-12-14 사용자 결정, design-system 7.1).']));
+        b:'<button class="btn btn-primary">가족 코드로 학원 추가</button><button class="btn btn-secondary">로그아웃</button>'});
+      memo('이용할 학원 없음 (L-S9)',FULLNOTE.concat(['로그인했지만 모바일에서 쓸 수 있는 ACTIVE 소속(학부모·학생)이 없을 때.','버튼: [가족 코드로 학원 추가] Primary + [로그아웃] Secondary(2026-12-14 사용자 결정, design-system 7.1). 상태 화면 버튼은 아이콘 없이 글자만(design-system 7.18, 2026-12-15).']));
     }else if(S.state==='offlineFull'){
       f=stateBlock({k:'warning',i:'wifi-off',t:'인터넷에 연결되어 있지 않아요',d:'Wi-Fi나 모바일 데이터를 확인한 뒤 다시 시도해 주세요.',
         b:'<button class="btn btn-secondary">다시 시도</button>'});

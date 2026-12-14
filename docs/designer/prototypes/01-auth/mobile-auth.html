@@ -99,7 +99,8 @@ hr{border:0;border-top:1px solid var(--neutral-200);margin:20px 0 16px}
 .ic.neutral{background:var(--neutral-100);color:var(--neutral-600)}
 .state h1{font-size:19px;line-height:26px;font-weight:700}
 .state p.desc{color:var(--neutral-600);font-size:17px;line-height:26px}
-.state .btns{display:flex;flex-direction:column;gap:8px;margin-top:24px;width:100%}
+.state .btns{display:flex;flex-direction:column;gap:8px;margin-top:12px;width:100%}
+.body.fsb{display:flex;flex-direction:column;justify-content:center;padding:20px 16px calc(20px + var(--safe-bottom))}.body.fsb .state{padding:40px 24px} /* 전체 화면 상태 여백 좌우 40·위아래 60 (00-layout 4장, 2026-12-15) */
 
 .topbar{height:56px;flex:none;background:#fff;display:flex;align-items:center;padding:0 8px;position:relative;border-bottom:1px solid var(--neutral-200)}
 .ibtn{width:44px;height:44px;border:0;background:transparent;border-radius:22px;display:grid;place-items:center;color:var(--neutral-800);cursor:pointer}
@@ -271,7 +272,7 @@ function pw(){return SB+`<div class="topbar"><button class="ibtn" aria-label="�
    <p class="cap" style="font-size:14px;line-height:20px">비밀번호를 바꾸면 다른 기기와 브라우저에서는 다시 로그인해야 해요.</p>
   </div>
   <div class="bottomcta"><button class="btn btn-primary btn-lg" onclick="act('성공 → 내 정보로 돌아감 + 토스트 &quot;비밀번호를 바꿨어요&quot;. 이 기기는 로그인 유지(B-8)')">비밀번호 변경</button></div>`}
-function s6d(){return SB+`<div class="body"><div class="state"><div class="ic neutral">${IC.door}</div><h1>이 학원을 더 이상 이용할 수 없어요</h1><p class="desc">다온수학학원의 소속이 해제됐어요. 궁금한 점은 학원에 문의해 주세요.</p>
+function s6d(){return SB+`<div class="body fsb"><div class="state"><div class="ic neutral">${IC.door}</div><h1>이 학원을 더 이상 이용할 수 없어요</h1><p class="desc">다온수학학원의 소속이 해제됐어요. 궁금한 점은 학원에 문의해 주세요.</p>
   <div class="btns"><button class="btn btn-primary" onclick="openSheet()">다른 학원 선택</button><button class="btn btn-secondary" onclick="act('[로그아웃] → AU-M5 확인 대화상자 → 로그인 화면')">로그아웃</button></div>
   <p class="cap" style="margin-top:24px">mom_haneul로 로그인했어요</p></div></div>${sheet(true)}<div class="toast" id="toast" role="status"></div>`}
 
@@ -289,7 +290,7 @@ const MEMO={
  home:`<h4>학원 전환 실행 (L-M3)</h4><ul><li>상단 바 학원명 → 바텀시트. 항목을 누르면 스피너 + "전환 중", 시트 유지. 첫 번째 시도는 실패 예시, 두 번째는 성공 예시.</li><li>선택 불가 항목을 누르면 이유 한 줄 표시.</li><li>성공 시 탭 기억 초기화, 역할이 바뀌면 탭 구성 변경.</li></ul>`,
  me:`<h4>AU-M4 내 정보 (1-1 최소 구성)</h4><ul><li>1-1은 로그아웃만 동작. 프로필 수정·비밀번호 변경·자녀 계정 관리는 1-6(L-D1 준비 중).</li><li>로그아웃 → 확인 대화상자(AU-Q3) → 버튼 스피너 "로그아웃 중".</li><li>앱 버전은 셸이 줄 수 있을 때만(F-4).</li></ul>`,
  pw:`<h4>AU-M3 비밀번호 변경</h4><ul><li><b>1-6 이월(backend Q1 = 1-6) — 보존용.</b> 1-1에서는 내 정보의 이 메뉴가 L-D1.</li><li>문구·검증은 웹 AU-W3과 같음. 주 버튼은 하단 고정.</li><li>예시로 "현재 비밀번호 틀림" 서버 에러 표시(backend 3.6 — 400 fieldErrors[currentPassword]).</li></ul>`,
- s6d:`<h4>L-S6d 소속 해제 (사용자 결정 2026-12-03, backend Q3 A)</h4><ul><li>사용 중 퇴원 처리됨 → <code>state = MEMBERSHIP_INACTIVE</code>. 전체 화면, 탭 바 숨김. 다른 학원으로 자동 이동하지 않음.</li><li>학원 정보가 없으면(방어) "이 학원의 소속이 해제됐어요. 궁금한 점은 학원에 문의해 주세요."</li><li>[다른 학원 선택]은 같은 바텀시트(해제된 학원은 목록에 없어 ✓ 항목 없음). 다른 소속이 없으면 [가족 코드로 학원 추가] + [로그아웃].</li><li>[로그아웃]은 AU-M5 확인 대화상자 포함.</li></ul>`
+ s6d:`<h4>L-S6d 소속 해제 (사용자 결정 2026-12-03, backend Q3 A)</h4><ul><li>사용 중 퇴원 처리됨 → <code>state = MEMBERSHIP_INACTIVE</code>. 전체 화면, 탭 바 숨김. 다른 학원으로 자동 이동하지 않음.</li><li>학원 정보가 없거나 학원명이 비었거나 공백뿐이면(방어) "이 학원의 소속이 해제됐어요. 궁금한 점은 학원에 문의해 주세요."(01-auth 8.2·4.3, 2026-12-15)</li><li>여백: 화면 가장자리에서 내용까지 좌우 40·위아래 60(+안전 영역) — 390 폭에서 버튼 310(00-layout 4장, 2026-12-15).</li><li>[다른 학원 선택]은 같은 바텀시트(해제된 학원은 목록에 없어 ✓ 항목 없음). 다른 소속이 없으면 [가족 코드로 학원 추가] + [로그아웃].</li><li>[로그아웃]은 AU-M5 확인 대화상자 포함.</li></ul>`
 };
 function act(t){const a=$('#memoAct');a.innerHTML='<b>방금 누른 것:</b> '+t;a.classList.add('on')}
 function render(){
