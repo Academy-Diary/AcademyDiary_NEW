@@ -120,7 +120,7 @@ describe('AuthGuard', () => {
     expect(getAuthContext(request)).toEqual({
       userId: 12,
       sessionId: 34,
-      academyId: 5,
+      tokenAcademyId: 5,
       product: AuthProduct.MOBILE,
       userStatus: UserStatus.PENDING_CONSENT,
       systemRole: SystemRole.ADMIN,

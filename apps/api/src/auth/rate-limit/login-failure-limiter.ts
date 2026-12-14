@@ -99,7 +99,7 @@ interface Entry {
  * 메모리 구현. `Map`의 삽입 순서를 LRU 순서로 쓴다(사용할 때 지웠다 다시 넣어 맨 뒤로).
  * `acquire`는 동기 코드로 확인과 기록을 한 번에 하므로 이벤트 루프 안에서 원자적이다.
  * 정리는 타이머 대신 **호출 때 마지막 정리로부터 1분이 지났으면** 한다 — 종료 시 타이머 정리가 필요 없고 가짜 시계로 시험할 수 있다.
- * Nest 등록은 이 클래스를 쓰는 모듈(A6 `AuthModule`)에서 `{ provide: LoginFailureLimiter, useValue: new MemoryLoginFailureLimiter() }`(단일 인스턴스).
+ * Nest 등록은 `AuthModule`에서 `{ provide: LoginFailureLimiter, useFactory: () => new MemoryLoginFailureLimiter() }`(앱마다 1개 — A6).
  */
 export class MemoryLoginFailureLimiter extends LoginFailureLimiter {
   readonly #entries = new Map<string, Entry>();

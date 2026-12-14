@@ -88,6 +88,22 @@ describe('SessionService', () => {
     expect(findMock).toHaveBeenLastCalledWith(tx, 7);
   });
 
+  it('resolveLoginSession: 소속을 한 번만 읽어 기본 학원(2.5)과 그 학원의 세션을 같은 행으로 (QA A4 I-2)', async () => {
+    const result = await service.resolveLoginSession({ ...user, lastWebAcademyId: 5 }, AuthProduct.WEB, tx);
+    expect(findMock).toHaveBeenCalledExactlyOnceWith(tx, 7);
+    expect(result.academyId).toBe(5);
+    expect(result.session.state).toBe(SessionState.MEMBERSHIP_PENDING);
+    expect(result.session.activeAcademy).toMatchObject({ academyId: 5, memberId: 2, role: MemberRole.TEACHER });
+    expect(SessionResponseSchema.safeParse(result.session).success).toBe(true);
+
+    findMock.mockResolvedValueOnce([]);
+    expect(await service.resolveLoginSession(user, AuthProduct.MOBILE)).toMatchObject({
+      academyId: null,
+      session: { state: SessionState.NO_ACADEMY, activeAcademy: null, memberships: [] },
+    });
+    expect(findMock).toHaveBeenLastCalledWith(db, 7);
+  });
+
   it('resolveDefaultAcademyId: 사용자의 last 값과 소속으로 2.5 규칙을 적용한다', async () => {
     expect(await service.resolveDefaultAcademyId(user, AuthProduct.WEB)).toBe(3);
     expect(await service.resolveDefaultAcademyId({ ...user, lastWebAcademyId: 5 }, AuthProduct.WEB)).toBe(5);

@@ -52,12 +52,12 @@ describe('가드 (e2e)', () => {
   };
 
   describe('AuthGuard', () => {
-    it('통과: 컨텍스트는 세션의 제품·DB 상태, aid는 토큰 값 그대로', async () => {
+    it('통과: 컨텍스트는 세션의 제품·DB 상태, aid는 확인 전 토큰 값 그대로(tokenAcademyId — academyId 키 없음)', async () => {
       const userId = await createUser(db, { status: UserStatus.PENDING_CONSENT });
       const sessionId = await createSession(db, userId, { product: AuthProduct.MOBILE });
       const { token } = await tokens.issue({ userId, sessionId, academyId: MISSING_ID });
       const res = await call('me', token).expect(200);
-      expect(res.body).toEqual({ userId, sessionId, academyId: MISSING_ID, product: 'MOBILE', userStatus: 'PENDING_CONSENT', systemRole: 'USER' });
+      expect(res.body).toEqual({ userId, sessionId, tokenAcademyId: MISSING_ID, product: 'MOBILE', userStatus: 'PENDING_CONSENT', systemRole: 'USER' });
     });
 
     it('헤더 없음·Basic → AUTH_REQUIRED, 만료 → AUTH_TOKEN_EXPIRED, 다른 키·alg none·typ·iss·aud → AUTH_TOKEN_INVALID', async () => {
@@ -164,7 +164,7 @@ describe('가드 (e2e)', () => {
       await createMember(db, teacher, academyId, { role: MemberRole.TEACHER });
       await createMember(db, parent, academyId, { role: MemberRole.PARENT });
       const res = await call('teacher', await tokenFor(chief, academyId)).expect(200);
-      expect(res.body).toMatchObject({ userId: chief, academyId, memberId, role: 'CHIEF', product: 'WEB' });
+      expect(res.body).toMatchObject({ userId: chief, tokenAcademyId: academyId, academyId, memberId, role: 'CHIEF', product: 'WEB' });
       expectError(await call('chief', await tokenFor(teacher, academyId)), 403, 'FORBIDDEN');
       expectError(await call('teacher', await tokenFor(parent, academyId, { product: AuthProduct.MOBILE })), 403, 'FORBIDDEN');
     });

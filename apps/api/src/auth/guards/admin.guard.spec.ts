@@ -23,7 +23,7 @@ class AdminClass {
 function contextOf(route: string, systemRole?: SystemRole, cls: new () => object = Routes): ExecutionContext {
   const request = {};
   if (systemRole) {
-    const auth: AuthContext = { userId: 1, sessionId: 2, academyId: null, product: AuthProduct.WEB, userStatus: UserStatus.ACTIVE, systemRole };
+    const auth: AuthContext = { userId: 1, sessionId: 2, tokenAcademyId: null, product: AuthProduct.WEB, userStatus: UserStatus.ACTIVE, systemRole };
     setAuthContext(request, auth);
   }
   return {

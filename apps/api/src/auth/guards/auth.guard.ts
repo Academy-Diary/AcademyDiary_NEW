@@ -63,7 +63,7 @@ export class AuthGuard implements CanActivate {
     setAuthContext(request, {
       userId: claims.userId,
       sessionId: claims.sessionId,
-      academyId: claims.academyId,
+      tokenAcademyId: claims.academyId,
       product: session.product,
       userStatus: session.userStatus,
       systemRole: session.systemRole,

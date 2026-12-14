@@ -348,14 +348,14 @@
 | JWT 만료(`ERR_JWT_EXPIRED`) | 401 `AUTH_TOKEN_EXPIRED` |
 | 서명·형식·`alg`·`iss`·`aud`·`typ`·클레임 오류 | 401 `AUTH_TOKEN_INVALID` |
 | `auth_session`(PK = `sid`) + `user` 조회: 없음, `user_id ≠ sub`, 폐기됨, 만료, `WITHDRAWN` | 401 `AUTH_SESSION_REVOKED` |
-| 통과 | 컨텍스트 `{ userId, sessionId, academyId(aid), product, userStatus, systemRole }` |
+| 통과 | 컨텍스트 `{ userId, sessionId, tokenAcademyId(aid — 소속 확인 전 값), product, userStatus, systemRole }` |
 
 - 비밀번호 변경 강제 단계는 1-6에서 이 표에 추가한다(16.2).
 
 ### 4.2 `AcademyGuard` (`@AcademyRoles(...)`) ✅
 - `aid`로 소속 + 학원 1쿼리 → 2.4 순서대로 403 코드 → `READY`면 역할 확인(`CHIEF ⊃ TEACHER`) → 아니면 403 `FORBIDDEN`.
 - ☑️ `@AllowAcademyStates(...)` (사용자 결정 2026-12-10): 지정한 `state`의 **조건만 면제하고 다시 판정**한다 — 그보다 뒤 순서의 막힘과 역할 확인은 그대로(예: 학원 `PENDING`을 허용해도 소속 `PENDING`이면 403 `MEMBERSHIP_PENDING`). 지정할 수 있는 `state`는 소속 행이 있어야 생기는 6종(`CONSENT_PENDING`·`ACADEMY_SUSPENDED`·`ACADEMY_REJECTED`·`ACADEMY_PENDING`·`MEMBERSHIP_REJECTED`·`MEMBERSHIP_PENDING`)뿐이고, `@AcademyRoles`와 함께만 쓴다(없으면 설정 오류 500). 쓰는 곳은 00-common 8장.
-- `@CurrentAuth()`에 `memberId`·`role` 추가.
+- `@CurrentAuth()`에 소속을 확인한 `academyId`·`memberId`·`role` 추가.
 
 ### 4.3 `AdminGuard` (`@AdminOnly()`) ✅
 - DB의 `user.system_role = ADMIN`. 아니면 403 `FORBIDDEN`.
@@ -628,6 +628,7 @@ B4의 `src/config/app-config.ts`(Zod로 env 1회 파싱, 실패 시 기동 중�
 | 2026-12-03 | 사용자 결정 S-1(A2 리뷰, QA Y-1): 6.3 `TRUST_PROXY` CIDR 접두사 하한 IPv4 `/8`·IPv6 `/16` |
 | 2026-12-10 | 사용자 결정(A5 리뷰, QA S-1): 4.2 `@AllowAcademyStates` — 지정한 state의 조건만 면제하고 다시 판정(뒤 순서 막힘·역할 확인 유지), 지정 가능 6종, `@AcademyRoles`와 함께만 |
 | 2026-12-03 | 사용자 결정 S-1(A1 리뷰): 3.1 로그인 길이 초과 문구("아이디는 30자 이하로 입력해 주세요" / "비밀번호는 128자 이하로 입력해 주세요") 지정, 프론트 입력 칸 `maxLength` 30/128 |
+| 2026-12-14 | 내부 컨텍스트 필드 이름 academyId → tokenAcademyId (QA A5 Y-4, API 계약 영향 없음) — 4.1·4.2 |
 
 ---
 

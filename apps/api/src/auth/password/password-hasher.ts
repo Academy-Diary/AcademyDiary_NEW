@@ -151,7 +151,7 @@ function assertPasswordInput(password: string): void {
 
 /**
  * 비밀번호 해시·검증. 운영은 기본 파라미터, 단위 테스트는 작은 파라미터를 넣어 빠르게 돌린다(계획 9장).
- * Nest 프로바이더 등록은 이 클래스를 쓰는 첫 모듈(A5·A6 `AuthModule`)에서 `useValue: new PasswordHasher()`로 한다.
+ * Nest 프로바이더 등록은 `AuthModule`에서 `useFactory`로 한다(앱마다 1개 — A6).
  */
 export class PasswordHasher {
   readonly params: Readonly<Argon2idParams>;
