@@ -148,6 +148,66 @@ test('전체 화면 상태의 아직 없는 버튼 → L-D1(개발용), [뒤로]
   ).toBeVisible();
 });
 
+test('L-D1 왕복을 되풀이해도 기록이 쌓이지 않고, 브라우저 뒤로는 L-D1 → 상태 화면 → 앱 밖 (tester C1-4 B-2)', async ({
+  page,
+}) => {
+  const status = page.getByRole('heading', { level: 1, name: '이용할 수 있는 학원이 없어요' });
+  const preparing = page.getByRole('heading', { level: 1, name: '이 화면은 준비 중이에요' });
+  const openPreparing = async () => {
+    await page.getByRole('button', { name: '가족 코드로 학원 추가' }).click();
+    await expect(preparing).toBeVisible();
+  };
+  const pressBack = async () => {
+    await page.getByRole('button', { name: '뒤로' }).click();
+    await expect(status).toBeVisible();
+  };
+  const historyLength = () => page.evaluate(() => window.history.length);
+
+  await page.goto('/?mock=no-academy'); // 기록: about:blank → 앱
+  await expect(status).toBeVisible();
+  await openPreparing();
+  await pressBack();
+  const length = await historyLength();
+  for (let round = 0; round < 3; round += 1) {
+    await openPreparing();
+    await pressBack();
+  }
+  expect(await historyLength()).toBe(length);
+
+  // 브라우저 뒤로: L-D1 → 상태 화면 ([뒤로]와 같음)
+  await openPreparing();
+  await page.goBack();
+  await expect(status).toBeVisible();
+
+  // L-D1에서 새로고침한 뒤에도 [뒤로]는 기록을 되돌린다
+  await openPreparing();
+  await page.reload();
+  await expect(preparing).toBeVisible();
+  await pressBack();
+  expect(await historyLength()).toBe(length);
+
+  // 상태 화면에서 브라우저 뒤로 한 번 → 앱 밖 (같은 상태 화면이 다시 나오는 헛뒤로 없음)
+  await page.goBack();
+  await expect(page).toHaveURL('about:blank');
+});
+
+test('L-D1 [뒤로]를 마우스로 더블클릭해도 한 번만 되돌린다 — 앱 밖으로 나가지 않음 (QA Y-2 — chromium에서 재현)', async ({
+  page,
+}) => {
+  await page.goto('/?mock=no-academy');
+  await page.getByRole('button', { name: '가족 코드로 학원 추가' }).click();
+  await expect(
+    page.getByRole('heading', { level: 1, name: '이 화면은 준비 중이에요' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: '뒤로' }).dblclick();
+  // 두 번째 되돌리기가 늦게 반영될 수 있어, 상태 화면에서 다시 L-D1을 열 수 있는지까지 본다
+  await expect(
+    page.getByRole('heading', { level: 1, name: '이용할 수 있는 학원이 없어요' }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: '가족 코드로 학원 추가' }).click();
+  await expect(page).toHaveURL(/\/status\?screen=add-academy$/);
+});
+
 test('시작 오류는 전체 화면 L-S3a (main + h1), [다시 시도] Secondary', async ({ page }) => {
   await page.goto('/grades?mock=refresh-error');
   await expect(

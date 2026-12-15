@@ -29,4 +29,8 @@ declare module '@tanstack/react-router' {
   interface Register {
     router: AppRouter;
   }
+  interface HistoryState {
+    /** 상태 화면(/status)에서 연 L-D1 — [뒤로]는 기록을 되돌린다 (`routes/status.tsx`, tester C1-4 B-2) */
+    fromStatusScreen?: true;
+  }
 }
