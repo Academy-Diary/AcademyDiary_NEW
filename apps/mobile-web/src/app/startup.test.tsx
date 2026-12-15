@@ -16,8 +16,6 @@ const LOGIN_PREPARING = '로그인 화면은 Phase 1-1에서 만들 예정이에
 const SERVER_ERROR = '일시적인 문제로 화면을 불러오지 못했어요';
 const OFFLINE = '인터넷에 연결되어 있지 않아요';
 const FORBIDDEN = '이 화면을 볼 수 있는 권한이 없어요';
-// 🔧 C1-2 임시: /status는 자리 화면만 (상태별 화면은 C1-4)
-const STATUS_PREPARING = '학원 상태 안내 화면은 Phase 0-5에서 만들 예정이에요.';
 
 function errorJson(status: number, code: string, requestId = 'req-test-0001') {
   return HttpResponse.json(
@@ -81,7 +79,11 @@ describe('시작 흐름', () => {
     expect(
       screen.getByText('잠시 후 다시 시도해 주세요. 문제가 계속되면 원장님에게 알려 주세요.'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '다시 시도' })).toBeInTheDocument();
+    // [다시 시도]는 Secondary (design-system 7.1, 2026-12-14)
+    expect(screen.getByRole('button', { name: '다시 시도' })).toHaveAttribute(
+      'data-variant',
+      'secondary',
+    );
     expect(screen.getByRole('button', { name: '요청 ID 복사' })).toBeInTheDocument();
     // TanStack 기본 오류 화면(영문)이 아니다 (C1-2 QA I-1)
     expect(screen.queryByText('Something went wrong!')).not.toBeInTheDocument();
@@ -94,7 +96,10 @@ describe('시작 흐름', () => {
     expect(
       screen.getByText('Wi-Fi나 모바일 데이터를 확인한 뒤 다시 시도해 주세요.'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '다시 시도' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '다시 시도' })).toHaveAttribute(
+      'data-variant',
+      'secondary',
+    );
   });
 
   it('/status로 시작했는데 재발급 네트워크 오류 → 같은 전체 화면 L-S7 (`/status` 경로 오류 컴포넌트)', async () => {
@@ -152,15 +157,17 @@ describe('시작 흐름', () => {
     ).toBeInTheDocument();
   });
 
-  it.each(['no-academy', 'admin', 'wrong-role', 'student-consent'] as const)(
-    '탭에 들어갈 수 없는 세션(%s) → /status (C1-2 자리 화면)',
-    async (name) => {
-      setMockScenario(name);
-      const { history } = renderApp('/attendance');
-      expect(await screen.findByText(STATUS_PREPARING)).toBeInTheDocument();
-      expect(history.location.pathname).toBe('/status');
-    },
-  );
+  it.each([
+    ['no-academy', '이용할 수 있는 학원이 없어요'],
+    ['admin', '이용할 수 있는 학원이 없어요'],
+    ['wrong-role', '이용할 수 있는 학원이 없어요'],
+    ['student-consent', '보호자 동의를 기다리고 있어요'],
+  ] as const)('탭에 들어갈 수 없는 세션(%s) → /status 전체 화면 "%s"', async (name, title) => {
+    setMockScenario(name);
+    const { history } = renderApp('/attendance');
+    expect(await screen.findByRole('heading', { level: 1, name: title })).toBeInTheDocument();
+    expect(history.location.pathname).toBe('/status');
+  });
 
   it('들어갈 수 있는 세션으로 /status에 오면 첫 탭으로', async () => {
     const { history } = renderApp('/status');
@@ -231,7 +238,9 @@ describe('사용 중 오류', () => {
     setMockScenario('parent-suspended');
     mockServer.use(http.get('*/api/v1/probe', () => errorJson(403, 'ACADEMY_SUSPENDED')));
     await context.api.get('/probe').catch(() => undefined);
-    expect(await screen.findByText(STATUS_PREPARING)).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { level: 1, name: '이용이 정지된 학원이에요' }),
+    ).toBeInTheDocument();
     expect(history.location.pathname).toBe('/status');
   });
 
