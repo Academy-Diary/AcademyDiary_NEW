@@ -4,11 +4,13 @@
  * - `@Throttle` 누락: `AppThrottlerGuard`를 붙이고 수치를 지정하지 않으면 첫 요청에서 500이 된다(B4 4.4, QA B4 Y3).
  * - 기본 `ThrottlerGuard` 직접 사용: 모듈의 수치 없는 default throttler 때문에 500이 되고 `Retry-After`·`RATE_LIMITED` 형식도 빠진다(QA B5 W2).
  * - 인증 데코레이터 오용(QA A5 Y-2): `@Public` + `@AcademyRoles`/`@AdminOnly`, `@AcademyRoles` 없는 `@AllowAcademyStates` — 요청 때 500.
+ * - 응답 스키마 누락(B5 Q3): 본문 있는 경로에 `@SerializeOptions({ schema })`가 없으면 스키마에 없는 값(DB 열 등)이 그대로 나간다.
  * 의도적 예외는 호출하는 쪽의 허용 목록(`<컨트롤러>.<메서드>` 또는 `<컨트롤러>.<메서드>#<파라미터 번호>`)으로 뺀다.
  */
-import { GUARDS_METADATA, MODULE_METADATA, PATH_METADATA, ROUTE_ARGS_METADATA } from '@nestjs/common/constants.js';
+import { GUARDS_METADATA, HTTP_CODE_METADATA, MODULE_METADATA, PATH_METADATA, ROUTE_ARGS_METADATA } from '@nestjs/common/constants.js';
 import { RouteParamtypes } from '@nestjs/common/enums/route-paramtypes.enum.js';
-import type { Type } from '@nestjs/common';
+import { CLASS_SERIALIZER_OPTIONS } from '@nestjs/common/serializer/class-serializer.constants.js';
+import { HttpStatus, type Type } from '@nestjs/common';
 import { ThrottlerGuard } from '@nestjs/throttler';
 
 import { ACADEMY_ROLES_KEY } from '../../src/auth/decorators/academy-roles.js';
@@ -162,6 +164,28 @@ export function findAuthDecoratorMisuse(controllers: Type<unknown>[]): string[] 
       if (routeMeta(route, ALLOW_ACADEMY_STATES_KEY) !== undefined && !hasRoles) {
         problems.push(`${label(route)} @AllowAcademyStates without @AcademyRoles`);
       }
+    }
+  }
+  return problems.sort();
+}
+
+/** `@SerializeOptions`의 schema (없으면 undefined) */
+function serializerSchemaOf(target: object): unknown {
+  return (Reflect.getMetadata(CLASS_SERIALIZER_OPTIONS, target) as { schema?: unknown } | undefined)?.schema;
+}
+
+/**
+ * 응답 스키마 누락 (B5 Q3, 00-common 11.5 — DB 행을 그대로 돌려줘도 스키마에 없는 열이 나가지 않게).
+ * 메서드에도 클래스에도 `@SerializeOptions({ schema })`가 없는 라우트. Nest `StandardSchemaSerializerInterceptor`와 같이
+ * 키별로 본다(메서드 옵션에 schema가 없으면 클래스 schema). 본문 없는 `@HttpCode(204)` 경로는 자동 제외(예: 로그아웃).
+ * 허용 목록은 받지 않는다 — 본문이 있는 운영 경로는 예외 없이 스키마를 붙인다(PM 2026-12-14, health 포함).
+ */
+export function findRoutesWithoutResponseSchema(controllers: Type<unknown>[]): string[] {
+  const problems: string[] = [];
+  for (const controller of controllers) {
+    for (const route of routeHandlers(controller)) {
+      if (Reflect.getMetadata(HTTP_CODE_METADATA, route.handler) === HttpStatus.NO_CONTENT) continue;
+      if (serializerSchemaOf(route.handler) === undefined && serializerSchemaOf(controller) === undefined) problems.push(label(route));
     }
   }
   return problems.sort();

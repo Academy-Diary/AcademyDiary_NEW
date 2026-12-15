@@ -94,6 +94,8 @@ describe('POST /api/v1/auth/login (실제 테스트 DB)', () => {
     const res = await req.send(body);
     const b = res.body as Partial<LoginResponse>;
     for (const token of [b.accessToken, b.refreshToken, cookieToken(res)]) if (typeof token === 'string') secrets.add(token);
+    // refresh는 해시(DB에 저장되는 값)도 로그에 나오면 안 된다 (QA A6b I-1)
+    for (const refresh of [b.refreshToken, cookieToken(res)]) if (typeof refresh === 'string') secrets.add(hashRefreshToken(refresh));
     return res;
   }
 
@@ -316,7 +318,7 @@ describe('POST /api/v1/auth/login (실제 테스트 DB)', () => {
 
   it('COOKIE 응답 본문에 refresh 토큰이 실리면 500 — 본문에도 Set-Cookie에도 토큰 없음 (QA A6a Y-2)', async () => {
     const leaked = generateRefreshToken();
-    secrets.add(leaked);
+    secrets.add(leaked).add(hashRefreshToken(leaked));
     const loginId = nextLoginId();
     vi.spyOn(app!.get(AuthService), 'login').mockResolvedValueOnce({
       response: {

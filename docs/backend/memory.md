@@ -30,6 +30,7 @@
 - A2 사실: Node 24 `crypto.argon2`는 namespace로 접근(이름 import는 없는 빌드에서 링크 오류), 빈 message 허용, memory 최소 8·p. proxy-addr은 `/0`·틀린 주소를 **값이 든 메시지**로 던짐 → AppConfig가 먼저 거부. `@Ip()`는 Express `req.ip`(trust proxy 반영). Nest 12 `HttpServer.getInstance()`는 타입 인자 없음
 - **1-1 A4 세션 상태 계산 구현(미커밋, 브랜치 `feat/api-session-state`, main 035306b — D1·A3 병합 상태)**: `auth/session/session-state.ts`(순수 함수: `computeSessionState` 2.4 — 가드 공유, `selectDefaultAcademyId` 2.5, `isListed/isSelectable/canKeepOnRefresh` 2.6, `toActiveAcademy`·`toSessionMemberships` 3.4), `membership.repository.ts`(`findMembershipsByUser`·`findMembershipByAcademy`·`findSessionUser`), `session-state.seed.spec.ts`(D2 시드 대조), `session.service.ts`(`buildSession`·`resolveDefaultAcademyId`, `executor`로 tx 가능, 모듈 등록은 A5), `test/support/auth-fixtures.ts`(`truncateTestTables` + 행 생성), `test/session-state.e2e-spec.ts`. 리뷰 반영 후 단위 api 626, e2e 74(5파일) 통과. PM 결정: `findSessionUser` 유지(A5와 합칠지는 A5에서), 2.5 1단계 명세 그대로, 리뷰 후 1,000줄 넘으면 A4a(계산·조회)/A4b(조립·e2e) 분할
 - **1-1 A6a 로그인 구현(미커밋, 2026-12-14, 브랜치 `feat/api-login-session-logout`, main c030345)**: 커밋 4개로 나눔 — ① 이월 기반(`AuthContext.tokenAcademyId` 개명·`AuthModule` `useFactory` 해시·카운터 + `onModuleInit` warmUp·`SessionService.resolveLoginSession`(소속 1회 조회, tx 가능)·01-auth 4.1/00-common 8장) ② 쿠키(`auth/cookies.ts` `RefreshCookie` — Nest `httpAdapter.setCookie/clearCookie`) ③ 로그인(`auth.repository.ts`·`auth.service.ts`(3.1 ③~⑩, `LoginRateLimitedException`)·`auth.controller.ts`(`POST auth/login`, Retry-After)) ④ e2e(`test/auth-login.e2e-spec.ts` 19개, 픽스처 `passwordHash`). 단위 api 675, e2e 104(7파일), 커밋별 단독 빌드 통과. 보고서 `/private/tmp/claude-501/s/305233042753/scratchpad/a6a-report.md`. **리뷰 반영(2026-12-14, QA·Gemini·PM)**: Y-2 Set-Cookie는 응답 스키마 검증 뒤, Y-1 실제 DB 2건, I-1 단위, 공백 비밀번호 e2e, 01-auth 4.2·3.1 ☑️Q4, 계획 3.7 나누기 기록 → PR A6a-1(커밋 1~3) / A6a-2(커밋 4). 보고서 `a6a-fix-report.md`. 다음: A6b(세션·로그아웃 + B5 Q3) — PM 지시 대기
+- **1-1 A6b 세션 조회·로그아웃 구현(미커밋, 2026-12-14, 브랜치 `feat/api-login-session-logout`, A6a-2 `c9b8727` 위)**: 커밋 4개 제안 — ① B5 Q3 `findRoutesWithoutResponseSchema`(운영 `AppModule` 컨트롤러만, 메서드 schema ?? 클래스 schema — Nest 인터셉터 키별 병합과 같음, `@HttpCode(204)` 자동 제외, 허용 목록 없음) + health `HealthResponseSchema`(api 안, shared 아님) ② `AuthService.session`(`findSessionUser` → `buildSession(user, auth.product, auth.tokenAcademyId)`, 사용자 없으면 401 `AUTH_SESSION_REVOKED`)·`logout`(① 본문 → ② 쿠키 → ③ `readBearerToken` + `verifyAllowExpired`, 처음 찾은 세션 1개 `LOGOUT`, DB 오류는 그대로 5xx), 로그인 ⑦도 같은 `#sessionIdByRefreshToken` 사용, 컨트롤러 `GET auth/session`(AuthGuard만)·`POST auth/logout`(`@Public`·204·쿠키를 서비스보다 먼저 삭제) ③ e2e 24개 ④ 01-auth throttler 표기(Q2)·계획 3.7·memory. 단위 api 696, e2e 131(8파일), 커밋별 단독 빌드 통과. 보고서 `/private/tmp/claude-501/s/305233042753/scratchpad/a6b-report.md`
 - **1-1 A6 착수 전 중단 (2026-12-14, 브랜치 `feat/api-login-session-logout`, main c030345)**: 이월 포함 ~1,450줄 추정 → 코드 변경 없이 나누기안 보고(A6a 쿠키+로그인+이월 기반 ~950 / A6b 세션·로그아웃+B5 Q3 ~510). 추천: Y-4 = `AuthContext.academyId` → `tokenAcademyId` 개명, B5 Q3 = `@SerializeOptions` 검사 확장(운영 컨트롤러만, `@HttpCode(204)` 자동 제외, `health` 허용 목록). PM 결정 대기. 보고서 `/private/tmp/claude-501/s/305233042753/scratchpad/a6-report.md`
 - **1-1 A5 가드 구현(미커밋, 브랜치 `feat/api-auth-guards`, A4b PR #34 위)**: `auth/auth-context.ts`(Symbol 키, `AuthContext`·`AcademyAuthContext`), `auth/decorators/*`(`@Public`·`@CurrentAuth`·`@AcademyRoles`(역할 1개 이상)·`@AllowAcademyStates`(허용 가능 6종)·`@AdminOnly`), `auth/guards/{auth,academy,admin}.guard.ts`(세 가드 모두 `APP_GUARD`, 등록 순서대로 실행 — 학원·운영자 가드는 메타데이터 있을 때만, `ROLE_INCLUDES`·`STATE_ERROR_CODES`·`resolveGuardState`), `auth/session/auth-session.repository.ts`(`findAuthSession`), `AuthModule`(AccessTokenService·SessionService 등록·export), `/health`·`TestController` `@Public`, e2e `GuardTestController`·`createSession`. 리뷰 반영(QA Y-1~Y-3) 후 **A5a(데코레이터·가드·단위, 전역 등록 없음) / A5b(전역 등록·`@Public`·e2e·메타데이터 검사 `findAuthDecoratorMisuse`·docs)로 분할**(PM 2026-12-10)
 
@@ -80,7 +81,7 @@
 ## 미해결 / 할 일
 - [x] A1 질문 해소(2026-12-03 사용자): S-1 = maxLength + 문구 지정(반영), 켈빈 기호 = 그대로. (원문) 로그인 `loginId` 30자·`password` 128자 초과 문구 미지정 → Zod 한국어 기본 문구("string이 너무 큽니다: 30문자 이하여야 합니다")가 나감. designer 문구 필요 여부 / `loginIdSchema`가 소문자 변환 뒤 검사라 켈빈 기호(U+212A)가 `k`로 바뀌어 통과(저장값은 ASCII라 무해) — 변환 전 ASCII 검사 추가 여부
 - [x] (A1 리뷰 반영) 빈 본문 → 재발급·로그아웃 스키마 `.prefault({})`, 공백뿐 문자열 → 파이프가 `''`과 같게(REQUIRED/선택이면 INVALID_FORMAT)
-- [ ] A6·A7: `refreshToken: ''`는 "본문에 있음" → 재발급 401 `AUTH_REFRESH_INVALID`(쿠키로 넘어가지 않음), 로그아웃은 ①에서 못 찾음 → ② 쿠키 → ③ Bearer 순서 계속, 결과 204. e2e로 고정
+- [ ] A7: `refreshToken: ''`는 "본문에 있음" → 재발급 401 `AUTH_REFRESH_INVALID`(쿠키로 넘어가지 않음) e2e로 고정. (로그아웃 쪽 ①에서 못 찾음 → ② → ③, 204는 A6b e2e로 고정 완료)
 - [x] 00-common 5.4 "공백만 있는 문자열 = 빈 문자열" 반영(사용자 결정 F1-P1 2026-12-03)
 - [ ] 이후 검토: 다른 기기 로그아웃(세션 목록·개별 폐기) — Q2 메모
 - [x] 1-1 설계 초안: `decisions/auth.md`·`api/01-auth.md` 작성(2026-12-03) — ① 승인 대기. Q1~Q12(범위·전환 허용·MEMBERSHIP_INACTIVE state·refresh null·요청 제한 수치·실패 카운터·Vite xfwd·TRUST_PROXY·아이디/비밀번호 규칙·라이브러리·정리 배치·해시)
@@ -116,7 +117,7 @@
 - [x] 코딩 규칙 문서화(conventions.md 초안), turbo `test:e2e` 분리 — B5 (2026-12-03)
 - [ ] e2e 격리(TRUNCATE) 검토 — ① 적용 PR에서
 - [x] B5 결정(PM 2026-12-03): Q1 e2e 실행 완료 / Q2 루트 `pnpm test:e2e`가 web Playwright도 실행 — 유지 / Q4 `drizzle.config.ts` lint 포함은 B5에서 제외(DBA 동의는 D1 쪽에서)
-- [ ] A6b (B5 Q3, PM 2026-12-14 승인) 메타데이터 검사를 `@SerializeOptions` 누락까지 확장 — health는 응답 schema를 붙여 예외 목록 없이
+- [x] A6b (B5 Q3, PM 2026-12-14 승인) 메타데이터 검사를 `@SerializeOptions` 누락까지 확장 — health는 응답 schema를 붙여 예외 목록 없이 (2026-12-14 구현)
 - [ ] (B5 Q4) `drizzle.config.ts`를 api lint 범위에 추가 — D1에서 DBA 동의 받은 뒤
 - [ ] (B5 Q5) `docs/backend/conventions.md` — QA 검사 뒤 승인(PM)
 - [x] globalSetup "건너뜀" 경로 실제 실행 확인 (drizzle/ 없음 → `적용할 마이그레이션 없음`, 2026-12-01)
@@ -138,11 +139,20 @@
 - [ ] 1-3 (QA A5 I-2): `@AllowAcademyStates`는 **추가 허용**(READY도 통과) → 재신청 서비스가 학원 `REJECTED`인지 직접 확인해 409
 - (PM 2026-12-10, QA A5 I-1) `Bearer a b`·빈 토큰 → `AUTH_REQUIRED` 유지
 - [x] A6a (QA A4 I-2 = PM L-1) `resolveLoginSession` — 로그인 트랜잭션 안에서 1회: 로그인에서 소속을 한 번만 읽어 기본 학원·세션 둘 다 계산(지금 `resolveDefaultAcademyId` + `buildSession` = 같은 쿼리 2회)
-- [ ] A6b·A7 (QA A4 I-1, login은 A6a 완료): `GET /auth/session`·switch 핸들러에 `@SerializeOptions({ schema })`, e2e에서 응답 키 집합 정확 비교
+- [ ] A7 (QA A4 I-1, login A6a·session A6b 완료): switch 핸들러 `@SerializeOptions({ schema })`(이제 메타데이터 검사가 강제), e2e에서 응답 키 집합 정확 비교
+- [x] (A6b, PM 2026-12-14 결정) 로그아웃 쿠키 삭제는 핸들러에 들어온 경우만(못 찾음·5xx 포함). 400·403 CSRF는 처리 전에 끝나 지우지 않음 — 01-auth 3.5·15장에 명시. 4장 2~5번 해석(세션 조회 사용자 없음 401 `AUTH_SESSION_REVOKED`, 로그아웃 DB 오류 5xx, Bearer는 서명 확인 후 `sid` 폐기, health 스키마 api 안)도 승인
+- [ ] (A6b 관찰) e2e DB `academy_test`를 여러 작업 폴더가 같이 쓴다 → 다른 폴더의 globalSetup이 교착 probe 테이블을 지워 `db.e2e-spec` 1건이 한 번 실패(재실행 2회 통과). 필요하면 작업 폴더별 테스트 DB 이름 — PM이 기록, 나중에 DBA와 결정(2026-12-14)
+- [ ] (QA A6b I-2, 기록만) 로그아웃 ③은 Bearer `sub`와 세션 사용자가 같은지 보지 않는다 — 3.5 명세·PM 승인(보고 4장 4번)대로. 서버 키로만 만들 수 있는 조합
+- [ ] (QA A6b I-3, 선택) 로그 검사 테스트가 파일 안 실행 순서에 의존(로그인·세션/로그아웃 e2e 둘 다 마지막 `it`). `sequence.shuffle`을 켜면 `afterAll` 검사로 옮길 것
+- [ ] (QA A6b I-4, 기록만) 로그아웃 본문 `refreshToken`은 길이 제한 없음(`z.string()`) — 긴 값도 형식 검사(43자)에서 걸러져 DB 조회 없이 204, 본문 전체는 100kb 제한(413). 명세에 길이 규칙 없음
+- [ ] (PM nit, A7 때 판단) `AuthService`가 `guards/auth.guard.ts`의 `readBearerToken`을 가져다 쓴다 — 재발급·전환에서도 쓰게 되면 공용 위치(예: `auth/tokens/`)로 옮길지 결정
 - [x] A4: 2.5 1단계는 `last_*` 학원이 정지·대기여도 고른다 — 의도대로(PM 2026-12-09, 상태 화면을 보여 줌)
 - 메모(A4 리뷰): e2e 픽스처 `truncateTestTables`는 테스트 DB 전체 테이블(마이그레이션 이력 제외)을 비우고 테이블 이름순 i번째를 `(i+1)×1000+1`부터 시작 → A5~A7 e2e도 이것을 쓴다. 모르는 학원·소속 상태는 `MEMBERSHIP_INACTIVE`(닫힌 쪽)
 
 ## 작업 로그
+- 2026-12-14: A6b 리뷰 반영(QA 통과 ⚪4·D-2건, Gemini Low 2) — 세션 조회 탈퇴 사용자 401(가드와 같게), e2e 위조 서명 Bearer·폐기된 본문 토큰에서 멈춤, 두 e2e 로그 검사에 refresh 해시, 5xx 테스트를 해시 든 `DrizzleQueryError`로, 01-auth 3.5 에러·쿠키 줄(400·403·413), 계획 40줄. 변이 5종 잡음
+- 2026-12-14: A6b 구현 — 세션 조회·로그아웃 + B5 Q3 응답 스키마 검사 + health 스키마 + 01-auth throttler 표기. typecheck·lint·test(api 696)·e2e(academy_test 131, 첫 실행 1건은 다른 폴더 동시 실행 간섭 추정, 재실행 2회 통과) 통과, 커밋별 단독 빌드 통과, 변이 13종 모두 잡힘. 보고 후 멈춤
+- 2026-12-14: PM 답 반영 — 01-auth 3.5에 쿠키 삭제 범위(400·403은 지우지 않음) 한 줄·15장 이력, 커밋 4 줄 수 재측정
 - 2026-12-14: A6a 리뷰 반영(QA Y-1·Y-2·I-1·D-2·D-3, Gemini #1~#3 일부, PM P1·P3) — 컨트롤러 Set-Cookie를 응답 스키마 검증 뒤로, 실제 DB e2e 2건(조건부 재해시·이미 폐기된 세션 보존), `verifyDummy` 대기 단위, 공백 비밀번호 e2e. 변이 R1·R2·R3·Y-2·M5 모두 잡힘. 단위 api 677, e2e 107
 - 2026-12-14: A6a 구현 — 커밋 4개(이월 기반·쿠키·로그인·e2e), typecheck·lint·test(api 675)·e2e(academy_test 104) 통과, 커밋별 단독 빌드(스크래치 트리에서 HEAD + 커밋 파일 겹치기) 모두 통과. 질문: `password_hash` 콜레이션(재해시 조건 UPDATE는 `COLLATE utf8mb4_bin`으로 처리) 등 보고서 참조
 - 2026-12-14: A6 사전 분석 — 이월 포함 ~1,450줄로 1,000 초과 예상 → PM 지시대로 구현 전 중단, 나누기안(A6a 로그인 / A6b 세션·로그아웃)·Y-4·B5 Q3 추천을 보고. 코드 변경 없음, 검증 미실행

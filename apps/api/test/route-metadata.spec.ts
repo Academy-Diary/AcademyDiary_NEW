@@ -1,8 +1,9 @@
 /**
  * 라우트 메타데이터 검사 (단위, DB 없음) — 0-5 계획 4.5 B5.
  * 운영 `AppModule`의 모든 컨트롤러 + e2e 테스트 컨트롤러가 대상이다. 새 컨트롤러는 모듈에 등록하기만 하면 자동으로 검사된다.
+ * 응답 스키마 검사(B5 Q3)만은 **운영 컨트롤러만** 본다 — 테스트 컨트롤러에는 직렬화 실패·누락을 일부러 만드는 경로가 있다.
  */
-import { Body, Controller, Get, Headers, Param, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, HttpStatus, Param, Post, Query, SerializeOptions, UseGuards } from '@nestjs/common';
 import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import { MemberRole, SessionState } from '@academy/shared';
 import { z } from 'zod';
@@ -18,6 +19,7 @@ import {
   findAuthDecoratorMisuse,
   findBaseThrottlerGuards,
   findParamsWithoutSchema,
+  findRoutesWithoutResponseSchema,
   findThrottledWithoutLimits,
 } from './support/route-metadata.js';
 import { GuardTestController } from './support/guard-test.controller.js';
@@ -54,6 +56,10 @@ describe('라우트 메타데이터 검사', () => {
 
   it('인증 데코레이터 오용이 없다 (@Public + 학원·운영자 가드, @AcademyRoles 없는 @AllowAcademyStates)', async () => {
     expect(findAuthDecoratorMisuse(await targets())).toEqual([]);
+  });
+
+  it('운영 AppModule의 본문 있는 모든 경로에 응답 스키마가 있다 (@HttpCode(204)만 제외, 허용 목록 없음)', async () => {
+    expect(findRoutesWithoutResponseSchema(await collectControllers(AppModule))).toEqual([]);
   });
 
   it('허용 목록 항목이 실제로 위반일 때만 남아 있다 (낡은 예외 방지)', async () => {
@@ -192,6 +198,50 @@ describe('라우트 메타데이터 검사', () => {
         'PublicClassController.admin @Public + @AdminOnly',
         'PublicClassController.roles @Public + @AcademyRoles',
         'RolesClassController.open @Public + @AcademyRoles',
+      ]);
+    });
+
+    it('응답 스키마 누락(메서드·클래스 단위)을 찾고, 메서드·클래스 schema와 @HttpCode(204)는 통과', () => {
+      @Controller('response')
+      class ResponseController {
+        @Get('none')
+        none() {}
+
+        @Get('method')
+        @SerializeOptions({ schema })
+        method() {}
+
+        /** schema 없이 다른 옵션만 — 직렬화가 검증하지 않는다 */
+        @Get('options-only')
+        @SerializeOptions({ validateOptions: {} })
+        optionsOnly() {}
+
+        @Post('no-content')
+        @HttpCode(HttpStatus.NO_CONTENT)
+        noContent() {}
+
+        /** 204가 아닌 상태 코드는 제외 대상이 아니다 */
+        @Post('ok')
+        @HttpCode(HttpStatus.OK)
+        ok() {}
+      }
+
+      @Controller('response-class')
+      @SerializeOptions({ schema })
+      class ClassSchemaController {
+        @Get()
+        list() {}
+
+        /** 메서드가 schema 없는 옵션만 줘도 클래스 schema가 남는다(인터셉터의 키별 병합) */
+        @Get('options-only')
+        @SerializeOptions({ validateOptions: {} })
+        optionsOnly() {}
+      }
+
+      expect(findRoutesWithoutResponseSchema([ResponseController, ClassSchemaController])).toEqual([
+        'ResponseController.none',
+        'ResponseController.ok',
+        'ResponseController.optionsOnly',
       ]);
     });
 

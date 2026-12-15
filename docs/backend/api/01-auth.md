@@ -1,6 +1,6 @@
 # 01. 인증 API 명세 (Phase 1-1)
 
-> 문서 상태: 승인됨 (2026-12-03, 개정 승인 2026-12-10 — 4.2 `@AllowAcademyStates`, 개정 2026-12-14 — 4.1·4.2 내부 필드 이름·3.1 ☑️Q4 오류 응답 쿠키(PM 결정, 15장 — API 계약 영향 없음)) · 담당: backend · 작성: 2026-12-03 (designer 화면 명세와 맞추기 1·2회차 반영, 사용자 결정 2026-12-03 반영 — 13.1·15장)
+> 문서 상태: 승인됨 (2026-12-03, 개정 승인 2026-12-10 — 4.2 `@AllowAcademyStates`, 개정 2026-12-14 — 4.1·4.2 내부 필드 이름·3.1 ☑️Q4 오류 응답 쿠키·throttler 표기·3.5 쿠키 삭제 범위·에러 줄(PM 결정, 15장 — API 계약 영향 없음)) · 담당: backend · 작성: 2026-12-03 (designer 화면 명세와 맞추기 1·2회차 반영, 사용자 결정 2026-12-03 반영 — 13.1·15장)
 > 기준: `CLAUDE.md`, `docs/pm/requirements.md`(승인됨), `docs/pm/roadmap.md`(1-1 행), `docs/dba/erd.md`(v1.1), `docs/dba/changes/2026-12-01-phase1-initial-schema.md`(승인됨 — 3.1·3.4·3.7·3.8·10.3·12.1), `docs/backend/api/00-common.md`(승인됨 — 5장·7장·8장·14장·16장·18.1), `docs/designer/design-system.md`(승인됨), `docs/designer/screens/00-layout.md`(승인됨 — 2.3·2.5·3.3·4장)
 > 함께 보는 문서: `docs/designer/screens/01-auth.md`(초안 — 화면, 같은 단계에서 작성), `docs/backend/decisions/auth.md`(초안 — 라이브러리 비교, 추천: `jose` 직접 구현 + Node 내장 argon2id)
 > 표기: ✅ 이 문서의 규칙(승인 대상) · ☑️ 사용자 결정됨(13.1) · ❓ 사용자 결정 필요(13장 Q번호, 추천 포함) · 🔁 00-common 변경 제안(12장) · 🤝 상대 역할 확인 필요(11장)
@@ -162,7 +162,7 @@
 - 프론트는 입력 칸 `maxLength` 30(아이디)·128(비밀번호)로 막는다(shared `LOGIN_ID_INPUT_MAX_LENGTH`·`PASSWORD_INPUT_MAX_LENGTH`).
 
 **처리 순서**
-1. throttler `login-ip`(IP 1분 60회, 모든 요청) — 넘으면 429.
+1. throttler(`default` + 경로별 `@Throttle` — IP 1분 60회, 모든 요청) — 넘으면 429.
 2. 검증 파이프.
 3. 실패 카운터 `acquire`(6.2): 아이디 키 또는 IP 키가 차단 중이면 **비밀번호를 확인하지 않고** 429 `RATE_LIMITED` + `Retry-After`(남은 초, 올림). 차단이 아니면 두 키에 실패 1회를 **미리 기록(예약)** 하고 통과 — 동시 요청도 한도를 넘는 것은 429(☑️S-1).
 4. `user` 조회. 없으면 더미 해시로 검증 → 실패.
@@ -213,7 +213,7 @@
 | `academyId` | 선택, 양의 정수 또는 `null` | 400 |
 
 **처리 순서** (00-common 7.4)
-1. throttler `refresh-ip`(IP 1분 120회).
+1. throttler(`default` + 경로별 `@Throttle` — IP 1분 120회).
 2. 토큰 출처: 본문 `refreshToken`이 있으면 BODY, 없으면 쿠키 `ad_rt`(COOKIE). 둘 다 없으면 401 `AUTH_REFRESH_INVALID`.
 3. base64url 43자가 아니면 401 `AUTH_REFRESH_INVALID`(DB 조회 안 함).
 4. 트랜잭션: 해시로 `refresh_token` + `auth_session` + `user` 조회, `refresh_token` 행 `FOR UPDATE`.
@@ -334,8 +334,9 @@
 1. 대상 세션: ① 본문 `refreshToken` → ② 쿠키 `ad_rt` → ③ Bearer의 `sid`(서명·`iss`·`aud`·`typ` 확인, **만료 허용**) 순서로 처음 찾은 것. 사용한 refresh여도 인정.
 2. `revoked_at = now`, `revoke_reason = LOGOUT`(이미 폐기면 그대로).
 3. 쿠키 삭제. 못 찾거나 형식이 틀려도 **204**(멱등).
+   - 쿠키 삭제는 처리(핸들러)에 들어온 모든 경우(못 찾음·이미 폐기·5xx 포함)에 한다. 처리 전에 끝나는 400(검증 실패·JSON 아닌 본문)·403(`CSRF_REJECTED`)·413(본문 크기 초과)은 쿠키를 지우지 않는다.
 
-**응답 204**. **에러**: 403 `CSRF_REJECTED`, 400(`refreshToken`이 문자열 아님)뿐.
+**응답 204**. **에러**: 기능 오류는 403 `CSRF_REJECTED`, 400(`refreshToken`이 문자열 아님)뿐(그 밖은 00-common 공통 400·413·5xx).
 - 화면 처리(designer 6장): 웹은 실패 시 로그인 상태 유지 + 배너, 셸은 실패해도 `secureStore` 삭제 후 로그인 화면. 서버 세션이 남는 셸 실패 경우의 푸시는 1-2에서 처리(같은 기기 토큰은 다음 로그인 때 `device_token` UNIQUE upsert로 새 세션에 옮겨짐 — DBA 3.10. 그 전까지는 남은 세션 기기로 갈 수 있음, 🤝 B-11 답).
 
 ---
@@ -392,8 +393,8 @@
 |---|---|---|---|---|---|
 | 로그인 실패 | 정규화 `loginId` | 실패만 | 15분에 5회 → 15분 차단 | 실패 카운터 | 같음 |
 | 로그인 실패 | IP | 실패만 | 15분에 30회 → 15분 차단 | 실패 카운터 | 🔁 "시도 30회" → "**실패** 30회" |
-| 로그인 요청 | IP | 모든 요청 | 1분에 60회 | throttler `login-ip` | 🔁 신규 |
-| 재발급 | IP | 모든 요청 | 1분에 **120회** | throttler `refresh-ip` | 🔁 30회 → 120회 |
+| 로그인 요청 | IP | 모든 요청 | 1분에 60회 | throttler(`default` + `@Throttle` 60/분) | 🔁 신규 |
+| 재발급 | IP | 모든 요청 | 1분에 **120회** | throttler(`default` + `@Throttle` 120/분) | 🔁 30회 → 120회 |
 | 전환·세션·로그아웃 | — | — | 없음 | — | 같음 |
 
 - 학원 Wi-Fi(공유 IP)에서 수업 시작 때 학생 수십 명이 동시에 앱을 열어도 막히지 않게: 재발급은 폭주 방어용으로 넉넉하게(refresh는 256비트라 추측 대상 아님), 로그인 IP는 실패만 센다.
@@ -403,12 +404,12 @@
 | 안 | 내용 | 판단 |
 |---|---|---|
 | A. throttler 이름 추가 | `login-id`(tracker = 본문 `loginId`) 등 | ✗ throttler 6.8.0은 **가드에서 요청마다 먼저 센다** → 실패만 셀 수 없음. 저장소(`ThrottlerStorage`)에 `increment()`뿐이라 확인·초기화 불가(tarball 실측). 가드가 검증 파이프보다 먼저라 정규화 전 값이 키가 됨 |
-| **B. 직접 카운터 + throttler 병행** | `LoginFailureLimiter`: 키별 실패 시각(슬라이딩 15분)·차단 해제 시각을 메모리 `Map`에. `acquire(keys)` / `reset(key)` / `release(key, 예약)`(☑️S-1). throttler는 모든 요청 수(`login-ip`, `refresh-ip`)만 | 실패만·성공 시 초기화·정규화 키 가능. 코드 100줄 안팎 |
+| **B. 직접 카운터 + throttler 병행** | `LoginFailureLimiter`: 키별 실패 시각(슬라이딩 15분)·차단 해제 시각을 메모리 `Map`에. `acquire(keys)` / `reset(key)` / `release(key, 예약)`(☑️S-1). throttler는 모든 요청 수(로그인 60/분, 재발급 120/분)만 | 실패만·성공 시 초기화·정규화 키 가능. 코드 100줄 안팎 |
 
 - ☑️ (사용자 결정 S-1 = A, 2026-12-03 — QA A3) **확인 때 미리 기록**: 확인(③)과 기록(⑤)을 나누면 비밀번호 검증 중에 같은 순간 들어온 요청이 모두 확인을 통과해 한도를 넘는다. 그래서 `acquire(keys)`는 차단이 아니면 각 키에 실패 1회를 **예약 기록**하고 통과시킨다(한도에 닿으면 그 자리에서 차단). 실패면 예약이 그대로 실패 기록이 되고, 성공이면 아이디 키는 `reset`, IP 키는 `release`로 **그 요청의** 예약 1회만 되돌린다(`acquire`가 돌려준 예약을 넘김 — 동시에 들어온 다른 요청의 실패를 지우지 않게. 그 예약이 건 차단이면 함께 풀고, 다른 실패가 건 차단은 유지). 같은 순간 N개가 와도 아이디 키 한도(5)만큼만 비밀번호를 확인한다.
 - 키: `login:id:<정규화 loginId>`, `login:ip:<IP>`(1-6에서 `pw:user:<userId>` 추가 예정, 16.3). IP는 throttler와 같은 정규화(IPv6 /64).
 - 메모리 상한 키 1만 개, 1분마다 만료 정리. 넘으면 **차단 중이 아닌 키 중** 오래 쓰지 않은 것부터 버리고, 그런 키가 없을 때만 가장 오래된 차단 키를 버린다(☑️S-2 = A, 2026-12-03 — 다른 키를 대량으로 만들어 차단을 밀어내지 못하게). 단 **이번 요청이 기록한 키는 버리지 않는다**(PM 결정 2026-12-04, QA A3 R1-1 — 차단 키로 가득 찼을 때 새 키가 바로 버려져 카운터 전체가 꺼지지 않게). 예약은 진행 중인 성공 로그인도 잠깐 세므로 같은 IP에서 동시에 30개 넘게 검증 중이면 나머지는 429(의도된 대가). 시각은 단조 시계(벽시계 변경에 영향 없음). 인터페이스 뒤에 두어 실서버 다중 인스턴스 때 공유 저장소로 교체. 재시작하면 기록이 사라진다(허용).
-- throttler: B4의 `ThrottlerModule.forRoot({ throttlers: [...], setHeaders: false })`에 이름 2개 등록, 경로별 `@UseGuards(AppThrottlerGuard)` + `@SkipThrottle`로 다른 이름 끔(전역 가드 없음).
+- throttler: B4의 수치 없는 `default` throttler 하나(`ThrottlerModule.forRoot`, `setHeaders: false`) + 경로별 `@UseGuards(AppThrottlerGuard)` + `@Throttle({ default: { limit, ttl } })`(로그인 60/분, 재발급 120/분). 전역 가드 없음(00-common 14장).
 
 ### 6.3 IP 판별 — 개발 프록시·실서버 (☑️Q7·Q8)
 **문제**: frontend 0-5 결정(Vite 프록시 `/api` → `localhost:3000`, `changeOrigin: false`)으로 개발 중 모든 요청의 접속 주소가 Vite 서버(127.0.0.1)가 된다 → 실기기·PC가 IP 키 하나를 공유해, 실패 30회 시험이 모두의 로그인을 15분 막는다.
@@ -502,7 +503,7 @@ B4의 `src/config/app-config.ts`(Zod로 env 1회 파싱, 실패 시 기동 중�
 ### 10.1 구현 순서 (② 구현 계획의 기준)
 1. **shared 먼저**: `api/common/session.ts`(`SessionState` 추가 값, `SessionResponseSchema` 및 하위 스키마), `api/auth/refresh.ts`(`RefreshResponseSchema`), 나머지 `api/auth/*` 요청·응답 스키마, 에러 코드 1개, `validation/`(1-3부터 사용). → `pnpm --filter @academy/shared build`. frontend가 지금 `packages/app-core`에 둔 임시 세션·재발급 스키마는 이 단계 뒤 shared로 교체한다(frontend 요청).
 2. AppConfig 항목·DI(8장), `configureApp`의 trust proxy.
-3. 토큰·해시 부품(jose, argon2id), `LoginFailureLimiter`, throttler 이름 2개.
+3. 토큰·해시 부품(jose, argon2id), `LoginFailureLimiter`, throttler 경로별 수치(`default` + `@Throttle` — 로그인 60/분, 재발급 120/분).
 4. 세션 state 계산 함수(2.4~2.6) + 가드 3종과 테스트 전용 컨트롤러 테스트(4장).
 5. 엔드포인트: login → refresh → session → switch-academy → logout, 각각 5장 테스트와 함께.
 6. 운영자 시드용 해시 export(DBA 합의), `.env.example`, 00-common 임시 문구 교체.
@@ -554,7 +555,7 @@ B4의 `src/config/app-config.ts`(Zod로 env 1회 파싱, 실패 시 기동 중�
 
 ## 12. 00-common 변경 제안 🔁 — ✅ C1~C15 **반영 완료** (2026-12-03, `00-common.md` 20장 이력). C16·C17은 1-6
 
-> C12의 throttler 부분은 0-5 B4가 확정한 방식(수치 없는 `default` throttler + 경로별 `@Throttle`)으로 반영했다. 6.2의 "이름 2개 등록"은 구현 때 이 방식으로 읽는다(수치·대상은 같음).
+> C12의 throttler 부분은 0-5 B4가 확정한 방식(수치 없는 `default` throttler + 경로별 `@Throttle`)으로 반영했다. 본문(3.1①·3.2①·6.1·6.2·10.1)의 표기도 이 방식으로 맞췄다(2026-12-14, 15장 — 수치·대상은 같음).
 
 | # | 00-common 위치 | 현재 | 제안 | 근거 |
 |---|---|---|---|---|
@@ -631,6 +632,8 @@ B4의 `src/config/app-config.ts`(Zod로 env 1회 파싱, 실패 시 기동 중�
 | 2026-12-03 | 사용자 결정 S-1(A1 리뷰): 3.1 로그인 길이 초과 문구("아이디는 30자 이하로 입력해 주세요" / "비밀번호는 128자 이하로 입력해 주세요") 지정, 프론트 입력 칸 `maxLength` 30/128 |
 | 2026-12-14 | 내부 컨텍스트 필드 이름 academyId → tokenAcademyId (QA A5 Y-4, API 계약 영향 없음) — 4.1·4.2 |
 | 2026-12-14 | 3.1 ☑️Q4 응답 스키마 검증에 실패한 500에는 `Set-Cookie`도 없음 (QA A6a Y-2, 정상 흐름 계약 영향 없음) |
+| 2026-12-14 | throttler 표기를 구현 방식(`default` throttler + 경로별 `@Throttle` — 로그인 60/분, 재발급 120/분)으로 맞춤: 3.1①·3.2①·6.1·6.2·10.1·12장 주석 (QA A6a D-1, PM Q2 — 수치·대상 같음, API 계약 영향 없음) |
+| 2026-12-14 | 3.5 쿠키 삭제 범위 명시: 처리에 들어온 모든 경우(5xx 포함) 삭제, 처리 전에 끝나는 400·403(`CSRF_REJECTED`)·413은 지우지 않음. 에러 줄은 "기능 오류는 403·400뿐(그 밖은 00-common 공통 400·413·5xx)"로 명확히 (A6b 구현 확인·QA A6b D-2, API 계약 영향 없음) |
 
 ---
 

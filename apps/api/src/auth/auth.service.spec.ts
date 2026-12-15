@@ -23,9 +23,11 @@ import {
   revokeSession,
   updatePasswordHashIfUnchanged,
 } from './auth.repository.js';
+import type { AuthContext } from './auth-context.js';
 import { AuthService, type LoginClient, LoginRateLimitedException } from './auth.service.js';
 import { PasswordHashFormatError, type PasswordHasher } from './password/password-hasher.js';
 import { MemoryLoginFailureLimiter } from './rate-limit/login-failure-limiter.js';
+import { findSessionUser } from './session/membership.repository.js';
 import type { SessionService } from './session/session.service.js';
 import { AccessTokenService } from './tokens/access-token.service.js';
 import { generateRefreshToken, hashRefreshToken } from './tokens/refresh-token.js';
@@ -37,8 +39,10 @@ vi.mock('./auth.repository.js', () => ({
   revokeSession: vi.fn(),
   updatePasswordHashIfUnchanged: vi.fn(),
 }));
+vi.mock('./session/membership.repository.js', () => ({ findSessionUser: vi.fn() }));
 const repo = {
   findUser: vi.mocked(findLoginUser),
+  findSessionUser: vi.mocked(findSessionUser),
   findByHash: vi.mocked(findSessionIdByRefreshTokenHash),
   insert: vi.mocked(insertSessionWithToken),
   revoke: vi.mocked(revokeSession),
@@ -95,9 +99,12 @@ function setup() {
     release: vi.spyOn(limiter, 'release'),
   };
   const tokens = new AccessTokenService(config);
-  const sessions = { resolveLoginSession: vi.fn().mockResolvedValue({ academyId: 3, session: SESSION }) };
+  const sessions = {
+    resolveLoginSession: vi.fn().mockResolvedValue({ academyId: 3, session: SESSION }),
+    buildSession: vi.fn().mockResolvedValue(SESSION),
+  };
   const service = new AuthService(db, hasher as unknown as PasswordHasher, limiter, tokens, sessions as unknown as SessionService, config);
-  return { service, transaction, hasher, limiter: spies, tokens, sessions };
+  return { service, db, transaction, hasher, limiter: spies, tokens, sessions };
 }
 
 async function codeOf(promise: Promise<unknown>): Promise<string> {
@@ -276,5 +283,133 @@ describe('AuthService.login (01-auth 3.1)', () => {
     await expect(service.login(input(), CLIENT)).rejects.toBeInstanceOf(PasswordHashFormatError);
     expect(limiter.reset).not.toHaveBeenCalled();
     expect(limiter.release).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthService.session (01-auth 3.4)', () => {
+  const AUTH: AuthContext = {
+    userId: 6001,
+    sessionId: 3001,
+    tokenAcademyId: 1002,
+    product: AuthProduct.MOBILE,
+    userStatus: UserStatus.ACTIVE,
+    systemRole: SystemRole.USER,
+  };
+
+  beforeEach(() => repo.findSessionUser.mockReset());
+
+  it('세션의 제품과 토큰의 aid(last_* 아님)로 세션 응답을 만든다', async () => {
+    const { service, db, sessions } = setup();
+    const user = { ...USER, lastWebAcademyId: 1001, lastMobileAcademyId: 1001 };
+    repo.findSessionUser.mockResolvedValueOnce(user);
+    expect(await service.session(AUTH)).toBe(SESSION);
+    expect(repo.findSessionUser).toHaveBeenCalledExactlyOnceWith(db, 6001);
+    expect(sessions.buildSession).toHaveBeenCalledExactlyOnceWith(user, AuthProduct.MOBILE, 1002);
+  });
+
+  it('aid = null이면 null로 계산한다 (NO_ACADEMY)', async () => {
+    const { service, sessions } = setup();
+    repo.findSessionUser.mockResolvedValueOnce(USER);
+    await service.session({ ...AUTH, tokenAcademyId: null });
+    expect(sessions.buildSession).toHaveBeenCalledExactlyOnceWith(USER, AuthProduct.MOBILE, null);
+  });
+
+  it('가드 뒤에 사용자 행이 없으면 401 AUTH_SESSION_REVOKED, 세션을 만들지 않음', async () => {
+    const { service, sessions } = setup();
+    repo.findSessionUser.mockResolvedValueOnce(null);
+    expect(await codeOf(service.session(AUTH))).toBe(ErrorCode.AUTH_SESSION_REVOKED);
+    expect(sessions.buildSession).not.toHaveBeenCalled();
+  });
+
+  it('가드 통과 직후 탈퇴(WITHDRAWN)했으면 가드와 같게 401 AUTH_SESSION_REVOKED (Gemini #1)', async () => {
+    const { service, sessions } = setup();
+    repo.findSessionUser.mockResolvedValueOnce({ ...USER, status: UserStatus.WITHDRAWN });
+    expect(await codeOf(service.session(AUTH))).toBe(ErrorCode.AUTH_SESSION_REVOKED);
+    expect(sessions.buildSession).not.toHaveBeenCalled();
+  });
+});
+
+describe('AuthService.logout (01-auth 3.5)', () => {
+  const BODY_TOKEN = generateRefreshToken();
+  const COOKIE_TOKEN = generateRefreshToken();
+  const sources = (o: Partial<Parameters<AuthService['logout']>[0]> = {}) => ({
+    bodyRefreshToken: undefined,
+    refreshCookie: undefined,
+    authorization: undefined,
+    ...o,
+  });
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
+    for (const mock of Object.values(repo)) mock.mockReset();
+    repo.findByHash.mockResolvedValue(null);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('① 본문 refresh로 찾으면 그 세션만 LOGOUT 폐기(초 단위 시각), 쿠키·Bearer는 보지 않는다', async () => {
+    const { service, db, tokens } = setup();
+    const verify = vi.spyOn(tokens, 'verifyAllowExpired');
+    repo.findByHash.mockResolvedValueOnce(3001);
+    const bearer = `Bearer ${(await tokens.issue({ userId: 6001, sessionId: 3009, academyId: null })).token}`;
+    await service.logout(sources({ bodyRefreshToken: BODY_TOKEN, refreshCookie: COOKIE_TOKEN, authorization: bearer }));
+    expect(repo.findByHash).toHaveBeenCalledExactlyOnceWith(db, hashRefreshToken(BODY_TOKEN));
+    expect(repo.revoke).toHaveBeenCalledExactlyOnceWith(db, 3001, SessionRevokeReason.LOGOUT, NOW_S);
+    expect(verify).not.toHaveBeenCalled();
+  });
+
+  it("① 본문 '' · 형식이 틀린 값은 DB를 조회하지 않고 ② 쿠키로 넘어간다", async () => {
+    const { service, db } = setup();
+    for (const bad of ['', 'short', `${BODY_TOKEN}=`]) {
+      repo.findByHash.mockReset().mockResolvedValueOnce(3002);
+      repo.revoke.mockReset();
+      await service.logout(sources({ bodyRefreshToken: bad, refreshCookie: COOKIE_TOKEN }));
+      expect(repo.findByHash, bad).toHaveBeenCalledExactlyOnceWith(db, hashRefreshToken(COOKIE_TOKEN));
+      expect(repo.revoke, bad).toHaveBeenCalledExactlyOnceWith(db, 3002, SessionRevokeReason.LOGOUT, NOW_S);
+    }
+  });
+
+  it('① 형식은 맞지만 못 찾으면 ② 쿠키로 찾는다', async () => {
+    const { service } = setup();
+    repo.findByHash.mockResolvedValueOnce(null).mockResolvedValueOnce(3002);
+    await service.logout(sources({ bodyRefreshToken: BODY_TOKEN, refreshCookie: COOKIE_TOKEN }));
+    expect(repo.findByHash.mock.calls.map(([, hash]) => hash)).toEqual([hashRefreshToken(BODY_TOKEN), hashRefreshToken(COOKIE_TOKEN)]);
+    expect(repo.revoke).toHaveBeenCalledExactlyOnceWith(expect.anything(), 3002, SessionRevokeReason.LOGOUT, NOW_S);
+  });
+
+  it('③ ①·②가 없거나 못 찾으면 Bearer의 sid — 만료된 access도 인정', async () => {
+    const { service, tokens } = setup();
+    const expired = await tokens.issue({ userId: 6001, sessionId: 3003, academyId: 1001 }, new Date(NOW.getTime() - 3_600_000));
+    await service.logout(sources({ refreshCookie: COOKIE_TOKEN, authorization: `Bearer ${expired.token}` }));
+    expect(repo.findByHash).toHaveBeenCalledOnce(); // 쿠키 조회 → 못 찾음
+    expect(repo.revoke).toHaveBeenCalledExactlyOnceWith(expect.anything(), 3003, SessionRevokeReason.LOGOUT, NOW_S);
+  });
+
+  it('③ 서명이 다르거나 Bearer가 아니거나 토큰이 아니면 폐기하지 않고 오류도 없다', async () => {
+    const { service } = setup();
+    const other = new AccessTokenService({ auth: { ...config.auth, jwtAccessSecret: 'another-secret-0123456789abcdef-0123456' } } as AppConfig);
+    const forged = (await other.issue({ userId: 6001, sessionId: 3003, academyId: null })).token;
+    for (const authorization of [`Bearer ${forged}`, `Basic ${forged}`, 'Bearer', 'Bearer not.a.jwt', '']) {
+      await expect(service.logout(sources({ authorization })), authorization).resolves.toBeUndefined();
+    }
+    expect(repo.revoke).not.toHaveBeenCalled();
+  });
+
+  it('아무것도 없으면 DB를 건드리지 않고 끝난다 (멱등)', async () => {
+    const { service } = setup();
+    await expect(service.logout(sources())).resolves.toBeUndefined();
+    expect(repo.findByHash).not.toHaveBeenCalled();
+    expect(repo.revoke).not.toHaveBeenCalled();
+  });
+
+  it('DB 오류는 그대로 올린다 (폐기 못 했는데 성공처럼 보이지 않게)', async () => {
+    const { service } = setup();
+    repo.findByHash.mockRejectedValueOnce(new Error('select failed'));
+    await expect(service.logout(sources({ refreshCookie: COOKIE_TOKEN }))).rejects.toThrow('select failed');
+    repo.findByHash.mockResolvedValueOnce(3002);
+    repo.revoke.mockRejectedValueOnce(new Error('update failed'));
+    await expect(service.logout(sources({ refreshCookie: COOKIE_TOKEN }))).rejects.toThrow('update failed');
   });
 });

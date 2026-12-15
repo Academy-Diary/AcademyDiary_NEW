@@ -1,16 +1,42 @@
 /**
  * 인증 경로 (01-auth 3장, `/api/v1/auth`). 처리 흐름은 `AuthService`, 여기서는 HTTP(쿠키·헤더·상태 코드)만 다룬다.
- * 응답은 모두 `@SerializeOptions({ schema })`로 shared 스키마를 통과시킨다(00-common 11.5 — 스키마에 없는 값이 나가지 않게).
+ * 본문 있는 응답은 모두 `@SerializeOptions({ schema })`로 shared 스키마를 통과시킨다(00-common 11.5 — 스키마에 없는 값이 나가지 않게).
+ * 로그아웃은 204(본문 없음)라 스키마가 없다(라우트 메타데이터 검사가 204를 자동 제외 — B5 Q3).
  */
-import { Body, Controller, Cookies, HttpCode, HttpStatus, Inject, Ip, Post, Res, SerializeOptions, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Cookies,
+  Get,
+  Headers,
+  HttpCode,
+  HttpStatus,
+  Inject,
+  Ip,
+  Post,
+  Res,
+  SerializeOptions,
+  UseGuards,
+} from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { type LoginRequest, LoginRequestSchema, type LoginResponse, LoginResponseSchema } from '@academy/shared';
+import {
+  type LoginRequest,
+  LoginRequestSchema,
+  type LoginResponse,
+  LoginResponseSchema,
+  type LogoutRequest,
+  LogoutRequestSchema,
+  type SessionResponse,
+  SessionResponseSchema,
+} from '@academy/shared';
 import type { Response } from 'express';
 import type { z } from 'zod';
 
 import { APP_THROTTLER, AppThrottlerGuard } from '../common/throttling/app-throttler.js';
+import type { AuthContext } from './auth-context.js';
 import { AuthService, LoginRateLimitedException } from './auth.service.js';
 import { REFRESH_COOKIE_NAME, RefreshCookie } from './cookies.js';
+import { CurrentAuth } from './decorators/current-auth.js';
 import { Public } from './decorators/public.js';
 
 /** 로그인 요청 수 제한: IP 1분 60회(모든 요청 — 01-auth 6.1). 실패 횟수는 서비스의 실패 카운터 */
@@ -60,5 +86,31 @@ export class AuthController {
       if (error instanceof LoginRateLimitedException) response.setHeader('Retry-After', String(error.retryAfterSeconds));
       throw error;
     }
+  }
+
+  /** 3.4 세션 조회 — `AuthGuard`만(학원 가드 없음: 학원 상태와 무관하게 200, QA A5 S-1). 토큰의 `aid` 기준. 요청 제한 없음(6.1) */
+  @Get('session')
+  @SerializeOptions({ schema: SessionResponseSchema })
+  session(@CurrentAuth() auth: AuthContext): Promise<SessionResponse> {
+    return this.auth.session(auth);
+  }
+
+  /**
+   * 3.5 로그아웃 — `@Public()`(access가 만료돼도 로그아웃할 수 있게), 204. 요청 제한 없음(6.1).
+   * 쿠키는 **항상** 지운다: 서비스보다 먼저 붙여, 세션을 못 찾았거나 폐기 중 오류(5xx)가 나도 이 브라우저에 refresh가 남지 않게 한다
+   * (오류 응답에도 이미 붙인 헤더가 남는다 — 전역 필터는 Set-Cookie를 건드리지 않는다, A6a Y-2 결정).
+   * 검증 파이프(400)·CSRF 검사(403)는 핸들러 전에 끝나 쿠키를 지우지 않는다 — 다른 출처 페이지가 로그아웃시키지 못한다.
+   */
+  @Post('logout')
+  @Public()
+  @HttpCode(HttpStatus.NO_CONTENT)
+  async logout(
+    @Body({ schema: LogoutRequestSchema }) body: LogoutRequest,
+    @Cookies(REFRESH_COOKIE_NAME) refreshCookie: string | undefined,
+    @Headers('authorization') authorization: string | undefined,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<void> {
+    this.refreshCookie.clear(response);
+    await this.auth.logout({ bodyRefreshToken: body.refreshToken, refreshCookie, authorization });
   }
 }
