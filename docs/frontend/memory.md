@@ -54,7 +54,7 @@
 - **0-5 PR C1을 4개로 나눔 (2026-12-03, 사용자 결정 A)**: C1-1 app-core 모바일 판정·픽스처 → C1-2 mobile-web 기반·시작 흐름·공통 오류 화면 → C1-3 탭 경로·L-S4 → C1-4 `/status`·Playwright. 전체 코드는 로컬 브랜치 `backup/c1-full`(9477295)에 있고, 단계마다 `git checkout backup/c1-full -- <파일>`로 가져와 조정
   - **C1-1 준비 완료 (미커밋)**: app-core `isMobileRole`·`canEnterMobileAcademy`·`mobileMemberships`, `mocks/fixtures/mobile-session.ts`, `mobileScenarios`(오류 시나리오는 웹과 공유 `errorScenarios`), 테스트 +5(97). 253줄
   - QA 반영(fix1, 2026-12-03, `docs/qa/reports/2026-12-03-0-5-c1-1-app-core.md`): Y-1 픽스처 주석 정정, Y-2 모바일 `admin` 픽스처·시나리오(운영자 소속 없음 → L-S9), Y-3 0-5 계획 6장에 C 나누기 구현 기록, I-3 REJECTED·TEACHER·undefined 테스트, I-4 import·내보내기 순서. **병합 순서: C1-1 먼저, F1이 rebase(PM 결정)** → L-S6d 픽스처·`selectable`은 F1 rebase 때
-  - 결정: WebKit 설치 허용(사용자 캐시), 모바일 원장·강사 전용 상태 → L-S9 방어 유지, 모바일 [다시 시도] Primary 유지
+  - 결정: WebKit 설치 허용(사용자 캐시), 모바일 원장·강사 전용 상태 → L-S9 방어 유지, 모바일 [다시 시도] Primary 유지(→ 2026-12-14 사용자 결정으로 Secondary, C1-4)
 
 - **1-1 F1 app-core 계약 교체 구현 (2026-12-03, worktree `feat-1-1-f1-contracts`, 미커밋 — qa 대기)**
   - `auth/contracts.ts` 삭제 → shared `SessionResponseSchema`·`RefreshResponseSchema`(판별 유니온) 사용. app-core는 세션 타입을 다시 내보내지 않음 → web은 `SessionResponse`·`SessionMembership`을 `@academy/shared`에서 import
@@ -149,6 +149,19 @@
     - **안 함(PM 결정)**: QA Y-1·Gemini M2·Y-5 → 1-1 W3·M3(공용 코드로), Y-2·Z-2 → 사용자 확인 대기(Primary 유지), Y-3·Z-1 → C2 designer, I-8 → M3, I-3 → C2·C3, 사용 중 네트워크 오류 콘텐츠 L-S7(agy Claude L-2) → 미해결 유지
     - **W1에서 웹도 반영**: 오프라인 배너 타이머, `refresh-recovery` 요청 순서 검사, `/login` errorComponent (1-1 계획 10장 기록)
 
+- **0-5 C1-4 구현 (2026-12-14, worktree `feat-mobile-web-status-screens`, 브랜치 `feat/mobile-web-status-screens`, 미커밋 — PM 보고 `c1-4-report.md`)**
+  - 기준: 사용자 결정 2026-12-14(designer 변경 기록 `docs/designer/changes/2026-12-14-status-button-variants.md`, design-system 7.1) — [로그아웃]·[다시 시도] 모두 Secondary
+  - `states/StatusScreens.tsx`: L-S5c([새로고침] Primary "확인 중" + [로그아웃]) · L-S6c(다른 소속 있으면 [다른 학원 선택] Primary, 없으면 [로그아웃] 하나) · **L-S6d**(PM 결정으로 M3에서 당김 — null이면 "이 학원의…", 없으면 [가족 코드로 학원 추가]) · L-S9. 화면 = app-core `resolveEntry(MOBILE)`(웹 전용 결과는 L-S9), D-2 = `canChooseOtherAcademy`
+  - `routes/status.tsx`: `?screen=` 전체 화면 L-D1([뒤로]), [새로고침] = 세션 무효화 + `router.invalidate()`. 세션 캐시가 READY인데 아직 /status면 `<Navigate to="/">`(L-S9 깜박임 방어 — jsdom에선 원래 재현 안 됐고, 캐시 직접 변경 테스트로 확인)
+  - `nav/preparing.ts`: `preparingScreens`(logout·other-academy Phase 1-1 / add-academy Phase 1-4), `STATUS_PREPARING` 삭제. `CommonStates` RetryButton Secondary
+  - Playwright(390, chromium·webkit 18개, 포트 5184) + `test:e2e`. WebKit 설치(사용자 캐시 `webkit-2388`)
+  - 테스트 mobile-web 65(+18), 변이 5종(깜박임 방어·다시 시도 Primary·D-2·로그아웃 Tertiary·L-S6d null 문구) 모두 실패 확인. 코드 ~740줄(생성물 lockfile 3 제외)
+  - M3로 남김: 계정 표시·마지막 확인 줄(8.1), D-3, app.resumed, h1 포커스·document.title(8.1 접근성)
+  - **리뷰 반영(2026-12-15, PM 보고 `c1-4-fix-report.md`)**: QA 통과(🟡2·⚪8·S-1~3), agy Gemini M1·L2, designer 결정 9장
+    - S-1: 학원명 `trim()` 값 + 그 값의 조사, 비면 null과 같게 → "이 학원" 문장(L-S6c "이 학원은 현재 …"·L-S6d "이 학원의 …"). 모바일 L-S6c는 언제나 "원장님에게"
+    - Gemini #1: [새로고침] 뒤 `auth.isSignedIn()`일 때만 `router.invalidate()`. **경합은 재현 안 됨** — 메모리·브라우저 기록 모두 `replace`가 라우터가 보는 위치를 동기로 바꾸고(브라우저는 실제 `history` 반영만 microtask), mobile-web에 이동 차단(blocker)이 없어 `onSessionExpired`의 이동이 세션 요청 실패보다 먼저 끝남 → 가드는 방어(동등 변이). 401 만료 테스트는 거쳐 간 주소가 `/login?reason=expired` 하나뿐인지 확인
+    - Y-1 아이콘·의미색 검사(`data-tone`·`lucide-*`), Y-2·S-3 값 그대로(틀 16·20 + StateScreen 24·40 = 좌우 40·위아래 60) — `FullPageLayout` 주석 정정, e2e 버튼 폭 = 버튼 묶음 폭 = 화면 − 80. I-2 L-D1 [뒤로] `replace`. e2e에 `membership-inactive-null`
+
 - **1-1 U1 ui 폼·대화상자 (2026-12-10, worktree `feat-ui-form-dialog`, 미커밋)** 1,000줄을 넘어 PR 둘로: U1a TextField·PasswordField(입력 토큰 포함) / U1b Dialog(대화상자 토큰 포함). ui 테스트 128(U1a만 118). designer 결정안 `docs/designer/changes/2026-12-10-u1-field-dialog-values.md` 사용자 승인(2026-12-10) 반영
   - `TextField`: RAC TextField + `Group`(테두리는 칸 틀 — 2px = 1px 테두리 + 안쪽 1px 그림자), `validationBehavior="aria"`, `errorMessage`가 도움말 자리를 대신, `ref`는 input. 간격 라벨→칸 8·칸→문구 8·문구끼리 4(`.messageSlot`), 토큰 `input-padding-x` 12/16·`field-message-size/line` 13·18/14·20
   - `PasswordField`: 일반 RAC Button(`aria-pressed` 없음), 이름 `${label} 보기/숨기기`, 칸 바로 뒤 숨은 polite 영역 "비밀번호가 보여요/숨겨졌어요"(처음 비어 있음), 대문자·자동 고침 끔, `capsLockHint`(웹만, `data-slot="caps-lock-hint"`)
@@ -168,7 +181,14 @@
   - Q7 혼합안 B: RAC + CSS 변수·CSS Modules, shadcn 관례(코드 소유·variant/size·data-slot)만 차용, Lucide, 토스트 직접 구현, optimize-locales-plugin(ko-KR)
 
 ## 미해결 질문
-- (C1-2, 2026-12-03) `/status` 자리 문구("학원 상태 안내 … Phase 0-5") 임시 사용 — PM 답(2026-12-09): C1-4에서 교체하므로 그대로 둠. C1-3은 `c12-moved/`(작업 폴더 밖이라 읽지 않음) 대신 `backup/c1-full`·웹 코드 기준으로 다시 씀
+- (C1-4, 2026-12-14 → 2026-12-15 해소) ① 학원명 없음·빈 값 문장 → designer S-1로 정해져 모바일 반영 ② 아이콘 → 글자만 승인(7.18, S-2) ③ 8.1 접근성은 M3 ④ `design-system.html`은 designer 변경(QA I-8)
+- **이월 (C1-4 리뷰, 2026-12-15)**
+  - M3: 상태 화면 h1 포커스 — [새로고침]으로 다른 상태 화면이 될 때(예: L-S5c → L-S9, 누른 버튼이 사라져 포커스가 BODY로 감 — QA I-4)도 포함
+  - README 작업 때: Playwright webkit 설치 안내(지금은 `playwright.config.ts` 주석뿐, 루트 `pnpm test:e2e`가 mobile-web webkit을 요구 — QA I-5)
+  - W3(웹): [새로고침] 로딩 문구 "새로고침 중" → "확인 중"(01-auth 8.1, QA I-7), S-1 학원명 trim·L-S6c 대체 문장(원장은 "운영자에게", 역할 모름은 "원장님에게" — 01-auth 8.3)
+  - C2: 모바일 탭 콘텐츠 좌우 여백 구현 16(`AcademyLayout.module.css`, 주석은 20) → 문서 20(00-layout 3.1, designer Q8 — PM 지시 2026-12-15: C2에서 맞춤)
+  - tester ⚪-7(본문 없는 431): fetch 래퍼가 **이미 처리** — 오류 본문이 비거나 JSON이 아니면 상태 코드 기본값(`defaultCodeForStatus` — 431은 4xx 기본 `BAD_REQUEST`·기본 문구, 요청 ID는 헤더), 테스트 `client.test.ts` "에러 본문이 비었으면 상태 코드 기본값". 기록만
+- (C1-2, 2026-12-03) `/status` 자리 문구 → **C1-4에서 교체 완료(2026-12-14)**
 - (C1-3, 2026-12-04) 탭 경로 안 오류의 L-S3a·L-S7은 콘텐츠 영역에 그림(00-layout 4장 "상단 바와 탭 바 사이"). 탭 경로에 아직 loader가 없어 앱 흐름으로는 서버 403·404를 만들 수 없음 → 작은 라우터 테스트로 확인
 - (U1, 2026-12-10) QA 설계 이슈 S-1~S-3은 결정안 승인으로 해소·반영. 기록만: I-5 넘칠 때 포커스 받는 본문에 역할·이름 없음(tester 스크린리더 확인), I-6 보기 버튼 `2rem`·아이콘 `1rem` 리터럴(토큰 검사 허용, 7.2 문장 값), I-9 `label: string`이라 "(선택)" 표시 불가 → 1-3·1-4 가입 화면 때 API 결정
 - (U1, 2026-12-10) designer 질문 ①~⑦은 결정안 승인으로 해소. 남은 것: AU-M5 진행 중 닫기 막기(designer 추천 = 막음) → M4에서 `Dialog` 옵션 추가, 기존 오버레이 4종 `outline` 우선순위 문제 처리 시점(PM)
@@ -216,6 +236,8 @@
 - (2026-12-02) Pretendard 3굵기 dynamic subset → 앱 CSS 180KB(gzip 64KB, @font-face 276개) + woff 폴백 파일까지 출력(브라우저는 woff2만 받음)
 
 ## 작업 로그
+- 2026-12-15: C1-4 리뷰 반영(S-1 학원명 trim·대체 문장, [새로고침] 만료 가드·테스트, 아이콘·의미색 검사, e2e 폭 = 버튼 묶음·membership-inactive-null, L-D1 [뒤로] replace). test 74·e2e 20 통과, 커밋 안 함
+- 2026-12-14: 0-5 C1-4(모바일 /status 상태 화면 4종·[다시 시도] Secondary·Playwright 390 chromium·webkit) 구현. typecheck·lint·test(65)·e2e(18)·build 통과, 커밋 3단계 단독 검증, 커밋 안 함
 - 2026-12-10: 1-1 U1 구현 → designer 결정안 승인분 반영(간격·토큰·보기 버튼 알림·모바일 폭 440·넘침 스크롤, 포커스 외곽선 우선순위 버그 수정). 전체 검증·브라우저 실측 통과, 커밋 안 함
 - 2026-12-10: U1 리뷰 수정(QA O-1·Y-1·S-4·I-2), PR을 U1a·U1b로 나눔 — U1a만 둔 임시 worktree에서 build·typecheck·lint·test 통과 확인
 - 2026-12-10: U1 QA 설계 이슈 S-1~S-3 반영(딤 직접 처리·서랍 "메뉴 닫기"·제출 때 숨김·읽기 전용 포커스 2px). 브라우저 실측(CDP 접근성 트리) 확인, U1a 단독 검증
