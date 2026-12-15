@@ -3,12 +3,20 @@
  * 제목 줄의 {화면 이름}은 버튼·화면 이름, Phase는 그 기능을 만드는 단계.
  * 기능을 구현하면 이 표에서 지우고 실제 화면으로 바꾼다(qa: 출시 전 L-D1 잔존 검사).
  */
+import { z } from 'zod';
+
+/** 전체 화면 상태(/status)의 아직 없는 기능 버튼 → `/status?screen=<id>` 전체 화면 L-D1([뒤로]) */
+export const preparingScreens = {
+  logout: { name: '로그아웃', phase: 'Phase 1-1' },
+  'other-academy': { name: '다른 학원 선택', phase: 'Phase 1-1' },
+  'add-academy': { name: '가족 코드로 학원 추가', phase: 'Phase 1-4' },
+} as const satisfies Record<string, { name: string; phase: string }>;
+
+export type PreparingScreenId = keyof typeof preparingScreens;
+
+export const PreparingScreenIdSchema = z.enum(
+  Object.keys(preparingScreens) as [PreparingScreenId, ...PreparingScreenId[]],
+);
 
 /** 로그인 화면의 L-D1 (AU-M1 — 1-1 M2) */
 export const LOGIN_PREPARING = { name: '로그인', phase: 'Phase 1-1' } as const;
-
-/**
- * 🔧 임시(0-5 C1-2): 학원 단위로 막힌 전체 화면 상태(/status — L-S5c·L-S6c·L-S6d·L-S9)는 C1-4에서 그린다.
- * 그 전까지 /status는 이 자리 화면만 보인다. C1-4에서 지운다.
- */
-export const STATUS_PREPARING = { name: '학원 상태 안내', phase: 'Phase 0-5' } as const;
