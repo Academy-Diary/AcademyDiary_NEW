@@ -168,7 +168,7 @@ apps/mobile/
 
 | 17.1 항목 | 구현 |
 |---|---|
-| 1 HTTP 래퍼 | `request(method, path, { body, query, signal })`. 기본 경로 `/api/v1`(Q1 프록시 → 상대 경로). `Authorization: Bearer`(메모리 토큰). `/auth/*`만 `credentials: 'include'`. 시간 초과 `AbortSignal.any([signal, AbortSignal.timeout(15s)])`. 성공 본문이 JSON이 아니거나 비어 있으면 `ApiError(INTERNAL_ERROR)`로 바꿔 화면이 깨지지 않게 한다 |
+| 1 HTTP 래퍼 | `request(method, path, { body, query, signal })`. 기본 경로 `/api/v1`(Q1 프록시 → 상대 경로). `Authorization: Bearer`(메모리 토큰). `/auth/*`만 `credentials: 'include'`. 시간 초과 `AbortSignal.any([signal, AbortSignal.timeout(15s)])` **(2026-12-15 변경: WebKit B-3 → AbortController + 타이머, `request-signal.ts`)**. 성공 본문이 JSON이 아니거나 비어 있으면 `ApiError(INTERNAL_ERROR)`로 바꿔 화면이 깨지지 않게 한다 |
 | 에러 객체 | `ApiError { status, code, message, requestId, fieldErrors }` — 본문이 5.1 형식이 아니면(HTML·빈 본문·필드 누락) 상태 코드로 기본 code를 채운다(5xx→`INTERNAL_ERROR`, 404→`NOT_FOUND` …). `NetworkError`(L-S7), `TimeoutError`(L-S3a). 모르는 `code`는 서버 `message` 표시 |
 | 2 401 처리 | `/auth/login·refresh·logout` 제외. 재발급 Promise 하나를 공유(동시 401 여러 개 → 재발급 1번) → 원요청 **1회만** 재시도 → 재발급 401이면 토큰 삭제 + `queryClient.clear()` + `/login?reason=expired`(L-S8). 재발급 본문에 **현재 `activeAcademy.academyId`**. 409 `AUTH_REFRESH_CONCURRENT`면 300ms 뒤 1회 재시도 |
 | Web Locks | 재발급을 `navigator.locks.request('auth-refresh', …)` 안에서 실행(탭 간 직렬화). `navigator.locks`가 없으면 탭 안 단일화만. 🔎 iOS WKWebView(Safari 15.4+)·Android WebView에서 존재 여부 실측 — 셸은 웹뷰 1개라 없어도 문제 없음 |

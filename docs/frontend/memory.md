@@ -162,6 +162,14 @@
     - Gemini #1: [새로고침] 뒤 `auth.isSignedIn()`일 때만 `router.invalidate()`. **경합은 재현 안 됨** — 메모리·브라우저 기록 모두 `replace`가 라우터가 보는 위치를 동기로 바꾸고(브라우저는 실제 `history` 반영만 microtask), mobile-web에 이동 차단(blocker)이 없어 `onSessionExpired`의 이동이 세션 요청 실패보다 먼저 끝남 → 가드는 방어(동등 변이). 401 만료 테스트는 거쳐 간 주소가 `/login?reason=expired` 하나뿐인지 확인
     - Y-1 아이콘·의미색 검사(`data-tone`·`lucide-*`), Y-2·S-3 값 그대로(틀 16·20 + StateScreen 24·40 = 좌우 40·위아래 60) — `FullPageLayout` 주석 정정, e2e 버튼 폭 = 버튼 묶음 폭 = 화면 − 80. I-2 L-D1 [뒤로] `replace`. e2e에 `membership-inactive-null`
 
+- **C1-4 tester B-3·B-2 수정 (2026-12-15, worktree `fix-app-core-webkit-timeout`, 브랜치 `fix/app-core-webkit-timeout`, main 7ac0581 기준, 미커밋 — PM 보고 `webkit-timeout-fix-report.md`)**
+  - B-3: `app-core/src/http/request-signal.ts` 신설 — AbortController 하나 + `setTimeout` + 호출자 abort 리스너, `dispose()`로 정리. `client.ts` `send()`가 fetch + 본문 읽기를 한 신호로 하고 `finally`에서 정리(`readText` 없앰, `parseSuccess`·`toError` 동기). 시간 초과 판단은 `timedOut` 값(Safari AbortError ⚪-9). 저장소에 `AbortSignal.any`·`timeout` 사용처 없음(apps/web은 app-core로 같이 해결)
+  - 목 시나리오 `session-timeout`(웹·모바일 공통) + e2e `mobile-web/e2e/request-timeout.spec.ts`(기본 test:e2e, 두 엔진, 약 32초, 첫 요청 중 페이지 할당으로 GC 유도)
+  - B-2: L-D1을 `state: { fromStatusScreen: true }`로 push(`router.tsx` `HistoryState` 보강), [뒤로]는 표시가 있으면 `router.history.back()`, 없으면(주소 직접) replace. 기기 뒤로 = 상태 화면, 상태 화면에서 뒤로 한 번 = 앱 밖. 웹은 W3 이월
+  - 테스트(리뷰 전) app-core 480(+17), mobile-web 76(+2), e2e 24(+4). 변이 app-core 5종·status 2종 잡힘
+  - **리뷰 반영(2026-12-16, QA 🟡2·⚪7 / agy Gemini Low 2)**: Y-1 `test/mock-server.ts` 기본 시간 초과 2초 + 응답 없는 요청만 `hangingApi()`(50ms, 준비한 클라이언트의 토큰 저장소 공유). Y-2 L-D1을 `PreparingScreen` 컴포넌트로 떼고 [뒤로]는 ref로 한 번만(chromium 더블클릭 = 앱 밖). Gemini #1 표시가 있어도 `router.history.length > 1`일 때만 `back()`, 아니면 replace. Gemini #2·I-1 AbortError가 아닌 호출자 이유·판정 순서(호출자 취소 → 시간 초과) 테스트. I-5 `frontend-stack.md` 111행 구현 기록. 테스트 app-core 483(+20)·mobile-web 78(+4)·e2e 26(+6)
+  - 알게 된 것: 메모리 기록 `back()`은 바로 반영돼 두 번째 누름이 replace 길로 빠진다 → 단위 테스트는 `history.back`을 `setTimeout`으로 늦춰 브라우저처럼 재현. Playwright WebKit은 `window.open` 팝업에서 MSW 목 앱이 뜨지 않음(기록 1칸 실측은 chromium만)
+
 - **1-1 U1 ui 폼·대화상자 (2026-12-10, worktree `feat-ui-form-dialog`, 미커밋)** 1,000줄을 넘어 PR 둘로: U1a TextField·PasswordField(입력 토큰 포함) / U1b Dialog(대화상자 토큰 포함). ui 테스트 128(U1a만 118). designer 결정안 `docs/designer/changes/2026-12-10-u1-field-dialog-values.md` 사용자 승인(2026-12-10) 반영
   - `TextField`: RAC TextField + `Group`(테두리는 칸 틀 — 2px = 1px 테두리 + 안쪽 1px 그림자), `validationBehavior="aria"`, `errorMessage`가 도움말 자리를 대신, `ref`는 input. 간격 라벨→칸 8·칸→문구 8·문구끼리 4(`.messageSlot`), 토큰 `input-padding-x` 12/16·`field-message-size/line` 13·18/14·20
   - `PasswordField`: 일반 RAC Button(`aria-pressed` 없음), 이름 `${label} 보기/숨기기`, 칸 바로 뒤 숨은 polite 영역 "비밀번호가 보여요/숨겨졌어요"(처음 비어 있음), 대문자·자동 고침 끔, `capsLockHint`(웹만, `data-slot="caps-lock-hint"`)
@@ -181,6 +189,8 @@
   - Q7 혼합안 B: RAC + CSS 변수·CSS Modules, shadcn 관례(코드 소유·variant/size·data-slot)만 차용, Lucide, 토스트 직접 구현, optimize-locales-plugin(ko-KR)
 
 ## 미해결 질문
+- (B-3·B-2 수정, 2026-12-15) ③ iOS 실기기 무응답 확인은 tester 시나리오 B-2(1-1 실제 API 뒤) ④ 웹 L-D1 [뒤로]는 W3에서 같은 방식(더블클릭 한 번만·기록 1칸 replace 포함) — ①·② 해소(아래)
+- (해소 2026-12-15 PM) ① 0-5 계획 171행·`frontend-stack.md` 111행에 구현 기록 한 줄 덧붙임(허용) ② 시간 초과 e2e는 기본 `test:e2e`에 유지
 - (C1-4, 2026-12-14 → 2026-12-15 해소) ① 학원명 없음·빈 값 문장 → designer S-1로 정해져 모바일 반영 ② 아이콘 → 글자만 승인(7.18, S-2) ③ 8.1 접근성은 M3 ④ `design-system.html`은 designer 변경(QA I-8)
 - **이월 (C1-4 리뷰, 2026-12-15)**
   - M3: 상태 화면 h1 포커스 — [새로고침]으로 다른 상태 화면이 될 때(예: L-S5c → L-S9, 누른 버튼이 사라져 포커스가 BODY로 감 — QA I-4)도 포함
@@ -212,6 +222,8 @@
 - C 단계 실기기 확인 추가: Web Locks 잠금 대기 시간 제한 없음(N-2), 라이브 영역 읽힘(B-14 — VoiceOver·TalkBack)
 
 ## 알게 된 사실 (2026-12-01)
+- (2026-12-15) WebKit은 fetch에 넘긴 `AbortSignal.any` 결합 신호를 JS에서 붙잡지 않으면 GC로 거둬 시간 초과가 안 걸린다. 재현은 GC 시점에 달려 한가한 페이지에선 통과할 수 있음(수정 전 webkit 3/4 통과) → 페이지에서 할당해 GC를 일으키면 결정적(8/8 실패). MSW 서비스 워커 목 모드에선 `page.route`가 요청을 못 잡고, 서비스 워커 없는 일반 모드에선 `page.route`로도 재현
+- (2026-12-15) vitest 가짜 타이머 `getTimerCount()`는 같은 파일 앞 테스트의 MSW `delay()` 뒤 남은 비동기 작업이 만든 타이머도 센다 → 타이머 수를 세는 테스트는 MSW 없는 파일로(`client-abort.test.ts`)
 - (2026-12-03) TanStack Router 스크롤 복원은 window 외 요소도 스크롤 위치를 추적해 다음 경로로 **복사**한다 → 레이아웃 스크롤 영역은 `scrollToTopSelectors`에 넣어야 새 경로에서 맨 위
 - (2026-12-03) MSW 3: `listen`/`start` 옵션은 `onUnhandledFrame`. `msw init`은 대화형 질문으로 멈춤(파일은 생성됨). 루트 .gitignore가 `.env.*`를 무시 → mock 모드는 `--mode mock` + `import.meta.env.MODE`로 판단
 - (2026-12-03) TanStack Router 플러그인 `routeFileIgnorePattern`으로 `*.test.*`·`*.module.*` 제외. vitest는 커밋된 routeTree.gen.ts 사용. Playwright 1.65는 chromium-headless-shell-1255 필요(`playwright install chromium`)
@@ -236,6 +248,8 @@
 - (2026-12-02) Pretendard 3굵기 dynamic subset → 앱 CSS 180KB(gzip 64KB, @font-face 276개) + woff 폴백 파일까지 출력(브라우저는 woff2만 받음)
 
 ## 작업 로그
+- 2026-12-16: B-3·B-2 리뷰 반영(QA Y-1 테스트 시간 초과 2초·`hangingApi`, Y-2 [뒤로] 한 번만, Gemini #1 기록 1칸 replace, #2·I-1 호출자 이유·판정 순서 테스트, I-5 문서). 공식 체인·e2e 26·`--force` 병렬 반복 통과, 커밋 안 함
+- 2026-12-15: tester C1-4 B-3(WebKit 시간 초과 — app-core 요청 신호를 AbortController + 타이머로)·B-2(L-D1 [뒤로] 기록 되돌리기) 수정. typecheck·lint·test·e2e(24) 통과, 수정 전 실패 확인(webkit 8/8·B-2 두 엔진), 커밋 3단계 단독 검증, 커밋 안 함
 - 2026-12-15: C1-4 리뷰 반영(S-1 학원명 trim·대체 문장, [새로고침] 만료 가드·테스트, 아이콘·의미색 검사, e2e 폭 = 버튼 묶음·membership-inactive-null, L-D1 [뒤로] replace). test 74·e2e 20 통과, 커밋 안 함
 - 2026-12-14: 0-5 C1-4(모바일 /status 상태 화면 4종·[다시 시도] Secondary·Playwright 390 chromium·webkit) 구현. typecheck·lint·test(65)·e2e(18)·build 통과, 커밋 3단계 단독 검증, 커밋 안 함
 - 2026-12-10: 1-1 U1 구현 → designer 결정안 승인분 반영(간격·토큰·보기 버튼 알림·모바일 폭 440·넘침 스크롤, 포커스 외곽선 우선순위 버그 수정). 전체 검증·브라우저 실측 통과, 커밋 안 함
