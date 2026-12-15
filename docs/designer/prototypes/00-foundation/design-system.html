@@ -627,7 +627,7 @@ table.dt .chev{color:var(--neutral-500);width:32px}
 <!-- ===================== 버튼 ===================== -->
 <section class="sec" id="button">
   <h2>버튼</h2>
-  <p class="desc">화면당 Primary 1개. 글자는 동작 이름("청구서 발송"). 상태: 기본 / hover / pressed / focus / disabled / loading.</p>
+  <p class="desc">화면당 Primary 최대 1개(상태 화면처럼 없을 수 있음). 글자는 동작 이름("청구서 발송"). 상태: 기본 / hover / pressed / focus / disabled / loading.</p>
   <div class="panel">
     <table class="spec">
       <tr><th style="width:130px">변형</th><th>기본</th><th>hover</th><th>pressed</th><th>focus</th><th>disabled</th><th>loading</th></tr>
@@ -832,7 +832,7 @@ table.dt .chev{color:var(--neutral-500);width:32px}
     <div class="tablewrap"><table class="dt"><thead><tr><th>학생</th><th>상태</th><th class="r">금액</th></tr></thead></table>
       <div class="empty" style="padding:24px"><div class="ic" style="width:48px;height:48px"><svg class="i i24"><use href="#i-search"/></svg></div><h4>'미납' 청구서가 없어요</h4><p style="font-size:14px">필터를 해제하면 전체 청구서를 볼 수 있어요.</p><div class="btns"><button class="btn btn-secondary btn-sm">필터 해제</button></div></div></div>
     <div class="tablewrap"><table class="dt"><thead><tr><th>학생</th><th>상태</th><th class="r">금액</th></tr></thead></table>
-      <div class="empty" style="padding:24px"><div class="ic danger" style="width:48px;height:48px"><svg class="i i24"><use href="#i-alert"/></svg></div><h4>청구서를 불러오지 못했어요</h4><p style="font-size:14px">잠시 후 다시 시도해 주세요.</p><div class="btns"><button class="btn btn-secondary btn-sm"><svg class="i i16"><use href="#i-refresh"/></svg>다시 시도</button></div></div></div>
+      <div class="empty" style="padding:24px"><div class="ic danger" style="width:48px;height:48px"><svg class="i i24"><use href="#i-alert"/></svg></div><h4>청구서를 불러오지 못했어요</h4><p style="font-size:14px">잠시 후 다시 시도해 주세요.</p><div class="btns"><button class="btn btn-secondary btn-sm">다시 시도</button></div></div></div>
   </div>
 </section>
 
@@ -983,7 +983,7 @@ table.dt .chev{color:var(--neutral-500);width:32px}
   <p class="desc">입력 실패는 칸 아래(입력 섹션 참고), 섹션 실패는 섹션 안, 페이지 실패는 콘텐츠 영역 전체. 페이지 단위 상태 화면은 web-layout.html · mobile-layout.html 참고.</p>
   <div class="grid" style="grid-template-columns:1fr 1fr">
     <div class="card"><div class="ch"><h4>이번 주 출석</h4></div>
-      <div class="empty" style="padding:16px"><div class="ic danger" style="width:48px;height:48px"><svg class="i i24"><use href="#i-alert"/></svg></div><h4>출석 기록을 불러오지 못했어요</h4><p>잠시 후 다시 시도해 주세요.</p><div class="btns"><button class="btn btn-secondary"><svg class="i"><use href="#i-refresh"/></svg>다시 시도</button></div></div></div>
+      <div class="empty" style="padding:16px"><div class="ic danger" style="width:48px;height:48px"><svg class="i i24"><use href="#i-alert"/></svg></div><h4>출석 기록을 불러오지 못했어요</h4><p>잠시 후 다시 시도해 주세요.</p><div class="btns"><button class="btn btn-secondary">다시 시도</button></div></div></div>
     <div class="card"><div class="empty" style="padding:16px"><div class="ic warning" style="width:48px;height:48px"><svg class="i i24"><use href="#i-lock"/></svg></div><h4>이 화면을 볼 수 있는 권한이 없어요</h4><p>원장만 이용할 수 있는 메뉴예요. 권한이 필요하면 원장님에게 문의해 주세요.</p><div class="btns"><button class="btn btn-secondary">처음 화면으로</button></div></div></div>
   </div>
 </section>

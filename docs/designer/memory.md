@@ -1,6 +1,18 @@
 # Designer 메모리
 
 ## 현재 상태
+- **2026-12-15 C1-4 QA 설계 이슈 S-1~S-3 반영 완료** (PM 지시, 기록 `changes/2026-12-14-status-button-variants.md` 9장, QA `docs/qa/reports/2026-12-14-0-5-c1-4-status-screens.md`)
+  - S-1: 학원명은 앞뒤 공백 지운 값으로 쓰고 빈 값 = `activeAcademy = null`(01-auth 4.3). L-S6c 대체 "이 학원은 현재 이용할 수 없어요. …"(역할 모르면 "원장님에게", 8.3), L-S6d 조건에 빈·공백 학원명(8.2), 00-layout 4장 L-S6c·L-S6d 칸
+  - S-2: design-system 7.18 "글자만"을 상태 화면 버튼 묶음 전체로(요청 ID [복사]·L-S2 빈 상태 제외). 프로토타입 mobile-layout L-S9 `plus`·web-layout L-S9 `key` 제거
+  - S-3: 모바일 전체 화면 여백 = 지금 구현 기준 좌우 40(390 → 버튼 310)·위아래 60 + 안전 영역, 세로 가운데(00-layout 4장 머리). 프로토타입 mobile-layout `.fullstate`·mobile-auth L-S6d 맞춤. 탭 안 `.state`는 그대로(Q8)
+  - 프로토타입 설계 메모: web-layout L-S6c, web-auth·mobile-auth L-S6d(빈·공백 학원명), 여백 메모
+  - **추가 반영(PM 답 2026-12-15, 기록 9.5)**: Q6~Q9·웹 L-S9 `key` 제거 승인. Q8 → 00-layout 4장 머리에 탭 안 상태 화면 = 콘텐츠 20 + 24 = 44, mobile-layout `.state` 좌우 4 → 24. Q9 → mobile-layout·mobile-auth `.state .btns` 위 여백 12(설명 → 버튼 20). Q7 변경 없음. Q6은 1-3 때(미결)
+- **2026-12-14 상태 화면 버튼 모양 사용자 결정 반영 완료** (워크트리 `feat-mobile-web-status-screens`, C1-4 시안 검토) — 기록 `changes/2026-12-14-status-button-variants.md`
+  - 규칙은 design-system 7.1 한 곳: 상태·오류 화면(웹·모바일)의 [로그아웃]·[다시 시도]는 **언제나 Secondary**(Tertiary·Primary로 바꾸지 않음, [다시 시도] loading 그대로)
+  - 00-layout 4장 표 버튼 칸에 (Primary)/(Secondary) 표기 + 표 아래 연결 줄, 01-auth 2.5·8.1·8.2·8.4 D-2. 해석 반영: 웹 L-S6c [다른 학원 선택] Primary, 01-auth 2.5 [다시 시도] Secondary
+  - 프로토타입: mobile-layout(L-S5c·L-S9 로그아웃, L-S7 다시 시도), web-layout(L-S5b 로그아웃, L-S6c 두 버튼) + 설계 메모. web-auth·mobile-auth는 이미 맞음
+  - 문서 상태 줄·머리말 갱신 줄은 손대지 않음(PM 몫)
+  - **추가 반영(PM 답 2026-12-14, 기록 8장)**: 해석 2건 승인. Q1 원칙 1·7.1 Primary "최대 1개(상태 화면처럼 없을 수 있음)". Q4 7.15 섹션 로드 실패 블록 [다시 시도]도 7.1 대상(글자 버튼·토스트 제외). Q5 [다시 시도]·[새로고침] 글자만 — 7.18에 한 줄 + 프로토타입 3개에서 `refresh` 아이콘 제거(심볼 정의는 남김), design-system.html 버튼 설명 문구
 - **2026-12-10 U1 QA 설계 이슈 결정안 사용자 승인(추천안 그대로) → 반영 완료**: 결정안 상태 승인됨, design-system 7.2(read-only 포커스·테두리 우선순위·제출 시 숨김)·7.9(inert)·7.10(숨은 닫기 버튼 없음)·13장, 00-layout 2.4(서랍 "메뉴 닫기" — 768~1023 서랍도 같은 규칙으로 표 아래 줄 추가)·7장, 01-auth 11장·13장, U1 결정안 5장 표현(inert). 프로토타입: web-auth·mobile-auth(read-only 테두리 neutral-200 → 투명 + 포커스 brand·에러 danger, 제출·pageshow 때 `hidePws`), foundation(read-only + 포커스 견본·규칙). web-layout은 서랍·숨은 버튼 없어 수정 없음. 상단 상태 줄은 PM 몫
 - **2026-12-10 U1 QA 설계 이슈 S-1~S-4 결정안 — `docs/designer/changes/2026-12-10-u1-qa-design-issues.md`**
   - S-1: 확인 대화상자 숨은 "무시" 버튼 없앰(B, 딤 클릭 직접 처리 — 누르기 시작·뗀 곳 모두 딤일 때만), 서랍은 숨은 버튼 유지·이름 "{서랍 이름} 닫기" = "메뉴 닫기"(C, 비용 크면 A' 당분간 유지)
@@ -83,7 +95,24 @@
   - 아이콘: Lucide v1 정식 이름(lucide.dev 2026-12-02 확인). 개명 주의 `triangle-alert`→`triangle-exclamation-point`, `building-2`→`building-complex`(사용 안 함)
   - L-D1 준비 중(개발 전용): 상태 화면 모양 + "개발용" 태그 + `construction`, 버튼 없음
 
+- 2026-12-14 (C1-4 상태 화면 시안 검토, 사용자 결정)
+  - 상태·오류 화면 [로그아웃] 모두 Secondary — L-S5c [새로고침] P + [로그아웃] S, L-S6c 있음 P+S / 없음 S 하나, L-S6d 있음 P+S / 없음 [가족 코드로 학원 추가] P + S, L-S9 P+S. 시안 '결정 1'(갈 곳 없는 L-S6c) 불필요
+  - [다시 시도] 모두 Secondary(탭 안 L-S3a·전체 L-S3a·L-S7), 로딩 문구 그대로. 웹에도 같은 규칙(구현 frontend W3)
+  - PM 답: 웹 L-S6c [다른 학원 선택] Primary·2.5 [다시 시도] Secondary 승인, Q1(Primary 최대 1개)·Q4(섹션 로드 실패 블록 포함)·Q5(아이콘 없이 글자만) 승인
+
+- 2026-12-15 (C1-4 QA 설계 이슈, PM 지시·결정)
+  - S-2 PM 결정: 상태 화면 버튼은 모두 글자만(승인 시안 기준)
+  - S-1 디자이너 결정(PM 지시 범위): 빈·공백 학원명 = null, L-S6c "이 학원은 …", 역할 모르면 "원장님에게"
+  - S-3 디자이너 결정(PM 추천 그대로): 모바일 전체 화면 여백은 지금 구현 값(합계 좌우 40·위아래 60)을 기준으로. 다르게 갈 근거 없음
+  - PM 답: Q6 승인(1-3 설계 때 backend·dba에 학원명 "앞뒤 공백 지운 뒤 1자 이상" 검증 요청, 화면 대체는 L-S6c·L-S6d까지), Q7 승인(L-S2 빈 상태 버튼은 글자만 대상 밖), Q8 승인(탭 콘텐츠 좌우 20 — 구현 수정 frontend C2, 탭 안 상태 화면 44), Q9 승인(설명 → 버튼 20), 웹 L-S9 `key` 제거 승인
+
 ## 미해결 질문 (PM → 사용자/타 역할)
+- (2026-12-15 C1-4 QA, 기록 9.3·9.5) Q7·Q8·Q9 승인·반영 완료. **미결 1건(처리 시점 정해짐)**: Q6 학원명 빈 값 — **1-3 학원 등록·수정 설계 때** backend·dba에 "앞뒤 공백 지운 뒤 1자 이상" 검증 요청. 화면 대체는 L-S6c·L-S6d까지(나머지 화면 L-S5a·b·d·L-S6b·전환 목록·상단 바·토스트·404는 검증을 두지 않기로 할 때만 정함)
+- (2026-12-15) 웹 프로토타입 설명 → 버튼 간격(web-layout 24 등)은 Q9(모바일) 밖 — W3 시안 검토(Q2와 같은 때) 때 함께 볼 것
+- (참고) 1-4 D-Q17 문장 정할 때 L-S5c 설명이 310 폭 3줄 안인지 확인
+- (2026-12-14 상태 버튼, 기록 5장) Q1·Q4·Q5는 승인·반영 완료. **미결 2건(처리 시점 정해짐)**:
+  - Q2 웹 버튼 3개 상태 화면(L-S5b, 다른 학원이 있는 원장의 L-S5a·L-S6a) — 00-layout 4장 "보조 1개까지"와 충돌, [새로고침]·[다른 학원 선택] 모양·배치 미정, web-auth L-S5b(셋 다 Secondary)와 web-layout([새로고침] Primary) 불일치 → **W3 웹 상태 화면 시안 검토 때 PM이 사용자에게 물음**. 추천: 보조 2개까지, [새로고침] Primary, [다른 학원 선택] Secondary, 순서 주 → 다른 학원 → 로그아웃
+  - Q3 AU-W2·AU-M2(비밀번호 변경 강제) Tertiary [로그아웃] → **1-6 설계 때 결정**. 추천 Secondary
 - (2026-12-10 U1 QA) S-1~S-4 승인·반영 완료 — 남은 사용자 질문 없음
 - (2026-12-10 U1 승인·반영 완료) **M4 전 확정 필요**: AU-M5 "로그아웃 중" 닫기 막기(결정안 7장 추천 — [취소]·딤·Esc·Android 뒤로가기 무시), 이를 위한 `Dialog` 닫기 막기 옵션(결정안 6.3). 그 밖 6.3 frontend 참고(tokens.css 주석 정리)는 반영 대상 아님
 - (2026-12-03 맞추기 3회차 후 — 기준) 1-1 미해결 사용자 질문 없음. 1-6에서 AU-Q8(추천 A) 결정 필요. PM: 00-layout 변경 문장(01-auth 10.4) 반영
@@ -119,3 +148,7 @@
 - 2026-12-10: U1 QA 승인 반영 — design-system·00-layout·01-auth·U1 결정안 5장, 프로토타입 3개(web-auth·mobile-auth·foundation). Bash 없어 HTML은 육안 검토만.
 - 2026-12-10: U1 QA 설계 이슈 결정안 `changes/2026-12-10-u1-qa-design-issues.md` 작성(QA 보고서 5장, Drawer·Sheet 코드 읽기만, GOV.UK 블로그로 제출 시 숨김 이유 확인).
 - 2026-12-10: U1 승인 반영 — 결정안 상태 승인됨, design-system·01-auth 8.1·8.2 문장, 프로토타입 4개(보기 버튼은 두 글자 겹침 + `.srst` polite 알림, `aria-pressed` 삭제). Bash 없어 HTML은 육안 검토만.
+- 2026-12-14: 상태 화면 버튼 모양 결정 반영 — design-system 7.1·13장, 00-layout 4장·7장, 01-auth 2.5·8.1·8.2·8.4·13장, 프로토타입 2개(mobile-layout·web-layout), 변경 기록 `changes/2026-12-14-status-button-variants.md`. 충돌 규칙은 고치지 않고 Q1~Q5로. Bash 없어 줄 수는 손으로 셈·HTML 육안 검토만.
+- 2026-12-14: PM 답 추가 반영 — design-system 1장·7.1·7.15·7.18·13장, 프로토타입 3개(아이콘 제거·L-S5b 메모·버튼 설명), 기록 머리말·5~8장. Q2(W3)·Q3(1-6) 미결로 남김.
+- 2026-12-15: C1-4 QA 설계 이슈 S-1~S-3 — 01-auth 4.3·8.2·8.3·13장, 00-layout 4장·7장, design-system 7.18·13장, 프로토타입 4개(mobile-layout·web-layout·mobile-auth·web-auth), 기록 9장. 구현 CSS(StateScreen·FullPageLayout·AcademyLayout)는 읽기만. 새 질문 Q6~Q9.
+- 2026-12-15: PM 답 추가 반영 — 00-layout 4장 머리(탭 안 44)·7장, 프로토타입 2개(mobile-layout `.state` 좌우·버튼 위 여백·L-S3a 메모, mobile-auth 버튼 위 여백), 기록 머리말·9.3·9.4·9.5. Q6은 1-3 때 미결.
