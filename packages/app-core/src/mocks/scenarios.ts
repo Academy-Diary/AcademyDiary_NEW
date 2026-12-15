@@ -49,9 +49,9 @@ export interface MockScenario {
   refreshInUse?: MockRefreshResult;
   /**
    * 세션 응답: ok / invalid(스키마 불일치 → L-S3a) / html(HTML 본문) / server-error(500) / slow(2초 지연 — 로딩 확인) /
-   * raw(`rawSession`을 그대로 — 잘못된 데이터)
+   * raw(`rawSession`을 그대로 — 잘못된 데이터) / timeout(응답 없음 — 앱의 시간 초과가 끊는다)
    */
-  session: 'ok' | 'invalid' | 'html' | 'server-error' | 'slow' | 'raw';
+  session: 'ok' | 'invalid' | 'html' | 'server-error' | 'slow' | 'raw' | 'timeout';
   /** 로그인된 사람의 세션 (재발급·세션 조회·로그인 성공 응답). null이면 로그인은 401 */
   data: SessionResponse | null;
   /** session = 'raw'일 때 그대로 돌려줄 본문 (스키마를 통과하지 않는 값) */
@@ -130,6 +130,8 @@ function commonScenarios(base: SessionResponse, multi: SessionResponse) {
     'session-invalid': { refresh: 'ok', session: 'invalid', data: null },
     'session-html': { refresh: 'ok', session: 'html', data: null },
     'session-error': { refresh: 'ok', session: 'server-error', data: null },
+    /** 세션 조회가 응답 없음 → 시간 초과·재시도 1회 뒤 L-S3a (조회는 쿼리 취소 신호를 넘긴다 — tester C1-4 B-3) */
+    'session-timeout': { refresh: 'ok', session: 'timeout', data: null },
 
     // 로그인 실패 (화면 4.1 결과별 표)
     'login-invalid': signedOut({ login: 'invalid-credentials' }),

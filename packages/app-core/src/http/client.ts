@@ -3,7 +3,8 @@
  *
  * - 기본 경로 `/api/v1`(Vite 프록시 → 같은 출처, 0-5 Q1). `Authorization: Bearer <메모리 토큰>`.
  * - `/auth/*`만 `credentials: 'include'`(refresh 쿠키 `Path=/api/v1/auth`).
- * - 시간 초과 15초(`AbortSignal.timeout`) → TimeoutError. 서버에 닿지 못하면 NetworkError.
+ * - 시간 초과 15초(본문 읽기까지, 요청마다 타이머 — `request-signal.ts`, WebKit tester C1-4 B-3) → TimeoutError.
+ *   서버에 닿지 못하면 NetworkError.
  * - 401(`/auth/login·refresh·logout` 제외) → 재발급 1번(동시 401 여러 개여도 공유) → 원요청 **1회만** 재시도
  *   → 재발급이 401이거나 재시도도 401이면 토큰 삭제 + `onSessionExpired`(앱: 캐시 비움 + L-S8).
  * - 재발급 응답은 shared `RefreshResponseSchema`(`refreshTransport` 판별 유니온)로 검사하고, 이 앱의 전송 방식과 다르면 응답 오류.
@@ -39,6 +40,7 @@ import {
   defaultMessageForCode,
   isAcademyStateError,
 } from './errors.js';
+import { createRequestSignal, type RequestSignal } from './request-signal.js';
 import { createLockRunner, type LockRunner } from './web-locks.js';
 
 export const DEFAULT_BASE_URL = '/api/v1';
@@ -309,26 +311,28 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     return url;
   }
 
-  /** 응답 + 본문 읽기에도 쓸 신호 (본문을 읽다 시간 초과돼도 TimeoutError — QA B-5) */
+  /** 응답 + 다 읽은 본문 (본문을 읽다 시간 초과돼도 TimeoutError — QA B-5) */
   interface Sent {
     response: Response;
-    timeoutSignal: AbortSignal;
-    callerSignal: AbortSignal | undefined;
+    text: string;
   }
 
   /** 네트워크·시간 초과·취소를 오류 객체로 바꾼다 (fetch와 본문 읽기 공통) */
   function mapTransportError(
     error: unknown,
-    timeoutSignal: AbortSignal,
+    deadline: RequestSignal,
     callerSignal?: AbortSignal,
   ): unknown {
     if (callerSignal?.aborted) return error; // 호출한 쪽이 취소함 (쿼리 취소 등) — 그대로 전달
-    if (timeoutSignal.aborted) return new TimeoutError(error);
+    if (deadline.timedOut) return new TimeoutError(error);
     if (isAbortError(error)) return error;
     return new NetworkError(error);
   }
 
-  /** fetch 한 번 (재발급 판단 없음) */
+  /**
+   * fetch 한 번 + 본문 읽기 (재발급 판단 없음). 중단 신호는 보낼 때마다 새로 만들어(재발급·재시도도 각자 15초)
+   * 본문까지 읽은 뒤 성공·실패 모두 정리한다 — 타이머·호출자 리스너가 남지 않게
+   */
   async function send(
     method: HttpMethod,
     path: string,
@@ -344,36 +348,25 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     const token = withAuth ? tokens.getAccessToken() : null;
     if (token) headers.set('Authorization', `Bearer ${token}`);
 
-    const timeoutSignal = AbortSignal.timeout(timeoutMs);
-    const signal = options.signal
-      ? AbortSignal.any([options.signal, timeoutSignal])
-      : timeoutSignal;
+    const deadline = createRequestSignal(timeoutMs, options.signal);
     const isAuthPath = pathOnly(normalizePath(path)).startsWith('/auth/');
     try {
       const response = await fetchImpl(buildUrl(path, options.query), {
         method,
         headers,
         body,
-        signal,
+        signal: deadline.signal,
         credentials: isAuthPath ? 'include' : 'same-origin',
       });
-      return { response, timeoutSignal, callerSignal: options.signal };
+      return { response, text: await response.text() };
     } catch (error) {
-      throw mapTransportError(error, timeoutSignal, options.signal);
+      throw mapTransportError(error, deadline, options.signal);
+    } finally {
+      deadline.dispose();
     }
   }
 
-  async function readText({ response, timeoutSignal, callerSignal }: Sent): Promise<string> {
-    try {
-      return await response.text();
-    } catch (error) {
-      throw mapTransportError(error, timeoutSignal, callerSignal);
-    }
-  }
-
-  async function toError(sent: Sent): Promise<ApiError> {
-    const { response } = sent;
-    const text = await readText(sent);
+  function toError({ response, text }: Sent): ApiError {
     let json: unknown = null;
     try {
       json = text ? JSON.parse(text) : null;
@@ -399,10 +392,8 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
     });
   }
 
-  async function parseSuccess<T>(sent: Sent, schema?: z.ZodType<T>): Promise<T> {
-    const { response } = sent;
+  function parseSuccess<T>({ response, text }: Sent, schema?: z.ZodType<T>): T {
     if (response.status === 204 || response.status === 205) return undefined as T;
-    const text = await readText(sent);
     if (text.trim() === '') throw invalidResponse(response);
     let json: unknown;
     try {
@@ -482,7 +473,7 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
       const sent = await send('POST', REFRESH_PATH, { body }, false);
       const { response } = sent;
       if (response.ok) {
-        const data = await parseSuccess(sent, RefreshResponseSchema);
+        const data = parseSuccess(sent, RefreshResponseSchema);
         // COOKIE 앱에 토큰이 실리거나 BODY 앱에 토큰이 없으면 응답 오류 (옛 토큰은 이미 회전됨)
         if (data.refreshTransport !== transport.kind) throw invalidResponse(response);
         if (superseded()) return DISCARDED;
@@ -501,7 +492,7 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
         }
         return { ok: true };
       }
-      const error = await toError(sent);
+      const error = toError(sent);
       // 그사이 로그아웃·로그인 → 실패도 버린다: 옛 세션의 401로 새 로그인 토큰을 지우거나 만료(L-S8)로 보내지 않게 (M2-2)
       if (superseded()) return DISCARDED;
       if (
@@ -660,7 +651,7 @@ export function createApiClient(config: ApiClientConfig): ApiClient {
       const { response } = sent;
       if (response.ok) return parseSuccess(sent, options.schema);
 
-      const error = await toError(sent);
+      const error = toError(sent);
       if (response.status === 401 && canRefresh) {
         stopIfChanged(error);
         if (retried) {

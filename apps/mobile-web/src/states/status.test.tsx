@@ -6,7 +6,7 @@ import { queryKeys } from '@academy/app-core';
 import { mobileSessions, type MockScenario } from '@academy/app-core/mocks';
 import type { SessionMembership, SessionResponse } from '@academy/shared';
 import type { StateTone } from '@academy/ui';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 
@@ -215,22 +215,87 @@ describe('/status 전체 화면 상태 (모바일)', () => {
     ['다른 학원 선택', 'Phase 1-1', 'parent-suspended-multi', SUSPENDED],
     ['가족 코드로 학원 추가', 'Phase 1-4', 'no-academy', NO_ACADEMY],
   ] as const)(
-    '[%s] → 전체 화면 L-D1(개발용, %s), [뒤로]로 상태 화면에 돌아온다(기록을 쌓지 않음)',
+    '[%s] → 전체 화면 L-D1(개발용, %s), [뒤로]로 상태 화면에 돌아온다 — 왕복해도 기록이 쌓이지 않음(tester B-2)',
     async (name, phase, scenario, title) => {
       setMockScenario(scenario);
       const user = createUser();
       const { history } = renderApp('/');
-      await user.click(await screen.findByRole('button', { name }));
-      expect(await heading('이 화면은 준비 중이에요')).toBeInTheDocument();
-      expect(screen.getByText(`${name} 화면은 ${phase}에서 만들 예정이에요.`)).toBeInTheDocument();
-      expect(screen.getByText('개발용')).toBeInTheDocument();
-      expect(history.location.pathname).toBe('/status');
-      const lengthOnPreparing = history.length;
-      await user.click(screen.getByRole('button', { name: '뒤로' }));
       expect(await heading(title)).toBeInTheDocument();
-      expect(history.length).toBe(lengthOnPreparing); // QA I-2: 기기 뒤로가기로 L-D1이 다시 나오지 않게
+      const startIndex = history.location.state.__TSR_index;
+      let lengthAfterFirst = 0;
+      for (let round = 1; round <= 3; round += 1) {
+        await user.click(screen.getByRole('button', { name }));
+        expect(await heading('이 화면은 준비 중이에요')).toBeInTheDocument();
+        expect(
+          screen.getByText(`${name} 화면은 ${phase}에서 만들 예정이에요.`),
+        ).toBeInTheDocument();
+        expect(screen.getByText('개발용')).toBeInTheDocument();
+        expect(history.location.pathname).toBe('/status');
+        await user.click(screen.getByRole('button', { name: '뒤로' }));
+        expect(await heading(title)).toBeInTheDocument();
+        // 기록을 되돌렸다 = 처음 상태 화면 칸 (뒤로가기 한 번이면 앱 밖 — 같은 상태 화면이 다시 나오지 않음)
+        expect(history.location.state.__TSR_index).toBe(startIndex);
+        if (round === 1) lengthAfterFirst = history.length;
+      }
+      expect(history.length).toBe(lengthAfterFirst); // 앞으로 가기 칸 1개뿐 — 왕복 수만큼 늘지 않음
     },
   );
+
+  it('L-D1에서 기기 뒤로가기 → [뒤로]와 같이 상태 화면 (tester B-2)', async () => {
+    setMockScenario('no-academy');
+    const user = createUser();
+    const { history } = renderApp('/');
+    await user.click(await screen.findByRole('button', { name: '가족 코드로 학원 추가' }));
+    expect(await heading('이 화면은 준비 중이에요')).toBeInTheDocument();
+    act(() => history.back());
+    expect(await heading(NO_ACADEMY)).toBeInTheDocument();
+    expect(history.location.search).toBe('');
+  });
+
+  it('주소로 바로 연 L-D1의 [뒤로]는 기록을 바꿔 끼워 상태 화면으로 (앞 기록이 없어도 앱 밖으로 나가지 않음, QA I-2)', async () => {
+    setMockScenario('no-academy');
+    const user = createUser();
+    const { history } = renderApp('/status?screen=add-academy');
+    expect(await heading('이 화면은 준비 중이에요')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: '뒤로' }));
+    expect(await heading(NO_ACADEMY)).toBeInTheDocument();
+    expect(history.location.search).toBe('');
+    expect(history.length).toBe(1);
+  });
+
+  it('L-D1 [뒤로]를 이동이 끝나기 전에 또 눌러도 한 번만 되돌린다 (QA Y-2 — 더블클릭이면 앱 밖으로 나감)', async () => {
+    setMockScenario('no-academy');
+    const { history } = renderApp('/');
+    expect(await heading(NO_ACADEMY)).toBeInTheDocument();
+    act(() => history.push('/status')); // 상태 화면 앞에도 기록이 있다 (두 칸 되돌아가면 드러남)
+    const startIndex = history.location.state.__TSR_index;
+    // 브라우저처럼 되돌리기가 나중에 반영되게 — 메모리 기록은 바로 바뀌어 두 번째 누름이 다른 길로 빠진다
+    const backNow = history.back.bind(history);
+    history.back = (options) => void setTimeout(() => backNow(options), 0);
+    fireEvent.click(await screen.findByRole('button', { name: '가족 코드로 학원 추가' }));
+    const back = await screen.findByRole('button', { name: '뒤로' });
+    fireEvent.click(back);
+    fireEvent.click(back);
+    expect(await heading(NO_ACADEMY)).toBeInTheDocument();
+    await waitFor(() => expect(history.location.state.__TSR_index).toBe(startIndex));
+    await new Promise((resolve) => setTimeout(resolve, 10)); // 남은 되돌리기가 있으면 반영될 시간
+    expect(history.location.state.__TSR_index).toBe(startIndex);
+  });
+
+  it('상태 화면에서 연 표시가 있어도 되돌아갈 기록이 없으면(기록 1칸) [뒤로]는 바꿔 끼워 상태 화면으로 (agy Gemini B-2 #1)', async () => {
+    setMockScenario('no-academy');
+    const user = createUser();
+    const { history, context } = renderApp('/status?screen=add-academy');
+    expect(await heading('이 화면은 준비 중이에요')).toBeInTheDocument();
+    // 탭 복제 등으로 표시만 남고 앞 기록은 없는 경우
+    act(() => history.replace('/status?screen=add-academy', { fromStatusScreen: true }));
+    await waitFor(() => expect(context.router.state.location.state.fromStatusScreen).toBe(true));
+    expect(history.length).toBe(1);
+    await user.click(screen.getByRole('button', { name: '뒤로' }));
+    expect(await heading(NO_ACADEMY)).toBeInTheDocument();
+    expect(history.location.search).toBe('');
+    expect(history.length).toBe(1);
+  });
 
   it('모르는 ?screen= 값은 버리고 상태 화면을 보인다', async () => {
     setMockScenario('no-academy');
