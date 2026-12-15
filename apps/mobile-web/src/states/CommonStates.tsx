@@ -53,12 +53,15 @@ export function NotFoundState() {
   );
 }
 
-/** [다시 시도] — 다시 시도하는 동안 버튼 안 스피너. 모바일은 Primary(이 화면의 유일한 할 일) */
+/**
+ * [다시 시도] — 다시 시도하는 동안 버튼 안 스피너 + "다시 시도 중".
+ * 모양은 Secondary: 탭 안 L-S3a·전체 화면 L-S3a·L-S7 모두(design-system 7.1, 2026-12-14 사용자 결정)
+ */
 function RetryButton({ onRetry }: { onRetry: () => Promise<unknown> | void }) {
   const [pending, setPending] = useState(false);
   return (
     <Button
-      variant="primary"
+      variant="secondary"
       isLoading={pending}
       loadingText="다시 시도 중"
       onPress={async () => {

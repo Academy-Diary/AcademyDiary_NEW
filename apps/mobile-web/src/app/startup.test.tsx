@@ -79,7 +79,11 @@ describe('시작 흐름', () => {
     expect(
       screen.getByText('잠시 후 다시 시도해 주세요. 문제가 계속되면 원장님에게 알려 주세요.'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '다시 시도' })).toBeInTheDocument();
+    // [다시 시도]는 Secondary (design-system 7.1, 2026-12-14)
+    expect(screen.getByRole('button', { name: '다시 시도' })).toHaveAttribute(
+      'data-variant',
+      'secondary',
+    );
     expect(screen.getByRole('button', { name: '요청 ID 복사' })).toBeInTheDocument();
     // TanStack 기본 오류 화면(영문)이 아니다 (C1-2 QA I-1)
     expect(screen.queryByText('Something went wrong!')).not.toBeInTheDocument();
@@ -92,7 +96,10 @@ describe('시작 흐름', () => {
     expect(
       screen.getByText('Wi-Fi나 모바일 데이터를 확인한 뒤 다시 시도해 주세요.'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '다시 시도' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '다시 시도' })).toHaveAttribute(
+      'data-variant',
+      'secondary',
+    );
   });
 
   it('/status로 시작했는데 재발급 네트워크 오류 → 같은 전체 화면 L-S7 (`/status` 경로 오류 컴포넌트)', async () => {

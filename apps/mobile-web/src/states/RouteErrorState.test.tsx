@@ -61,10 +61,14 @@ describe('경로 오류 → 상태 화면 (모바일)', () => {
     expect(await screen.findByText('찾을 수 없는 화면이에요')).toBeInTheDocument();
   });
 
-  it('시간 초과 → L-S3a, 요청 ID 없음', async () => {
+  it('시간 초과 → L-S3a, 요청 ID 없음, [다시 시도]는 Secondary (design-system 7.1)', async () => {
     renderRouteError(new TimeoutError());
     expect(await screen.findByText('일시적인 문제로 화면을 불러오지 못했어요')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: '요청 ID 복사' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '다시 시도' })).toHaveAttribute(
+      'data-variant',
+      'secondary',
+    );
   });
 
   it('5xx(요청 ID 있음) → L-S3a + 요청 ID 앞 8자리', async () => {
@@ -79,7 +83,10 @@ describe('경로 오류 → 상태 화면 (모바일)', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: '인터넷에 연결되어 있지 않아요' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '다시 시도' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '다시 시도' })).toHaveAttribute(
+      'data-variant',
+      'secondary',
+    );
   });
 
   it('사용 중 재발급 403 거부(CSRF) → L-S3a — L-S4 아님, 요청 ID 없음 (배너는 1-1 M3)', async () => {
