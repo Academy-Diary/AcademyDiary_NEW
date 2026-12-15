@@ -8,7 +8,7 @@ import { afterAll, afterEach, beforeAll, expect, vi } from 'vitest';
 
 import type { RefreshTokenStorage } from '../auth/transport.js';
 import { cookieTransport } from '../auth/transport.js';
-import { createApiClient, type ApiClientConfig } from '../http/client.js';
+import { createApiClient, type ApiClient, type ApiClientConfig } from '../http/client.js';
 import { noLockRunner } from '../http/web-locks.js';
 import { createMockAuthState, createMockHandlers } from '../mocks/handlers.js';
 import { webScenarios, type MockScenario, type WebScenarioName } from '../mocks/scenarios.js';
@@ -38,15 +38,35 @@ export function pick(next: WebScenarioName | MockScenario): void {
   scenario = typeof next === 'string' ? webScenarios[next] : next;
 }
 
+/**
+ * 보통 요청의 시간 초과 — 넉넉히. 병렬 `pnpm test` 부하에서 가짜 서버 응답이 61~129ms 걸려
+ * 50ms 시간 초과가 먼저 울린 적이 있다(QA C1-4 B-3 리뷰 Y-1).
+ * 지연 시나리오(`session-slow` 2초 등)는 이 값보다 짧게 쓰거나 `overrides`로 시간 초과를 늘린다(QA R1-3)
+ */
+const TEST_TIMEOUT_MS = 2_000;
+/**
+ * 시간 초과를 보는 요청(응답 없음 시나리오 — `delay('infinite')`)에만 쓰는 시간 초과.
+ * 부하 때 정상 응답(61~129ms)보다 충분히 길게 — 시나리오가 실수로 응답하면 그 응답이 먼저 와서 테스트가 실패한다(agy Gemini 재검토 #1)
+ */
+const HANG_TIMEOUT_MS = 500;
+
 export function api(overrides: Partial<ApiClientConfig> = {}) {
   return createApiClient({
     baseUrl: BASE,
     transport: cookieTransport,
     locks: noLockRunner,
-    timeoutMs: 50,
+    timeoutMs: TEST_TIMEOUT_MS,
     concurrentRetryDelayMs: 0,
     ...overrides,
   });
+}
+
+/**
+ * 응답 없는 요청을 보낼 클라이언트 — 시간 초과만 짧다. 준비 요청(시작·로그인)은 `api()`로 넉넉히 하고,
+ * 준비한 클라이언트를 주면 그 토큰 저장소를 같이 써서 로그인 상태로 보낸다(준비까지 짧으면 부하 때 준비가 끊긴다 — Y-1)
+ */
+export function hangingApi(signedIn?: ApiClient) {
+  return api({ timeoutMs: HANG_TIMEOUT_MS, ...(signedIn && { tokenStore: signedIn.tokens }) });
 }
 
 export const credentials = {

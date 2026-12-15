@@ -15,6 +15,7 @@ import {
   credentials,
   expectErrorBody,
   gatedRequest,
+  hangingApi,
   memoryStorage,
   mockState,
   pick,
@@ -128,7 +129,7 @@ describe('로그인 (01-auth 3.1, 화면 2.2)', () => {
     pick('login-offline');
     await expect(login(api(), credentials)).rejects.toBeInstanceOf(NetworkError);
     pick('login-timeout');
-    await expect(login(api(), credentials)).rejects.toBeInstanceOf(TimeoutError);
+    await expect(login(hangingApi(), credentials)).rejects.toBeInstanceOf(TimeoutError);
   });
 });
 
@@ -169,7 +170,9 @@ describe('로그아웃 (01-auth 3.5, 화면 6장)', () => {
     pick(name);
     const client = api();
     await client.start();
-    await expect(logout(client)).rejects.toBeInstanceOf(type);
+    // 응답 없음만 짧은 시간 초과로 보낸다 (오프라인은 바로 실패 — 짧으면 부하 때 시간 초과로 바뀔 수 있음)
+    const sender = type === TimeoutError ? hangingApi(client) : client;
+    await expect(logout(sender)).rejects.toBeInstanceOf(type);
     await expect(api().start()).resolves.toEqual({ status: 'signed-in' });
   });
 });
@@ -282,7 +285,17 @@ describe('시작 재발급 오류', () => {
 
   it('refresh-timeout → TimeoutError', async () => {
     pick('refresh-timeout');
-    await expect(api().start()).rejects.toBeInstanceOf(TimeoutError);
+    await expect(hangingApi().start()).rejects.toBeInstanceOf(TimeoutError);
+  });
+
+  it('session-timeout → 시작은 성공, 세션 조회(쿼리 취소 신호 있음)는 TimeoutError (tester C1-4 B-3)', async () => {
+    pick('session-timeout');
+    const client = api();
+    await expect(client.start()).resolves.toEqual({ status: 'signed-in' });
+    const caller = new AbortController();
+    await expect(fetchSession(hangingApi(client), caller.signal)).rejects.toBeInstanceOf(
+      TimeoutError,
+    );
   });
 });
 

@@ -326,6 +326,8 @@ export function createMockHandlers({
           });
         case 'server-error':
           return failure('server-error');
+        case 'timeout':
+          return failure('timeout');
         case 'slow':
         case 'ok':
           break;

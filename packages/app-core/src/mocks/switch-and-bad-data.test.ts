@@ -12,6 +12,7 @@ import {
   credentials,
   expectErrorBody,
   gatedRequest,
+  hangingApi,
   pick,
   plainRequest,
 } from '../test/mock-server.js';
@@ -130,9 +131,10 @@ describe('학원 전환 (01-auth 3.3, 화면 4.3)', () => {
     await expect(switchAcademy(await signedIn('switch-offline'), 7)).rejects.toBeInstanceOf(
       NetworkError,
     );
-    await expect(switchAcademy(await signedIn('switch-timeout'), 7)).rejects.toBeInstanceOf(
-      TimeoutError,
-    );
+    // 응답 없는 전환만 짧은 시간 초과로 (QA Y-1)
+    await expect(
+      switchAcademy(hangingApi(await signedIn('switch-timeout')), 7),
+    ).rejects.toBeInstanceOf(TimeoutError);
   });
 
   it('전환 뒤 새로고침(새 클라이언트)해도 전환한 학원', async () => {
