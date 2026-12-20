@@ -9,7 +9,7 @@ import { z } from 'zod';
 export const preparingScreens = {
   logout: { name: '로그아웃', phase: 'Phase 1-1' },
   'other-academy': { name: '다른 학원 선택', phase: 'Phase 1-1' },
-  'add-academy': { name: '가족 코드로 학원 추가', phase: 'Phase 1-4' },
+  'add-academy': { name: '가족 코드 입력', phase: 'Phase 1-4' },
 } as const satisfies Record<string, { name: string; phase: string }>;
 
 export type PreparingScreenId = keyof typeof preparingScreens;

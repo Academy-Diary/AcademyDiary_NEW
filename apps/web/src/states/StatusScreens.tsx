@@ -2,7 +2,7 @@
  * 학원 단위로 막힌 전체 화면 상태 (00-layout 4장) — `session.state`로만 고른다(00-common 7.6).
  * L-S5a 승인 대기(원장) · L-S5b 승인 대기(강사) · L-S5c 보호자 동의 대기 · L-S5d 승인됨(1회)
  * L-S6a 반려(원장) · L-S6b 반려(강사) · L-S6c 이용 정지 · L-S9 웹에서 쓸 학원 없음
- * 아직 없는 기능의 버튼(로그아웃·다른 학원 선택·재신청·시작하기·합류 신청)은 전체 화면 L-D1로 간다(0-5 Q3).
+ * 아직 없는 기능의 버튼(로그아웃·다른 학원 선택·정보 수정·시작하기·학원 키 입력)은 전체 화면 L-D1로 간다(0-5 Q3).
  */
 import { formatDate, webMemberships } from '@academy/app-core';
 import { MemberRole, SessionState, type SessionResponse } from '@academy/shared';
@@ -163,7 +163,7 @@ function screenFor({ session, onRefresh, onPreparing }: StatusScreenProps): {
         actions: (
           <>
             <Button variant="primary" onPress={() => onPreparing('reapply')}>
-              정보 수정해 재신청
+              정보 수정
             </Button>
             {logout('secondary')}
           </>
@@ -231,7 +231,7 @@ function noAcademy(
     actions: (
       <>
         <Button variant="primary" onPress={() => onPreparing('join-academy')}>
-          학원 키로 합류 신청
+          학원 키 입력
         </Button>
         {logout('secondary')}
       </>

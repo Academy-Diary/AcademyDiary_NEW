@@ -130,18 +130,17 @@ describe('학원 전환 (2.3)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('학원 전환은 준비 중이에요');
   });
 
-  it('"다른 학원 합류 신청" → 콘텐츠 영역 L-D1', async () => {
+  it('"학원 키 입력" → 콘텐츠 영역 L-D1', async () => {
     const user = createUser();
     const { history } = renderApp('/members');
     await screen.findByRole('heading', { level: 1, name: '구성원' });
     await user.click(screen.getByRole('button', { name: /다온수학학원/ }));
-    await user.click(
-      await screen.findByRole('menuitem', { name: '다른 학원 합류 신청 (학원 키)' }),
-    );
+    await user.click(await screen.findByRole('menuitem', { name: '학원 키 입력' }));
     expect(
-      await screen.findByText('다른 학원 합류 신청 화면은 Phase 1-5에서 만들 예정이에요.'),
+      await screen.findByText('학원 키 입력 화면은 Phase 1-5에서 만들 예정이에요.'),
     ).toBeInTheDocument();
     expect(history.location.pathname).toBe('/preparing');
+    expect(history.location.search).toContain('screen=join-academy');
   });
 });
 

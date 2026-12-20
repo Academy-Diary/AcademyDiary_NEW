@@ -63,7 +63,7 @@ export function AcademySwitcher({
     if (key === JOIN_KEY) {
       setOpen(false);
       onNavigate?.();
-      void navigate({ to: '/preparing', search: { screen: 'join-other-academy' } });
+      void navigate({ to: '/preparing', search: { screen: 'join-academy' } });
       return;
     }
     if (String(active?.academyId) === String(key)) {
@@ -132,7 +132,7 @@ export function AcademySwitcher({
             })
           : null}
         {multiple ? <MenuSeparator /> : null}
-        <MenuItem id={JOIN_KEY}>다른 학원 합류 신청 (학원 키)</MenuItem>
+        <MenuItem id={JOIN_KEY}>학원 키 입력</MenuItem>
       </Menu>
     </MenuTrigger>
   );
