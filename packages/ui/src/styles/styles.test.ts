@@ -138,3 +138,92 @@ describe('U1b 확인 대화상자 (designer 결정안 2026-12-10 승인)', () =>
     expect(dialog).toMatch(/\.body\s*\{[^}]*overflow-y: auto/);
   });
 });
+
+describe('B-1 버튼 글자 넘침 — 줄바꿈 + 화면 가장자리 px (2026-12-16 B안 승인)', () => {
+  const tokens = strip(read('styles/tokens.css'));
+  const button = strip(read('components/Button/Button.module.css'));
+  const rule = (css: string, selector: string) =>
+    css.match(
+      new RegExp(`(?:^|\\n)${selector.replace(/[.[\]()'=]/g, '\\$&')}\\s*\\{([^}]*)\\}`),
+    )?.[1] ?? '';
+
+  it('버튼: 자르지 않고 어절 단위로 줄바꿈(nowrap 없음, break-word), 가운데 정렬, 버튼 줄보다 넓어지지 않음', () => {
+    const base = rule(button, '.button');
+    expect(base).not.toContain('white-space');
+    expect(base).toContain('overflow-wrap: break-word');
+    expect(base).toContain('text-align: center');
+    expect(base).toContain('max-width: 100%');
+    expect(rule(button, '.label')).toContain('min-width: 0');
+  });
+
+  it('버튼 위아래 여백 = (한 줄 높이 − 글자 줄 높이) ÷ 2 − 테두리 → 한 줄이면 크기 표 높이 그대로 (7.1)', () => {
+    expect(rule(button, '.button')).toContain(
+      'padding: var(--button-padding-y-md) var(--button-padding-x-md)',
+    );
+    expect(rule(button, ".button[data-size='sm']")).toContain(
+      'padding: var(--button-padding-y-sm) var(--button-padding-x-sm)',
+    );
+    expect(rule(button, ".button[data-size='lg']")).toContain(
+      'padding: var(--button-padding-y-lg) var(--button-padding-x-lg)',
+    );
+    for (const size of ['sm', 'md', 'lg']) {
+      expect(tokens).toContain(
+        `--button-padding-y-${size}: calc((var(--button-height-${size}) - var(--text-label-line)) / 2 - 1px);`,
+      );
+    }
+    // 7.1 크기 표: 웹 32·40·48 / 모바일 48·52, 글자 줄 높이 웹 20 / 모바일 22
+    const names = ['button-height-sm', 'button-height-md', 'button-height-lg', 'text-label-line'];
+    expect(values(web, names)).toEqual({
+      'button-height-sm': '2rem',
+      'button-height-md': '2.5rem',
+      'button-height-lg': '3rem',
+      'text-label-line': '1.25rem',
+    });
+    expect(values(mobile, names)).toEqual({
+      'button-height-sm': '3rem',
+      'button-height-md': '3rem',
+      'button-height-lg': '3.25rem',
+      'text-label-line': '1.375rem',
+    });
+  });
+
+  it('loading 겹친 칸: 격자 minmax(0, auto) — 넓은 쪽 폭·높은 쪽 높이를 차지하되 버튼 안쪽 폭을 넘지 않음', () => {
+    const layers = rule(button, '.layers');
+    expect(layers).toContain('display: grid');
+    expect(layers).toContain('grid-template-columns: minmax(0, auto)');
+    expect(layers).toContain('min-width: 0');
+    expect(layers).toContain('max-width: 100%');
+    expect(rule(button, '.layer')).toContain('grid-area: 1 / 1');
+    expect(rule(button, '.layer')).toContain('min-width: 0');
+  });
+
+  it('화면 가장자리 좌우 여백 토큰은 px (design-system 5.1) — 글자를 키워도 그대로', () => {
+    expect(values(tokens, ['gutter-5', 'gutter-6', 'gutter-7', 'gutter-8'])).toEqual({
+      'gutter-5': '16px',
+      'gutter-6': '20px',
+      'gutter-7': '24px',
+      'gutter-8': '32px',
+    });
+  });
+
+  it('상태 블록 안쪽 좌우 24 px·위아래 40 rem, 버튼 줄은 버튼째 줄넘김', () => {
+    const state = strip(read('components/StateScreen/StateScreen.module.css'));
+    expect(rule(state, '.root')).toContain('padding: var(--space-9) var(--gutter-7)');
+    expect(rule(state, ".root[data-size='compact']")).toContain(
+      'padding: var(--space-9) var(--gutter-7)',
+    );
+    expect(rule(state, '.actions')).toContain('flex-wrap: wrap');
+  });
+
+  it('바텀시트 안쪽 20·확인 대화상자·토스트와 화면 사이 20은 px', () => {
+    const sheet = strip(read('components/Sheet/Sheet.module.css'));
+    expect(rule(sheet, '.header')).toContain(
+      'padding: var(--space-2) var(--space-3) var(--space-3) var(--gutter-6)',
+    );
+    expect(rule(sheet, '.footer')).toMatch(/padding: var\(--space-4\) var\(--gutter-6\) /);
+    const dialog = strip(read('components/Dialog/Dialog.module.css'));
+    expect(rule(dialog, '.overlay')).toMatch(/env\(safe-area-inset-top\)\) var\(--gutter-6\)/);
+    const toast = strip(read('components/Toast/Toast.module.css'));
+    expect(rule(toast, '.region')).toContain('max-width: calc(100vw - var(--gutter-6) * 2)');
+  });
+});

@@ -1,7 +1,8 @@
 /*
  * 00-layout 4장: 가운데 정렬, 아이콘 64 원(의미색 50 배경 + 500 아이콘) → 제목(h2) →
- * 설명(body-lg, neutral-600) → 버튼(주 1 + 보조 1). 모바일 버튼 폭 100%.
+ * 설명(body-lg, neutral-600) → 버튼(주 1 + 보조 1). 모바일 버튼 폭 100%(글자가 길면 줄바꿈), 웹 버튼은 가로로 놓고 자리가 모자라면 버튼째 다음 줄로.
  * design-system 7.13 빈 상태(compact): 아이콘 48 → 제목(h3) → 설명(body).
+ * 안쪽 좌우 24는 화면 가장자리 여백의 일부라 px(design-system 5.1 — 글자를 키워도 그대로), 위아래 40은 rem.
  */
 .root {
   display: flex;
@@ -9,7 +10,7 @@
   align-items: center;
   text-align: center;
   gap: var(--space-3);
-  padding: var(--space-9) var(--space-7);
+  padding: var(--space-9) var(--gutter-7);
 }
 
 .icon {
@@ -74,6 +75,7 @@
 .actions {
   display: flex;
   flex-direction: var(--state-screen-actions-direction);
+  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
   gap: var(--space-3);
@@ -91,7 +93,7 @@
 
 /* ---------- compact: 7.13 빈 상태·패널 안 ---------- */
 .root[data-size='compact'] {
-  padding: var(--space-9) var(--space-7);
+  padding: var(--space-9) var(--gutter-7);
 }
 .root[data-size='compact'] .icon {
   width: 3rem;

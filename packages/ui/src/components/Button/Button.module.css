@@ -1,18 +1,25 @@
-/* design-system 7.1 버튼 + 7장 공통 상태(hover·pressed·focus-visible·disabled·loading) */
+/*
+ * design-system 7.1 버튼 + 7장 공통 상태(hover·pressed·focus-visible·disabled·loading).
+ * 글자가 버튼보다 길면(큰 글자·좁은 화면) 자르지 않고 어절 단위로 줄을 바꾼다(7.1 "글자가 버튼보다 길 때", 2026-12-16):
+ * body의 keep-all을 그대로 받고, overflow-wrap은 break-word로 덮는다 — anywhere는 최소 폭을 한 글자로 계산해
+ * 줄넘김 없는 가로 줄에서 버튼이 한 글자 폭까지 눌릴 수 있다. 크기 표 높이는 한 줄일 때 높이(min-height)
+ */
 .button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-3);
+  max-width: 100%;
   min-height: var(--button-height-md);
-  padding: 0 var(--button-padding-x-md);
+  padding: var(--button-padding-y-md) var(--button-padding-x-md);
   border: 1px solid transparent;
   border-radius: var(--radius-md);
   font-family: inherit;
   font-size: var(--button-font-size-md);
   font-weight: var(--font-weight-semibold);
   line-height: var(--text-label-line);
-  white-space: nowrap;
+  text-align: center;
+  overflow-wrap: break-word;
   cursor: pointer;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
@@ -23,13 +30,13 @@
 
 .button[data-size='sm'] {
   min-height: var(--button-height-sm);
-  padding: 0 var(--button-padding-x-sm);
+  padding: var(--button-padding-y-sm) var(--button-padding-x-sm);
   font-size: var(--button-font-size-sm);
 }
 
 .button[data-size='lg'] {
   min-height: var(--button-height-lg);
-  padding: 0 var(--button-padding-x-lg);
+  padding: var(--button-padding-y-lg) var(--button-padding-x-lg);
   font-size: var(--button-font-size-lg);
 }
 
@@ -46,18 +53,31 @@
   cursor: progress;
 }
 
-/* loading 가능한 버튼: 기본 / 진행 두 내용을 같은 칸에 겹친다 (7.1 폭 고정) */
+/* 글자 묶음: 버튼 안쪽 폭보다 줄어들 수 있어야 어절이 한 줄보다 길 때 그 안에서 나뉜다(넘치지 않음) */
+.label {
+  min-width: 0;
+}
+
+/*
+ * loading 가능한 버튼: 기본 / 진행 두 내용을 같은 격자 칸에 겹친다 (7.1 크기 유지 — 폭·높이).
+ * 칸은 minmax(0, auto) — 넓은 쪽 내용 폭을 차지하되 버튼 안쪽 폭을 넘지 않고, 그 안에서 두 내용이 줄을 바꾼다.
+ * 두 겹이 같은 칸이라 높이는 줄이 많은 쪽이 된다. 이 묶음은 버튼(flex)의 항목이라 폭이 늘 칸 폭과 같고,
+ * 버튼 안쪽 폭보다 좁으면 버튼의 justify-content: center로 가운데에 놓인다
+ */
 .layers {
-  display: inline-grid;
+  display: grid;
+  grid-template-columns: minmax(0, auto);
+  min-width: 0;
   max-width: 100%;
 }
 
 .layer {
   grid-area: 1 / 1;
-  display: inline-flex;
+  display: flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-3);
+  min-width: 0;
 }
 
 .layer:not([data-active]) {

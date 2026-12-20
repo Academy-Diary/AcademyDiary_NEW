@@ -54,7 +54,7 @@ export function Button({
           {icon}
         </span>
       ) : null}
-      {children}
+      <span className={styles.label}>{children}</span>
     </>
   );
   return (
@@ -72,11 +72,12 @@ export function Button({
       className={cx(styles.button, className)}
     >
       {canLoad ? (
-        // 두 내용을 같은 격자 칸에 겹쳐 넓은 쪽 폭을 처음부터 차지한다 → loading으로 바뀌어도 폭·옆 버튼 위치 유지(7.1).
-        // 쓰지 않는 쪽은 visibility: hidden + aria-hidden (접근성 이름은 보이는 쪽 글자)
+        // 두 내용을 같은 격자 칸에 겹쳐 넓은 쪽 폭·줄이 많은 쪽 높이를 처음부터 차지한다
+        // → loading으로 바뀌어도 폭·높이·옆 버튼 위치 유지(7.1). 쓰지 않는 쪽은 visibility: hidden + aria-hidden (접근성 이름은 보이는 쪽 글자)
         <span className={styles.layers}>
           <span
             className={styles.layer}
+            data-slot="button-layer"
             data-active={!isLoading || undefined}
             aria-hidden={isLoading || undefined}
           >
@@ -84,11 +85,12 @@ export function Button({
           </span>
           <span
             className={styles.layer}
+            data-slot="button-layer"
             data-active={isLoading || undefined}
             aria-hidden={!isLoading || undefined}
           >
             <Spinner size={16} decorative />
-            <span>{loadingText ?? children}</span>
+            <span className={styles.label}>{loadingText ?? children}</span>
           </span>
         </span>
       ) : (

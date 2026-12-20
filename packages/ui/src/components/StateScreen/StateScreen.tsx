@@ -61,7 +61,11 @@ export function StateScreen({
       </Heading>
       {description ? <p className={styles.description}>{description}</p> : null}
       {children ? <div className={styles.extra}>{children}</div> : null}
-      {actions ? <div className={styles.actions}>{actions}</div> : null}
+      {actions ? (
+        <div className={styles.actions} data-slot="state-screen-actions">
+          {actions}
+        </div>
+      ) : null}
       {footer ? <div className={styles.footer}>{footer}</div> : null}
     </section>
   );

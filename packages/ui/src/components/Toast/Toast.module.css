@@ -10,7 +10,8 @@
   z-index: var(--z-toast);
   transform: translateX(-50%);
   width: max-content;
-  max-width: calc(100vw - var(--space-6) * 2);
+  /* 화면 − 40: 양옆 20은 화면 가장자리 여백이라 px (design-system 5.1) */
+  max-width: calc(100vw - var(--gutter-6) * 2);
   pointer-events: none;
 }
 
