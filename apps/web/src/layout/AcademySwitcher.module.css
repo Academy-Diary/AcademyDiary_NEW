@@ -82,9 +82,9 @@
 }
 
 .menu {
-  /* 드롭다운 폭 280 (2.3) */
+  /* 드롭다운 폭 280 (2.3). 화면보다 넓어지면 최대 폭 = 화면 − 24(px — design-system 5.1) */
   width: 17.5rem;
-  max-width: calc(100vw - var(--space-7));
+  max-width: calc(100vw - var(--gutter-7));
 }
 
 .check {

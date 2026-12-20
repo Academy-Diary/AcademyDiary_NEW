@@ -9,13 +9,13 @@
   background: var(--color-bg-page);
 }
 
-/* 2.5 "운영자 모드" 띠: 높이 32, neutral-800 배경, 흰 글자 13px 600 */
+/* 2.5 "운영자 모드" 띠: 높이 32, neutral-800 배경, 흰 글자 13px 600. 좌우 16은 화면 가장자리 여백이라 px(design-system 5.1) */
 .adminStrip {
   display: flex;
   flex: none;
   align-items: center;
   height: var(--space-8);
-  padding: 0 var(--space-5);
+  padding: 0 var(--gutter-5);
   background: var(--color-bg-inverse);
   color: var(--color-text-inverse);
   font-size: var(--text-caption-size);
