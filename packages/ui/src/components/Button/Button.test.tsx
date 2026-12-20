@@ -105,7 +105,7 @@ describe('Button', () => {
 
   it('loadingText가 있으면 처음부터 두 내용을 겹쳐 그리고, 쓰지 않는 쪽은 숨긴다 (폭 고정 — 7.1)', () => {
     const { rerender, container } = render(<Button loadingText="저장 중">저장</Button>);
-    const layers = container.querySelectorAll('[data-slot="button"] > span > span');
+    const layers = container.querySelectorAll('[data-slot="button-layer"]');
     expect(layers).toHaveLength(2);
     const [idle, loading] = Array.from(layers);
     expect(idle).not.toHaveAttribute('aria-hidden');
@@ -120,7 +120,7 @@ describe('Button', () => {
       </Button>,
     );
     // 같은 두 칸이 그대로 있고 보이는 쪽만 바뀐다
-    const after = container.querySelectorAll('[data-slot="button"] > span > span');
+    const after = container.querySelectorAll('[data-slot="button-layer"]');
     expect(after[0]).toBe(idle);
     expect(after[1]).toBe(loading);
     expect(idle).toHaveAttribute('aria-hidden', 'true');
@@ -130,7 +130,28 @@ describe('Button', () => {
 
   it('loading을 쓰지 않는 버튼은 겹친 칸이 없다', () => {
     const { container } = render(<Button>취소</Button>);
-    expect(container.querySelectorAll('[data-slot="button"] > span > span')).toHaveLength(0);
+    expect(container.querySelectorAll('[data-slot="button-layer"]')).toHaveLength(0);
+  });
+
+  it('글자는 줄어들 수 있는 칸(span)에 담는다 — 버튼보다 길면 그 안에서 어절 단위로 줄을 바꾼다 (7.1, B-1)', () => {
+    const { container } = render(
+      <>
+        <Button icon={<svg />}>가족 코드 입력</Button>
+        <Button loadingText="확인 중">새로고침</Button>
+      </>,
+    );
+    const [plain, loadable] = Array.from(container.querySelectorAll('[data-slot="button"]'));
+    // 버튼 바로 아래(또는 겹친 칸 바로 아래)에 맨 글자가 없다 — 맨 글자는 flex 안에서 최소 폭 아래로 줄지 않아 넘친다
+    const bareText = (el: Element) =>
+      Array.from(el.childNodes).some((n) => n.nodeType === Node.TEXT_NODE && n.textContent?.trim());
+    expect(bareText(plain!)).toBe(false);
+    expect(plain!.lastElementChild).toHaveTextContent('가족 코드 입력');
+    const layers = Array.from(loadable!.querySelectorAll('[data-slot="button-layer"]'));
+    expect(layers.map((layer) => bareText(layer))).toEqual([false, false]);
+    expect(layers.map((layer) => layer.lastElementChild?.textContent)).toEqual([
+      '새로고침',
+      '확인 중',
+    ]);
   });
 
   it('loadingText가 없으면 원래 글자를 유지한다', () => {

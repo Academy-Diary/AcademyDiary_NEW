@@ -148,12 +148,12 @@ describe('/status 전체 화면 상태 (모바일)', () => {
     expectIcon('neutral', 'door-closed');
   });
 
-  it('L-S6d 다른 소속 없음: [가족 코드로 학원 추가] Primary + [로그아웃] Secondary', async () => {
+  it('L-S6d 다른 소속 없음: [가족 코드 입력] Primary + [로그아웃] Secondary', async () => {
     setMockScenario(ok({ ...mobileSessions.parentInactive, memberships: [pendingOther] }));
     renderApp('/');
     expect(await heading(INACTIVE)).toBeInTheDocument();
     expectButtons([
-      ['가족 코드로 학원 추가', 'primary'],
+      ['가족 코드 입력', 'primary'],
       ['로그아웃', 'secondary'],
     ]);
   });
@@ -166,7 +166,7 @@ describe('/status 전체 화면 상태 (모바일)', () => {
       screen.getByText('이 학원의 소속이 해제됐어요. 궁금한 점은 학원에 문의해 주세요.'),
     ).toBeInTheDocument();
     expectButtons([
-      ['가족 코드로 학원 추가', 'primary'],
+      ['가족 코드 입력', 'primary'],
       ['로그아웃', 'secondary'],
     ]);
   });
@@ -187,7 +187,7 @@ describe('/status 전체 화면 상태 (모바일)', () => {
     },
   );
 
-  it('L-S9 이용할 학원 없음: 모바일 문구 + [가족 코드로 학원 추가] Primary + [로그아웃] Secondary', async () => {
+  it('L-S9 이용할 학원 없음: 모바일 문구 + [가족 코드 입력] Primary + [로그아웃] Secondary', async () => {
     setMockScenario('no-academy');
     renderApp('/');
     expect(await heading(NO_ACADEMY)).toBeInTheDocument();
@@ -197,7 +197,7 @@ describe('/status 전체 화면 상태 (모바일)', () => {
       ),
     ).toBeInTheDocument();
     expectButtons([
-      ['가족 코드로 학원 추가', 'primary'],
+      ['가족 코드 입력', 'primary'],
       ['로그아웃', 'secondary'],
     ]);
     expectIcon('neutral', 'inbox');
@@ -213,7 +213,7 @@ describe('/status 전체 화면 상태 (모바일)', () => {
   it.each([
     ['로그아웃', 'Phase 1-1', 'parent-suspended', SUSPENDED],
     ['다른 학원 선택', 'Phase 1-1', 'parent-suspended-multi', SUSPENDED],
-    ['가족 코드로 학원 추가', 'Phase 1-4', 'no-academy', NO_ACADEMY],
+    ['가족 코드 입력', 'Phase 1-4', 'no-academy', NO_ACADEMY],
   ] as const)(
     '[%s] → 전체 화면 L-D1(개발용, %s), [뒤로]로 상태 화면에 돌아온다 — 왕복해도 기록이 쌓이지 않음(tester B-2)',
     async (name, phase, scenario, title) => {
@@ -245,7 +245,7 @@ describe('/status 전체 화면 상태 (모바일)', () => {
     setMockScenario('no-academy');
     const user = createUser();
     const { history } = renderApp('/');
-    await user.click(await screen.findByRole('button', { name: '가족 코드로 학원 추가' }));
+    await user.click(await screen.findByRole('button', { name: '가족 코드 입력' }));
     expect(await heading('이 화면은 준비 중이에요')).toBeInTheDocument();
     act(() => history.back());
     expect(await heading(NO_ACADEMY)).toBeInTheDocument();
@@ -272,7 +272,7 @@ describe('/status 전체 화면 상태 (모바일)', () => {
     // 브라우저처럼 되돌리기가 나중에 반영되게 — 메모리 기록은 바로 바뀌어 두 번째 누름이 다른 길로 빠진다
     const backNow = history.back.bind(history);
     history.back = (options) => void setTimeout(() => backNow(options), 0);
-    fireEvent.click(await screen.findByRole('button', { name: '가족 코드로 학원 추가' }));
+    fireEvent.click(await screen.findByRole('button', { name: '가족 코드 입력' }));
     const back = await screen.findByRole('button', { name: '뒤로' });
     fireEvent.click(back);
     fireEvent.click(back);

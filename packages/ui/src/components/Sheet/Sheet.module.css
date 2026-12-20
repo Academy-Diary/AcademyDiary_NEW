@@ -40,7 +40,8 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-2) var(--space-3) var(--space-3) var(--space-6);
+  /* 왼쪽 20은 화면 가장자리 여백(시트 폭 = 화면 폭) → px (design-system 5.1) */
+  padding: var(--space-2) var(--space-3) var(--space-3) var(--gutter-6);
 }
 
 .title {
@@ -99,7 +100,8 @@
 
 .footer {
   flex: none;
-  padding: var(--space-4) var(--space-6) calc(var(--space-4) + env(safe-area-inset-bottom));
+  /* 좌우 20은 화면 가장자리 여백 → px (design-system 5.1) */
+  padding: var(--space-4) var(--gutter-6) calc(var(--space-4) + env(safe-area-inset-bottom));
   background: var(--color-bg-surface);
   box-shadow: var(--shadow-lg);
 }

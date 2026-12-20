@@ -3,7 +3,7 @@
  * 화면은 `resolveEntry(session, MOBILE)`로만 고른다: L-S5c 보호자 동의 대기 · L-S6c 이용 정지 · L-S6d 소속 해제 · L-S9 이용할 학원 없음.
  * 원장·강사 전용 상태(판정 7~10)·READY인데 학부모·학생이 아닌 역할(잘못된 데이터)은 app-core가 L-S9로 돌린다.
  * 버튼 모양: [로그아웃]은 언제나 Secondary(design-system 7.1, 2026-12-14 사용자 결정).
- * 아직 없는 기능의 버튼(로그아웃·다른 학원 선택·가족 코드로 학원 추가)은 전체 화면 L-D1로 간다.
+ * 아직 없는 기능의 버튼(로그아웃·다른 학원 선택·가족 코드 입력)은 전체 화면 L-D1로 간다.
  * 🔧 1-1 M3에서 더함: "{아이디}(으)로 로그인했어요" 줄·"마지막 확인" 줄(8.1), [새로고침] 실패 안내(D-3), 앱 복귀 재조회.
  */
 import {
@@ -93,7 +93,7 @@ function screenFor({ session, onRefresh, onPreparing }: StatusScreenProps): Scre
   );
   const addAcademy = (
     <Button variant="primary" onPress={() => onPreparing('add-academy')}>
-      가족 코드로 학원 추가
+      가족 코드 입력
     </Button>
   );
   // D-2: 선택할 수 있는 다른 소속(현재 학원 제외)이 1개 이상일 때만 [다른 학원 선택]

@@ -97,7 +97,7 @@ const fullStates = [
     mock: 'membership-inactive-null',
     title: '이 학원을 더 이상 이용할 수 없어요',
     buttons: [
-      ['가족 코드로 학원 추가', 'primary'],
+      ['가족 코드 입력', 'primary'],
       ['로그아웃', 'secondary'],
     ],
   },
@@ -105,7 +105,7 @@ const fullStates = [
     mock: 'no-academy',
     title: '이용할 수 있는 학원이 없어요',
     buttons: [
-      ['가족 코드로 학원 추가', 'primary'],
+      ['가족 코드 입력', 'primary'],
       ['로그아웃', 'secondary'],
     ],
   },
@@ -136,9 +136,9 @@ for (const state of fullStates) {
 
 test('전체 화면 상태의 아직 없는 버튼 → L-D1(개발용), [뒤로]로 돌아온다', async ({ page }) => {
   await page.goto('/?mock=no-academy');
-  await page.getByRole('button', { name: '가족 코드로 학원 추가' }).click();
+  await page.getByRole('button', { name: '가족 코드 입력' }).click();
   await expect(
-    page.getByText('가족 코드로 학원 추가 화면은 Phase 1-4에서 만들 예정이에요.'),
+    page.getByText('가족 코드 입력 화면은 Phase 1-4에서 만들 예정이에요.'),
   ).toBeVisible();
   await expect(page.getByText('개발용')).toBeVisible();
   await noHorizontalOverflow(page);
@@ -154,7 +154,7 @@ test('L-D1 왕복을 되풀이해도 기록이 쌓이지 않고, 브라우저 �
   const status = page.getByRole('heading', { level: 1, name: '이용할 수 있는 학원이 없어요' });
   const preparing = page.getByRole('heading', { level: 1, name: '이 화면은 준비 중이에요' });
   const openPreparing = async () => {
-    await page.getByRole('button', { name: '가족 코드로 학원 추가' }).click();
+    await page.getByRole('button', { name: '가족 코드 입력' }).click();
     await expect(preparing).toBeVisible();
   };
   const pressBack = async () => {
@@ -195,7 +195,7 @@ test('L-D1 [뒤로]를 마우스로 더블클릭해도 한 번만 되돌린다 �
   page,
 }) => {
   await page.goto('/?mock=no-academy');
-  await page.getByRole('button', { name: '가족 코드로 학원 추가' }).click();
+  await page.getByRole('button', { name: '가족 코드 입력' }).click();
   await expect(
     page.getByRole('heading', { level: 1, name: '이 화면은 준비 중이에요' }),
   ).toBeVisible();
@@ -204,7 +204,7 @@ test('L-D1 [뒤로]를 마우스로 더블클릭해도 한 번만 되돌린다 �
   await expect(
     page.getByRole('heading', { level: 1, name: '이용할 수 있는 학원이 없어요' }),
   ).toBeVisible();
-  await page.getByRole('button', { name: '가족 코드로 학원 추가' }).click();
+  await page.getByRole('button', { name: '가족 코드 입력' }).click();
   await expect(page).toHaveURL(/\/status\?screen=add-academy$/);
 });
 

@@ -7,6 +7,9 @@
   z-index: var(--z-offline);
 }
 
-.fixed > * {
+/* 화면 폭 전체 배너라 안쪽 좌우가 곧 화면 가장자리 여백 → 16 px(design-system 5.1). 공용 Banner(카드 안에도 씀)의 rem 여백은 그대로.
+   [data-slot]을 더해 공용 `.banner`(클래스 하나)보다 우선순위가 높다 — CSS를 불러오는 순서와 상관없이 이 규칙이 이긴다 */
+.fixed > [data-slot='banner'] {
   border-radius: 0;
+  padding-inline: var(--gutter-5);
 }

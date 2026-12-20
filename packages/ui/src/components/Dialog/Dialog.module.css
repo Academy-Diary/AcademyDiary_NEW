@@ -10,8 +10,9 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  /* 위아래 40 → 최대 높이 화면 −80 (7.9), 양옆 20 → 모바일 폭 화면 −40 (7.10). 안전 영역은 위아래에 더한다 */
-  padding: calc(var(--space-9) + env(safe-area-inset-top)) var(--space-6)
+  /* 위아래 40 → 최대 높이 화면 −80 (7.9), 양옆 20 → 모바일 폭 화면 −40 (7.10). 안전 영역은 위아래에 더한다.
+     양옆은 화면 가장자리 여백이라 px — 글자를 키워도 그대로 (design-system 5.1) */
+  padding: calc(var(--space-9) + env(safe-area-inset-top)) var(--gutter-6)
     calc(var(--space-9) + env(safe-area-inset-bottom));
   background: var(--color-bg-overlay);
 }

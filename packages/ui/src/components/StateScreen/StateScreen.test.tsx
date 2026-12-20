@@ -22,6 +22,11 @@ describe('StateScreen', () => {
     expect(region).toHaveTextContent('잠시 후 다시 시도해 주세요.');
     expect(screen.getByRole('button', { name: '다시 시도' })).toBeInTheDocument();
     expect(region).toHaveTextContent('요청 ID 0193a6f2');
+    // 버튼 줄은 e2e가 찾는 이름표를 단다 (버튼째 줄넘김·가장자리 여백 측정)
+    expect(screen.getByRole('button', { name: '다시 시도' }).parentElement).toHaveAttribute(
+      'data-slot',
+      'state-screen-actions',
+    );
   });
 
   it('아이콘은 장식, tone은 data 속성', () => {

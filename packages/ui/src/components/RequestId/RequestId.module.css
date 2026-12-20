@@ -34,6 +34,8 @@
 .copy {
   position: relative;
   display: inline-flex;
+  /* 줄이 좁으면(큰 글자·좁은 화면) 버튼이 아니라 요청 ID 글자가 줄을 바꾼다 — "복사"가 한 글자씩 쪼개져 버튼 높이 밖으로 넘치지 않게 (8장) */
+  flex: none;
   align-items: center;
   gap: var(--space-2);
   height: var(--inline-button-size);

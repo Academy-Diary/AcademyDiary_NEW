@@ -1,7 +1,8 @@
 /*
- * 전체 화면 틀: 위아래 20(space-6) + 안전 영역, 좌우 16(space-5), 세로 가운데. 481px 이상은 가운데 480.
+ * 전체 화면 틀: 위아래 20(space-6) + 안전 영역, 좌우 16, 세로 가운데. 481px 이상은 가운데 480.
  * 상태 화면은 StateScreen 안쪽(위아래 40·좌우 24)과 합쳐 좌우 40·위아래 60 + 안전 영역(00-layout 4장 머리,
- * 390 폭 버튼 310). 한쪽을 바꾸면 합계를 지킨다
+ * 390 폭 버튼 310). 한쪽을 바꾸면 합계를 지킨다.
+ * 좌우 16·24는 화면 가장자리 여백이라 px — 글자를 키워도 좌우 40 그대로(design-system 5.1), 위아래는 rem
  */
 .page {
   display: flex;
@@ -11,7 +12,7 @@
   max-width: 30rem;
   min-height: 100dvh;
   margin: 0 auto;
-  padding: calc(var(--space-6) + env(safe-area-inset-top, 0)) var(--space-5)
+  padding: calc(var(--space-6) + env(safe-area-inset-top, 0)) var(--gutter-5)
     calc(var(--space-6) + env(safe-area-inset-bottom, 0));
   background: var(--color-bg-page);
 }

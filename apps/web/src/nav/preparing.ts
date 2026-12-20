@@ -9,10 +9,10 @@ export const preparingScreens = {
   profile: { name: '내 정보', phase: 'Phase 1-6' },
   password: { name: '비밀번호 변경', phase: 'Phase 1-1' },
   logout: { name: '로그아웃', phase: 'Phase 1-1' },
-  'join-academy': { name: '학원 키로 합류 신청', phase: 'Phase 1-5' },
-  'join-other-academy': { name: '다른 학원 합류 신청', phase: 'Phase 1-5' },
+  // 상태 화면 버튼 [학원 키 입력]과 학원 전환 메뉴 "학원 키 입력"은 같은 동작·같은 이름(00-layout 2.3, design-system 9.2)
+  'join-academy': { name: '학원 키 입력', phase: 'Phase 1-5' },
   'other-academy': { name: '다른 학원 선택', phase: 'Phase 1-1' },
-  reapply: { name: '정보 수정해 재신청', phase: 'Phase 1-3' },
+  reapply: { name: '정보 수정', phase: 'Phase 1-3' },
   start: { name: '시작하기', phase: 'Phase 1-3' },
 } as const satisfies Record<string, { name: string; phase: string }>;
 

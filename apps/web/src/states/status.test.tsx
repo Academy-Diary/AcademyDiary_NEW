@@ -47,7 +47,7 @@ describe('/status 전체 화면 상태', () => {
     expect(
       await screen.findByText('사업자 정보와 학원 이름이 일치하지 않아요.'),
     ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '정보 수정해 재신청' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '정보 수정' })).toBeInTheDocument();
   });
 
   it('L-S6a 사유 없음', async () => {
@@ -93,9 +93,9 @@ describe('/status 전체 화면 상태', () => {
     setMockScenario('chief-rejected');
     const user = createUser();
     renderApp('/');
-    await user.click(await screen.findByRole('button', { name: '정보 수정해 재신청' }));
+    await user.click(await screen.findByRole('button', { name: '정보 수정' }));
     expect(
-      await screen.findByText('정보 수정해 재신청 화면은 Phase 1-3에서 만들 예정이에요.'),
+      await screen.findByText('정보 수정 화면은 Phase 1-3에서 만들 예정이에요.'),
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: '뒤로' }));
     expect(
