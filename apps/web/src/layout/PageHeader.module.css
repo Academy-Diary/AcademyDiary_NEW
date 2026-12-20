@@ -1,3 +1,8 @@
+/*
+ * 00-layout 2.1 페이지 머리: 제목 + 설명 + 오른쪽 주 동작. 자리가 모자라면(좁은 창·큰 글자) 버튼을 제목·설명 아래 줄
+ * 왼쪽으로 내리고, 제목을 어절 가운데에서 쪼개지 않는다(design-system 7.1 "글자가 버튼보다 길 때", 2026-12-16).
+ * 제목 칸의 기준 폭 = 제목 한 줄 폭: 설명은 기준 폭에 넣지 않아(contain: inline-size) 설명이 길어도 버튼이 일찍 내려가지 않는다.
+ */
 .head {
   display: flex;
   flex-wrap: wrap;
@@ -7,7 +12,7 @@
 }
 
 .text {
-  flex: 1;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -20,12 +25,15 @@
 }
 
 .description {
+  contain: inline-size;
   margin: var(--space-2) 0 0;
   color: var(--color-text-secondary);
   font-size: var(--text-body-size);
   line-height: var(--text-body-line);
 }
 
+/* 혼자 한 줄일 때 화면보다 넓으면 줄어들어 버튼 글자가 줄을 바꾼다 */
 .action {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
 }

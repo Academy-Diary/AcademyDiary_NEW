@@ -213,6 +213,8 @@ export const webScenarios = {
   'admin-chief': ok(webSessions.adminChief),
   ...commonScenarios(webSessions.chiefReady, webSessions.chiefMulti),
   'session-slow': { refresh: 'ok', session: 'slow', data: webSessions.chiefReady },
+  /** L-S5a인데 세션 조회가 2초 걸림 → [새로고침]이 2초 동안 "새로고침 중" (글자 확대 e2e — 버튼 크기 유지, design-system 7.1 loading) */
+  'chief-pending-slow': { refresh: 'ok', session: 'slow', data: webSessions.chiefPending },
 } satisfies Record<string, MockScenario>;
 
 export type WebScenarioName = keyof typeof webScenarios;
@@ -238,6 +240,8 @@ export const mobileScenarios = {
   admin: ok(mobileSessions.admin),
   ...commonScenarios(mobileSessions.parentReady, mobileSessions.parentMulti),
   'session-slow': { refresh: 'ok', session: 'slow', data: mobileSessions.parentReady },
+  /** L-S5c인데 세션 조회가 2초 걸림 → [새로고침]이 2초 동안 "확인 중" (글자 확대 e2e — 버튼 크기 유지, design-system 7.1 loading) */
+  'student-consent-slow': { refresh: 'ok', session: 'slow', data: mobileSessions.studentConsent },
 } satisfies Record<string, MockScenario>;
 
 export type MobileScenarioName = keyof typeof mobileScenarios;

@@ -1,3 +1,4 @@
+/* 좌우 여백(위 막대 32 / 16, 본문 16)은 화면 가장자리 여백이라 px — 글자를 키워도 그대로 (design-system 5.1) */
 .page {
   display: flex;
   flex-direction: column;
@@ -11,14 +12,14 @@
   align-items: center;
   gap: var(--space-4);
   height: var(--space-11);
-  padding: 0 var(--space-8);
+  padding: 0 var(--gutter-8);
   border-bottom: 1px solid var(--color-border-default);
   background: var(--color-bg-surface);
 }
 
 @media (max-width: 47.9375rem) {
   .top {
-    padding: 0 var(--space-5);
+    padding: 0 var(--gutter-5);
   }
 }
 
@@ -64,7 +65,7 @@
   display: grid;
   flex: 1;
   place-items: center;
-  padding: var(--space-8) var(--space-5);
+  padding: var(--space-8) var(--gutter-5);
 }
 
 .column {
