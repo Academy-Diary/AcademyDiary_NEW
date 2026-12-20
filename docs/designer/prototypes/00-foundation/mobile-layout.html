@@ -229,7 +229,7 @@ svg.i16{width:16px;height:16px}svg.i24{width:24px;height:24px}svg.i32{width:32px
         <div class="handle"></div>
         <div class="sh"><h4 id="shTitle">학원 선택</h4><button class="ibtn" id="shClose" aria-label="닫기"><svg class="i i24"><use href="#i-x"/></svg></button></div>
         <div id="shList"></div>
-        <button class="opt link"><svg class="i"><use href="#i-plus"/></svg>가족 코드로 학원 추가</button>
+        <button class="opt link"><svg class="i"><use href="#i-plus"/></svg>가족 코드 입력</button>
       </div>
       <div class="toast" id="toast" role="status"></div>
     </div>
@@ -405,8 +405,8 @@ svg.i16{width:16px;height:16px}svg.i24{width:24px;height:24px}svg.i32{width:32px
       memo('보호자 동의 대기 — 학생 (L-S5c)',FULLNOTE.concat(['user.status = PENDING_CONSENT. 위 설명은 같은 가족의 학부모가 이미 가입한 경우예요.','버튼: [새로고침] Primary + [로그아웃] Secondary. [로그아웃]은 어느 상태 화면에서나 Secondary(2026-12-14 사용자 결정, design-system 7.1).','학부모 미가입 시(00-layout 4장 L-S5c): "학부모님이 가족 코드로 가입한 뒤 동의할 수 있어요." — 두 번째 문장 대신 쓸지 덧붙일지는 Phase 1 가입 설계 때 확정(사용자 결정, 2026-12-01).']));
     }else if(S.state==='noacad'){
       f=stateBlock({i:'inbox',t:'이용할 수 있는 학원이 없어요',d:'가족 코드가 있다면 학원을 추가할 수 있어요. 원장·강사는 웹에서 이용해 주세요.',
-        b:'<button class="btn btn-primary">가족 코드로 학원 추가</button><button class="btn btn-secondary">로그아웃</button>'});
-      memo('이용할 학원 없음 (L-S9)',FULLNOTE.concat(['로그인했지만 모바일에서 쓸 수 있는 ACTIVE 소속(학부모·학생)이 없을 때.','버튼: [가족 코드로 학원 추가] Primary + [로그아웃] Secondary(2026-12-14 사용자 결정, design-system 7.1). 상태 화면 버튼은 아이콘 없이 글자만(design-system 7.18, 2026-12-15).']));
+        b:'<button class="btn btn-primary">가족 코드 입력</button><button class="btn btn-secondary">로그아웃</button>'});
+      memo('이용할 학원 없음 (L-S9)',FULLNOTE.concat(['로그인했지만 모바일에서 쓸 수 있는 ACTIVE 소속(학부모·학생)이 없을 때.','버튼: [가족 코드 입력] Primary + [로그아웃] Secondary(2026-12-14 사용자 결정, design-system 7.1). 상태 화면 버튼은 아이콘 없이 글자만(design-system 7.18, 2026-12-15).','버튼 이름은 2026-12-17 사용자 결정으로 [가족 코드로 학원 추가] → [가족 코드 입력]. 학원 선택 시트 맨 아래 "+ 가족 코드 입력"과 같은 이름이에요(design-system 9.2).']));
     }else if(S.state==='offlineFull'){
       f=stateBlock({k:'warning',i:'wifi-off',t:'인터넷에 연결되어 있지 않아요',d:'Wi-Fi나 모바일 데이터를 확인한 뒤 다시 시도해 주세요.',
         b:'<button class="btn btn-secondary">다시 시도</button>'});
@@ -418,7 +418,7 @@ svg.i16{width:16px;height:16px}svg.i24{width:24px;height:24px}svg.i32{width:32px
     document.querySelectorAll('#shList .opt').forEach(function(o){o.onclick=function(){
       var a=o.getAttribute('data-a');closeSheet();if(a===S.acad)return;S.acad=a;S.tab='출석';render();toast(a+'로 전환했어요');};});
   }
-  function openSheet(){actMemo(['학원 전환 바텀시트(L-M3): 항목 높이 60, 정지·소속 대기 학원은 배지와 함께 선택 불가. 소속이 1개면 ▾를 숨기고 "가족 코드로 학원 추가"만.','전환하면 해당 역할의 첫 탭으로 이동 + 토스트 "{학원}로 전환했어요". 역할이 바뀌면 탭 구성·배지를 셸에 알려야 해요(00-layout 3.3 구현 메모).']);
+  function openSheet(){actMemo(['학원 전환 바텀시트(L-M3): 항목 높이 60, 정지·소속 대기 학원은 배지와 함께 선택 불가. 소속이 1개면 ▾를 숨기고 "+ 가족 코드 입력"만.','맨 아래 "+ 가족 코드 입력"은 L-S9·L-S6d 버튼 [가족 코드 입력]과 같은 동작·같은 이름이에요(2026-12-17 사용자 결정, design-system 9.2).','전환하면 해당 역할의 첫 탭으로 이동 + 토스트 "{학원}로 전환했어요". 역할이 바뀌면 탭 구성·배지를 셸에 알려야 해요(00-layout 3.3 구현 메모).']);
     document.getElementById('dim').classList.add('open');document.getElementById('sheet').classList.add('open');document.getElementById('shClose').focus();}
   function closeSheet(){document.getElementById('dim').classList.remove('open');document.getElementById('sheet').classList.remove('open');}
   document.getElementById('dim').onclick=closeSheet;document.getElementById('shClose').onclick=closeSheet;
