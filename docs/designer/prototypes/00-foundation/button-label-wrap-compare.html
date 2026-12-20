@@ -1,0 +1,775 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>버튼 글자가 버튼보다 길 때 — 사용자 결정: B + 결정 문구 · 아카데미 다이어리 설계 시안</title>
+<style>
+/* ===== 페이지 틀 (시안 화면이 아닌 설명용) ===== */
+*{box-sizing:border-box}
+[hidden]{display:none !important}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;font-family:'Pretendard Variable',Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic','Noto Sans KR','Segoe UI',Roboto,sans-serif;color:#161A21;background:#EEF0F3;font-size:15px;line-height:1.55;word-break:keep-all;overflow-wrap:anywhere}
+.wrap{max-width:1560px;margin:0 auto;padding:28px 32px 96px}
+.crumb{margin:0;font-size:13px;color:#525B67}
+.pagehead h1{margin:4px 0 8px;font-size:26px;line-height:34px}
+.lead{margin:0 0 14px;max-width:920px}
+.lead b{color:#A51111}
+.jump{display:flex;flex-wrap:wrap;gap:6px 14px;margin:10px 0 0;padding:0;list-style:none;font-size:14px}
+.jump a{color:#2747B8}
+
+/* 설계 메모 — 실제 화면에 표시되지 않음 (design-system.html과 같은 모양) */
+.dmemo{background:#FFF9DB;border:2px dashed #C99A00;border-radius:12px;padding:12px 16px 14px;color:#3D3200;font-size:13px;line-height:20px;text-align:left}
+.dmemo .dm-label{display:inline-block;background:#7A5C00;color:#fff;font-size:12px;font-weight:700;line-height:18px;border-radius:4px;padding:1px 8px;margin-bottom:6px}
+.dmemo h4{font-size:14px;line-height:20px;font-weight:700;margin:6px 0 4px;color:#2B2400}
+.dmemo ul{margin:0;padding-left:18px}
+.dmemo li+li{margin-top:4px}
+.dmemo-tag{display:inline-block;align-self:flex-start;background:#FFF9DB;border:1px dashed #C99A00;color:#5C4A00;font-size:11px;font-weight:700;line-height:16px;border-radius:4px;padding:1px 6px;white-space:nowrap}
+
+/* 조작 막대 */
+.controls{position:sticky;top:0;z-index:20;background:rgba(238,240,243,.97);border-bottom:1px solid #CDD3DA;padding:10px 32px;display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center}
+.ctl{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.ctl .cl{font-size:13px;font-weight:700;color:#3A424D;margin-right:2px}
+.pill{position:relative;display:inline-block}
+.pill input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.pill span{display:inline-block;padding:5px 12px;border:1px solid #B3BBC5;border-radius:999px;background:#fff;font-size:13px;line-height:18px;white-space:nowrap}
+.pill input:checked + span{background:#161A21;border-color:#161A21;color:#fff}
+.pill input:focus-visible + span{outline:2px solid #3355D1;outline-offset:2px}
+
+/* 선택지 요약 카드 */
+.opts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:22px 0 10px}
+@media (max-width:1180px){.opts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.opt{background:#fff;border:1px solid #D2D8DF;border-radius:12px;padding:14px 16px 16px}
+.opt.rec{border:2px solid #3355D1;padding:13px 15px 15px}
+.opt h3{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 8px;font-size:17px;line-height:24px}
+.badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;line-height:18px;font-weight:700;white-space:nowrap}
+.badge.rec{background:#3355D1;color:#fff}
+.badge.now{background:#FFE3E3;color:#A51111}
+.badge.off{background:#E1E5EA;color:#3A424D}
+
+/* 줄 수 요약 (B 바꾸기 전 문구 → B + 결정 문구) */
+.lsum{margin:0 0 12px;overflow-x:auto}
+.lsum table{border-collapse:collapse;background:#fff;font-size:13px;line-height:18px}
+.lsum caption{text-align:left;font-size:13px;font-weight:700;color:#3A424D;padding:0 0 6px}
+.lsum th,.lsum td{border:1px solid #D2D8DF;padding:6px 10px;text-align:left;vertical-align:top}
+.lsum thead th{background:#F3F5F8;font-weight:700}
+.lsum tbody th{font-weight:600;max-width:260px}
+.lsum td{white-space:nowrap}
+.lsum td.down{background:#E6F6EC;color:#14532D;font-weight:700}
+.lsum td.same{color:#3A424D}
+.lsum td.na{color:#7C8592}
+.opt p{margin:0 0 8px;font-size:14px;line-height:21px}
+.opt dl{margin:0;font-size:14px;line-height:21px}
+.opt dt{font-weight:700;margin-top:8px}
+.opt dd{margin:2px 0 0}
+.common{margin:12px 0 0}
+
+/* 화면별 비교 */
+.scr{margin-top:40px}
+.scr > h2{margin:0 0 4px;font-size:21px;line-height:29px}
+.scr > h2 .plat{font-size:14px;font-weight:500;color:#525B67;margin-left:6px}
+.scr-sub{margin:0 0 6px;font-size:14px;color:#3A424D;max-width:980px}
+.wg{margin-top:18px}
+.wg > h3{margin:0 0 8px;font-size:16px;color:#3A424D}
+.gscroll{overflow-x:auto;padding-bottom:10px}
+.grid{display:grid;gap:16px 18px;align-items:start;width:max-content}
+.ch{font-size:13px;line-height:18px;font-weight:700;color:#3A424D}
+.ch small{display:block;font-weight:400;color:#525B67}
+.rh{position:sticky;left:0;z-index:3;align-self:stretch;background:#EEF0F3;padding:4px 10px 4px 0;display:flex;flex-direction:column;gap:4px}
+.rh b{font-size:17px;line-height:24px}
+.rh.rec b{color:#2747B8}
+.rh span.s{font-size:12px;line-height:17px;color:#3A424D}
+.rh .dmemo-tag{white-space:normal}
+.cell{display:flex;flex-direction:column;gap:6px}
+.mocks{display:flex;flex-direction:column;gap:6px}
+.tags{width:0;min-width:100%;display:flex;flex-wrap:wrap;gap:4px}
+.mt{display:inline-block;background:#FFF9DB;border:1px dashed #C99A00;border-radius:4px;padding:1px 6px;font-size:12px;line-height:17px;color:#3D3200}
+.mt.bad{background:#FFE8E8;border-color:#D64545;color:#8A1010;font-weight:700}
+.mt.warn{background:#FFF0DC;border-color:#D9822B;color:#7A3E00;font-weight:700}
+.mt.ok{background:#E6F6EC;border-color:#2F9E5B;color:#14532D;font-weight:700}
+.mt.info{background:#FFF9DB}
+
+/* 결론 */
+.final{margin-top:44px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px}
+@media (max-width:1000px){.final{grid-template-columns:minmax(0,1fr)}}
+.box{background:#fff;border:1px solid #D2D8DF;border-radius:12px;padding:16px 18px}
+.box h2{margin:0 0 8px;font-size:18px;line-height:26px}
+.box ol,.box ul{margin:0;padding-left:20px;font-size:14px;line-height:22px}
+.box li+li{margin-top:6px}
+.box h3{margin:12px 0 6px;font-size:15px;line-height:22px}
+.box h3:first-of-type{margin-top:0}
+.topdec{max-width:980px;margin:0 0 14px;border:2px solid #3355D1;padding:15px 17px}
+.dtab{border-collapse:collapse;font-size:14px;line-height:21px;margin:0 0 4px}
+.dtab th,.dtab td{border:1px solid #D2D8DF;padding:5px 10px;text-align:left;vertical-align:top}
+.dtab thead th{background:#F3F5F8}
+.dtab td.n{white-space:nowrap;color:#3A424D}
+
+/* ===== 시안 화면 (실제 CSS 폭으로 그림) =====
+   --w: 화면 CSS 폭(px) / --s: 글자 배율 (rem 값에 곱함 — tester의 html 글자 크기와 같음)
+   --u: rem 1px 단위 / --k: 화면 가장자리 여백 단위 (선택지마다 다름) */
+.ph{--u:calc(var(--s) * 1px);position:relative;width:calc(var(--w) * 1px);overflow:hidden;background:#F7F8FA;border-radius:10px;box-shadow:0 0 0 1px #BFC6CF;color:#161A21;font-size:calc(16 * var(--u));line-height:calc(24 * var(--u));text-align:left}
+.v-now,.v-a{--k:var(--u)}
+.v-b{--k:1px}
+.v-c{--k:calc((1.5 - 0.5 * var(--s)) * 1px)}
+
+/* 모바일 전체 화면 상태: 틀 좌우 16 + 상태 블록 안쪽 좌우 24 = 40 (위아래는 짧게 줄여 그림) */
+.mob .fr{padding:calc(14 * var(--u)) calc(16 * var(--k))}
+.blk{display:flex;flex-direction:column;align-items:center;gap:calc(8 * var(--u));text-align:center}
+.mob .blk{padding:calc(10 * var(--u)) calc(24 * var(--k))}
+.t{margin:0;font-size:calc(19 * var(--u));line-height:calc(26 * var(--u));font-weight:700}
+.d{margin:0;font-size:calc(17 * var(--u));line-height:calc(26 * var(--u));color:#525B67}
+.web .t{font-size:calc(20 * var(--u));line-height:calc(28 * var(--u))}
+.web .d{font-size:calc(16 * var(--u));line-height:calc(24 * var(--u))}
+body:not(.show-text) .t,body:not(.show-text) .d{display:none}
+.acts{display:flex;align-items:center;justify-content:center;gap:calc(8 * var(--u));width:100%;margin-top:calc(12 * var(--u))}
+body:not(.show-text) .acts{margin-top:0}
+.acts.col{flex-direction:column}
+.acts.col > .btn{width:100%}
+.acts.row{flex-direction:row}
+.v-a .acts.row,.v-b .acts.row,.v-c .acts.row{flex-wrap:wrap}
+
+/* 모바일 로그인(AU-M1) 가입 진입: 화면 좌우 20 + "처음이신가요?" + Secondary 폭 100% */
+.lgn{display:flex;flex-direction:column;gap:calc(8 * var(--u));padding:calc(14 * var(--u)) calc(20 * var(--k));background:#fff}
+.lgn > .btn{width:100%}
+.lq{margin:0;font-size:calc(15 * var(--u));line-height:calc(22 * var(--u));color:#525B67}
+
+/* 모바일 하단 고정 동작 영역: 위아래 12 · 좌우 20 */
+.fixbar{background:#fff;border-top:1px solid #E1E5EA;padding:calc(12 * var(--u)) calc(20 * var(--k))}
+.fixbar > .btn{width:100%}
+.fix .above{height:calc(20 * var(--u))}
+
+/* 웹: 콘텐츠 영역(좁은 창 좌우 16) · 페이지 머리 · 일괄 동작 바 */
+.web .content{display:flex;flex-direction:column;gap:calc(16 * var(--u));padding:calc(16 * var(--u)) calc(16 * var(--k))}
+.phead{display:flex;flex-wrap:wrap;align-items:flex-start;gap:calc(16 * var(--u))}
+.ptext{flex:1;min-width:0}
+.v-a .ptext,.v-b .ptext,.v-c .ptext{flex:1 1 auto}
+.ptitle{margin:0;font-size:calc(24 * var(--u));line-height:calc(32 * var(--u));font-weight:700;overflow-wrap:anywhere}
+.phead > .btn{flex:none}
+.v-a .phead > .btn,.v-b .phead > .btn,.v-c .phead > .btn{flex:0 1 auto}
+.bulk{display:flex;align-items:center;gap:calc(8 * var(--u));padding:calc(8 * var(--u)) calc(12 * var(--u));background:#EEF2FF;border-radius:8px}
+.v-a .bulk,.v-b .bulk,.v-c .bulk{flex-wrap:wrap}
+.bulk-t{margin-right:auto;font-size:calc(14 * var(--u));line-height:calc(20 * var(--u));font-weight:600}
+/* 웹 전체 화면 상태: 본문 좌우 16 + 카드 테두리 1 + 상태 블록 안쪽 좌우 24 */
+.web .body{padding:calc(16 * var(--u)) calc(16 * var(--k))}
+.web .card{border:1px solid #DDE2E8;border-radius:16px;background:#fff}
+.web .blk{padding:calc(16 * var(--u)) calc(24 * var(--k))}
+
+/* 버튼 — 크기 표(design-system 7.1)와 같은 값 */
+.btn{--bh:48;--bpx:16;--bfs:16;--blh:22;display:inline-flex;align-items:center;justify-content:center;gap:calc(8 * var(--u));min-height:calc(var(--bh) * var(--u));padding:0 calc(var(--bpx) * var(--u));border:1px solid transparent;border-radius:8px;font-size:calc(var(--bfs) * var(--u));line-height:calc(var(--blh) * var(--u));font-weight:600;vertical-align:middle}
+.m-md{--bh:48;--bpx:16;--bfs:16;--blh:22}
+.m-lg{--bh:52;--bpx:20;--bfs:17;--blh:22}
+.w-md{--bh:40;--bpx:16;--bfs:14;--blh:20}
+.w-sm{--bh:32;--bpx:12;--bfs:14;--blh:20}
+.pri{background:#3355D1;color:#fff}
+.sec{background:#fff;border-color:#7C8592;color:#161A21}
+.ter{background:transparent;color:#3355D1}
+.btn .ic{flex:none;width:calc(20 * var(--u));height:calc(20 * var(--u))}
+.sp{flex:none;display:inline-block;width:calc(16 * var(--u));height:calc(16 * var(--u));border:calc(2 * var(--u)) solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.sp{animation-duration:2.4s}}
+.layer:not(.on){visibility:hidden}
+
+/* 지금 — 현재 packages/ui Button 그대로: 한 줄 고정, 겹 레이어는 inline-grid */
+.v-now .btn{white-space:nowrap}
+.v-now .layers{display:inline-grid;max-width:100%}
+.v-now .layer{grid-area:1/1;display:inline-flex;align-items:center;justify-content:center;gap:calc(8 * var(--u))}
+
+/* A·B — 줄바꿈 허용: 어절 단위(keep-all은 body에서 받음), 최소 높이, 가운데 정렬 */
+.v-a .btn,.v-b .btn{white-space:normal;overflow-wrap:break-word;text-align:center;max-width:100%;padding-top:calc((var(--bh) - var(--blh)) / 2 * var(--u));padding-bottom:calc((var(--bh) - var(--blh)) / 2 * var(--u))}
+.v-a .lbl,.v-b .lbl,.v-c .lbl{min-width:0}
+.v-a .layers,.v-b .layers,.v-c .layers{display:grid;grid-template-columns:minmax(0,auto);justify-content:center;min-width:0;max-width:100%}
+.v-a .layer,.v-b .layer,.v-c .layer{grid-area:1/1;display:flex;align-items:center;justify-content:center;gap:calc(8 * var(--u));min-width:0}
+
+/* C — 한 줄 유지 + 그래도 넘치면 말줄임 */
+.v-c .btn{white-space:nowrap;max-width:100%;min-width:0}
+.v-c .lbl{overflow:hidden;text-overflow:ellipsis}
+</style>
+</head>
+<body>
+
+<div class="wrap pagehead">
+  <p class="crumb">아카데미 다이어리 · 설계 시안 · 00 기초 · 2026-12-15 작성 · 2026-12-16 규칙 결정 반영 · 2026-12-17 문구 결정 반영</p>
+  <h1>버튼 글자가 버튼보다 길 때 — 사용자 결정: B + 결정 문구</h1>
+  <p class="lead">글자를 크게 키우거나 화면이 좁으면 상태 화면 버튼 글자가 버튼 밖으로 넘쳤어요. 흰 글자라 넘친 부분은 보이지 않았어요(tester C1-4 B-1). <b style="color:#2747B8">사용자 결정(2026-12-16)</b>은 <b style="color:#2747B8">B(어절 단위 줄바꿈 + 화면 가장자리 여백 고정)</b>예요. 여기에 줄바꿈이 자주 일어나지 않도록 <b style="color:#2747B8">8자가 넘는 버튼 문구를 줄였어요(2026-12-17 결정)</b>. 이 페이지는 <b>B(바꾸기 전 문구)</b>와 <b>B + 결정 문구</b>를 같은 조건에서 나란히 놓고, 줄 수가 얼마나 줄었는지 보여 줘요.</p>
+  <section class="box topdec" aria-labelledby="topdec-h">
+    <h2 id="topdec-h">사용자 결정</h2>
+    <h3>규칙 (2026-12-16, Q1~Q4) — 기준 문서에 반영함</h3>
+    <ol>
+      <li><b>Q1 B</b> — 버튼 글자는 어절 단위로 줄바꿈해요. 말줄임·글자 줄이기는 없어요. 화면 가장자리 여백은 글자를 키워도 늘지 않아요(px).</li>
+      <li><b>Q2 ①</b> — 여백을 고정하는 곳은 모든 화면 가장자리예요. 상태 화면 40·44, 모바일 콘텐츠·하단 고정·바텀시트 20, 웹 콘텐츠 32/24/16이에요.</li>
+      <li><b>Q3 쌓기</b> — 모바일 확인 대화상자 가로 2개 버튼은 한 줄에 안 들어가면 세로로 쌓아요(주 버튼 위). 구현은 Dialog를 다음에 손볼 때 해요.</li>
+      <li><b>Q4 문구 줄이기</b> — 8자가 넘는 버튼 문구를 줄여요.</li>
+    </ol>
+    <h3>문구 (2026-12-17, Q5~Q8) — 설계 문서·프로토타입에 반영함</h3>
+    <table class="dtab">
+      <thead><tr><th scope="col">#</th><th scope="col">바꾸기 전</th><th scope="col">결정 문구</th><th scope="col">쓰는 곳</th></tr></thead>
+      <tbody>
+        <tr><td class="n">Q5</td><td>[가족 코드로 학원 추가] (12자)</td><td><b>[가족 코드 입력]</b> (8자)</td><td>모바일 L-S9·L-S6d 주 버튼</td></tr>
+        <tr><td class="n">Q5</td><td>[학원 키로 합류 신청] (11자)</td><td><b>[학원 키 입력]</b> (7자)</td><td>웹 L-S9·L-S6b·L-S6d 주 버튼</td></tr>
+        <tr><td class="n">Q5</td><td>[정보 수정해 재신청] (10자)</td><td><b>[정보 수정]</b> (5자)</td><td>웹 L-S6a 주 버튼</td></tr>
+        <tr><td class="n">Q6</td><td>"다른 학원 합류 신청 (학원 키)" (18자)</td><td><b>"학원 키 입력"</b> (7자)</td><td>웹 학원 전환 메뉴·학원 선택 모달 맨 아래</td></tr>
+        <tr><td class="n">Q6</td><td>"+ 가족 코드로 학원 추가" (12자)</td><td><b>"+ 가족 코드 입력"</b> (8자)</td><td>모바일 학원 선택 시트 맨 아래</td></tr>
+        <tr><td class="n">Q7</td><td>[가족 코드로 가입] (9자)</td><td><b>[회원가입]</b> (4자)</td><td>모바일 로그인 Secondary</td></tr>
+        <tr><td class="n">Q7</td><td>[전체 강의실 보기] (9자)</td><td><b>[전체 강의실]</b> (6자)</td><td>웹 "내 수업" 빈 상태, 강사 퇴사 토스트 동작</td></tr>
+        <tr><td class="n">Q7</td><td>"학원 등록 신청 (원장)" (13자)</td><td><b>"원장 가입 신청"</b> (8자)</td><td>웹 로그인 Tertiary 링크("강사 가입 신청"과 짝)</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li>글자 수는 띄어쓰기를 세고 아이콘(+)은 세지 않아요.</li>
+      <li>"아이디·비밀번호 찾기"는 1-6(계정 찾기) 설계 때 다시 봐요. 이번에는 바꾸지 않았어요.</li>
+      <li><b>Q8</b> — design-system 9.2를 고쳤어요. 버튼은 2~8자(띄어쓰기 포함, 아이콘 제외)로 써요. 넘기려면 명세에 이유를 적어요. 같은 동작은 버튼·메뉴 항목·하위 화면 제목에서 같은 이름을 써요.</li>
+    </ul>
+  </section>
+  <div class="dmemo">
+    <span class="dm-label">설계 메모 — 실제 화면에 표시되지 않음</span>
+    <h4>읽는 법</h4>
+    <ul>
+      <li>회색 둥근 칸이 휴대폰·웹 화면이에요. <b>실제 CSS 폭</b>(320·390·195·360)으로 그렸어요.</li>
+      <li>"글자 150%·200%"는 rem으로 만든 값(글자·줄 높이·버튼 높이·여백)에 배율을 곱한 것이에요. tester가 html 글자 크기를 바꿔 잰 것과 같은 조건이에요.</li>
+      <li>"페이지 확대 200%"는 폭 390 휴대폰에서 화면을 2배로 키운 경우예요(Safari aA 등). CSS 폭은 195가 되고 글자는 100%예요.</li>
+      <li>칸 아래 태그는 <b>이 페이지를 연 브라우저에서 직접 잰 결과</b>예요.
+        <ul>
+          <li>✕ 넘침·말줄임 / ✂ 어절이 쪼개짐 / ↵ 줄 수 / ✓ 문제 없음</li>
+          <li>Pretendard 글꼴이 설치돼 있지 않으면 시스템 글꼴로 그려져요. 그래서 tester 측정값(px)과 조금 다를 수 있어요.</li>
+        </ul>
+      </li>
+      <li>버튼에 집중하도록 상태 화면의 아이콘을 빼고 위아래 여백을 줄였어요. 위 막대의 "제목·설명 함께 보기"를 켜면 제목·설명도 보여요.</li>
+      <li><b>"B + 결정 문구"</b> 줄은 B와 모양 규칙이 같고 버튼 문구만 2026-12-17 결정 문구로 바꾼 것이에요. [가족 코드로 학원 추가] → [가족 코드 입력], [가족 코드로 가입] → [회원가입], [학원 키로 합류 신청] → [학원 키 입력], [정보 수정해 재신청] → [정보 수정]. 화면 묶음마다 맨 위 <b>줄 수 요약</b> 표에서 두 줄을 맞대 볼 수 있어요.</li>
+      <li>메뉴 항목("학원 키 입력"·"+ 가족 코드 입력"), [전체 강의실], 로그인 링크 "원장 가입 신청"은 이 시안에 넣지 않았어요. 모두 8자 이하이고, 이 시안에서 재지는 않았어요.</li>
+      <li>줄일 문구가 없는 화면(L-S5c·L-S6c·하단 고정)은 B 줄 하나만 보여요.</li>
+      <li>고르지 않은 A·C는 위 막대에서 켜면 다시 볼 수 있어요. C 줄은 C를 제안할 때의 문구([가족 코드 입력]·[학원 키 입력])를 그대로 써요. 두 문구는 결정 문구와 같아졌어요.</li>
+    </ul>
+  </div>
+  <ul class="jump">
+    <li><a href="#opts">선택지 요약</a></li>
+    <li><a href="#sec-s9">L-S9 [가족 코드 입력]</a></li>
+    <li><a href="#sec-login">로그인 [회원가입]</a></li>
+    <li><a href="#sec-s5c">L-S5c 새로고침(확인 중)</a></li>
+    <li><a href="#sec-s6c">L-S6c 다른 학원 선택</a></li>
+    <li><a href="#sec-web">웹 좁은 창 [학원 키 입력]·[정보 수정]</a></li>
+    <li><a href="#sec-fix">참고: 하단 고정 버튼</a></li>
+    <li><a href="#final">줄 수 예상·다음 단계</a></li>
+  </ul>
+</div>
+
+<div class="controls" role="group" aria-label="보기 설정">
+  <div class="ctl" role="radiogroup" aria-label="화면">
+    <span class="cl">화면</span>
+    <label class="pill"><input type="radio" name="f-scr" value="all" checked><span>전부</span></label>
+    <label class="pill"><input type="radio" name="f-scr" value="s9"><span>L-S9</span></label>
+    <label class="pill"><input type="radio" name="f-scr" value="login"><span>로그인</span></label>
+    <label class="pill"><input type="radio" name="f-scr" value="s5c"><span>L-S5c</span></label>
+    <label class="pill"><input type="radio" name="f-scr" value="s6c"><span>L-S6c</span></label>
+    <label class="pill"><input type="radio" name="f-scr" value="web"><span>웹 좁은 창</span></label>
+    <label class="pill"><input type="radio" name="f-scr" value="fix"><span>하단 고정</span></label>
+  </div>
+  <div class="ctl" role="radiogroup" aria-label="모바일 폭">
+    <span class="cl">모바일 폭</span>
+    <label class="pill"><input type="radio" name="f-w" value="all" checked><span>전부</span></label>
+    <label class="pill"><input type="radio" name="f-w" value="320"><span>320</span></label>
+    <label class="pill"><input type="radio" name="f-w" value="390"><span>390</span></label>
+  </div>
+  <div class="ctl" role="group" aria-label="선택지">
+    <span class="cl">선택지</span>
+    <label class="pill"><input type="checkbox" name="f-v" value="now" checked><span>지금</span></label>
+    <label class="pill"><input type="checkbox" name="f-v" value="a"><span>A</span></label>
+    <label class="pill"><input type="checkbox" name="f-v" value="b" checked><span>B 바꾸기 전 문구</span></label>
+    <label class="pill"><input type="checkbox" name="f-v" value="bs" checked><span>B + 결정 문구</span></label>
+    <label class="pill"><input type="checkbox" name="f-v" value="c"><span>C</span></label>
+  </div>
+  <div class="ctl">
+    <label class="pill"><input type="checkbox" id="f-text"><span>제목·설명 함께 보기</span></label>
+  </div>
+</div>
+
+<div class="wrap" style="padding-top:8px">
+
+  <section id="opts" aria-label="선택지 요약">
+    <div class="opts">
+      <div class="opt">
+        <h3>지금 <span class="badge now">문제</span></h3>
+        <p>버튼 글자는 한 줄로 고정이에요. 화면 가장자리 여백도 글자와 함께 커져서, 글자 200%면 좌우 40이 80이 돼요.</p>
+        <dl>
+          <dt>결과</dt>
+          <dd>폭 320·글자 200%에서 버튼이 160까지 좁아져요. 넘친 흰 글자는 보이지 않아요. [새로고침]은 오른쪽으로 치우쳐요.</dd>
+        </dl>
+      </div>
+      <div class="opt">
+        <h3>A 줄바꿈만 <span class="badge off">고르지 않음</span></h3>
+        <p>글자가 길면 어절 단위로 다음 줄로 넘겨요. 한 줄 높이는 지금과 같고, 줄이 늘면 버튼도 높아져요. 여백은 지금처럼 글자와 함께 커져요.</p>
+        <dl>
+          <dt>좋은 점</dt><dd>버튼 한 곳만 고치면 넘침이 없어져요.</dd>
+          <dt>아쉬운 점</dt><dd>320·200%에서는 자리가 너무 좁아요. 버튼이 3~4줄이 되고, "새로고/침"처럼 어절이 쪼개져요.</dd>
+        </dl>
+      </div>
+      <div class="opt rec">
+        <h3>B 줄바꿈 + 여백 고정 <span class="badge rec">사용자 결정</span></h3>
+        <p>A에 더해, <b>화면 가장자리 여백은 글자를 키워도 늘리지 않아요</b>(40 그대로). 글자·버튼 높이·요소 사이 간격은 지금처럼 커져요.</p>
+        <dl>
+          <dt>좋은 점</dt><dd>넘침·잘림이 없고 줄 수가 가장 적어요. 제목·설명도 넓어져요. 글자 100%에서는 지금과 똑같아요.</dd>
+          <dt>아쉬운 점</dt><dd>레이아웃 여백 몇 곳의 단위를 바꿔야 해요. 큰 글자에서는 화면이 조금 빽빽해 보여요.</dd>
+          <dt>+ 문구 줄이기 (사용자 결정)</dt><dd>8자가 넘는 버튼 문구를 줄여서 큰 글자에서도 줄바꿈이 덜 일어나게 해요. 결정 문구(2026-12-17)는 맨 위 "사용자 결정" 상자에 있어요.</dd>
+        </dl>
+      </div>
+      <div class="opt">
+        <h3>C 한 줄 유지 <span class="badge off">고르지 않음</span></h3>
+        <p>버튼은 늘 한 줄이에요. 큰 글자에서는 여백을 줄이고(40 → 30 → 20), 긴 문구를 줄여요([가족 코드 입력]). 그래도 넘치면 말줄임(…)을 써요.</p>
+        <dl>
+          <dt>좋은 점</dt><dd>버튼 높이가 늘 같아요.</dd>
+          <dt>아쉬운 점</dt><dd>페이지 확대나 금액 버튼에서는 이름이 잘려요. 큰 글자를 켠 사람에게만 잘리는 셈이에요(접근성 기준 위반). 문구마다 길이도 관리해야 해요.</dd>
+        </dl>
+      </div>
+    </div>
+    <div class="dmemo common">
+      <span class="dm-label">설계 메모 — 실제 화면에 표시되지 않음</span>
+      <h4>A·B·C 모두에 들어가는 규칙 (이 시안에도 적용)</h4>
+      <ul>
+        <li><b>가로로 나란한 버튼</b>(웹 버튼 줄·일괄 동작 바)은 자리가 모자라면 버튼째 다음 줄로 내려가요. 버튼 하나가 놓인 자리보다 넓을 때만 그 버튼 글자를 줄바꿈해요(C는 말줄임).</li>
+        <li><b>웹 페이지 머리</b>는 제목이 쪼개지기 전에 버튼을 제목 아래 줄로 내려요.</li>
+        <li><b>진행 중</b>("확인 중")에는 누르기 전과 버튼 크기가 같아요. 두 문구 중 넓은 쪽 폭, 줄이 많은 쪽 높이를 처음부터 차지해요.</li>
+        <li><b>표 안 버튼</b>은 줄바꿈하지 않아요. 표가 넓어지면 표만 가로로 스크롤해요. 아직 표 화면이 없어 이 시안에는 없어요.</li>
+      </ul>
+    </div>
+  </section>
+
+  <div id="sections"></div>
+
+  <section class="final" id="final" aria-label="결정과 확인할 것">
+    <div class="box">
+      <h2>결정 문구의 줄 수 (계산 예상)</h2>
+      <ul>
+        <li>Pretendard 기준으로 계산한 값이에요. 실제 값은 위 표·칸 아래 태그(이 브라우저에서 잰 값)를 보세요.</li>
+        <li><b>[가족 코드 입력]</b>(모바일 상태 화면, 폭 100%) — 폭 390은 글자 200%까지 한 줄이에요. 폭 320은 글자 150%까지 한 줄이고, 글자 200%에서는 두 줄이 될 수 있어요(글자 약 180, 자리 약 174). 페이지 확대 200%(CSS 폭 195)에서는 두 줄이에요. 바꾸기 전 [가족 코드로 학원 추가]는 폭 320 글자 150%와 폭 390 글자 200%에서도 두 줄이었어요.</li>
+        <li><b>[회원가입]</b>(모바일 로그인, 폭 100%) — 모든 칸에서 한 줄이에요.</li>
+        <li><b>[학원 키 입력]·[정보 수정]</b>(웹 폭 360) — 글자 200%에서도 버튼 글자는 한 줄이에요. 자리가 모자라면 [로그아웃]이 버튼째 다음 줄로 내려가요.</li>
+        <li>메뉴 항목 <b>"학원 키 입력"·"+ 가족 코드 입력"</b>, <b>[전체 강의실]</b>, 로그인 링크 <b>"원장 가입 신청"</b>은 이 시안에 없어요. 모두 8자 이하예요.</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h2>다음 단계</h2>
+      <ol>
+        <li>결정 문구는 design-system 7.1·7.18·9.2, 00-layout 2.2·2.3·3.3·4장·L-D1, 01-auth 0.2·4.1·4.4·5.1·8.2~8.4와 프로토타입 5개에 반영했어요.</li>
+        <li>구현(웹·모바일 웹)의 문구와 테스트 기댓값은 frontend가 바꿔요. 바꿀 곳은 디자이너 보고서에 적었어요.</li>
+        <li>[정보 수정]으로 열리는 1-3 화면의 제목과 제출 버튼 문구는 1-3 설계 때 정해요("다시 신청"이라는 뜻은 제출 버튼이 맡아요).</li>
+        <li>[회원가입]에서 빠진 "가족 코드가 필요해요" 안내는 1-4 가입 첫 화면이 맡아요.</li>
+      </ol>
+    </div>
+  </section>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var PLUS = '<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+
+  var VARIANTS = [
+    { id: 'now', cls: 'v-now', name: '지금', sub: '문제 — 지금 구현 그대로' },
+    { id: 'a', cls: 'v-a', name: 'A', sub: '줄바꿈만 (여백은 글자와 함께 커짐) — 고르지 않음' },
+    { id: 'b', cls: 'v-b', name: 'B · 바꾸기 전 문구', sub: '줄바꿈 + 가장자리 여백 고정, 2026-12-17 이전 문구' },
+    { id: 'bs', cls: 'v-b', name: 'B + 결정 문구', sub: '사용자 결정 — B 규칙 + 8자 이하 결정 문구 (2026-12-17)', rec: true },
+    { id: 'c', cls: 'v-c', name: 'C', sub: '한 줄 유지 · 큰 글자에서 여백 줄이기 · 그래도 넘치면 말줄임 — 고르지 않음' }
+  ];
+
+  var MOBILE = [
+    {
+      id: 's9', code: 'L-S9', name: '이용할 학원이 없음',
+      sub: '버튼: 주 버튼 + [로그아웃] 보조 버튼, 폭 100%, 세로로 쌓기. 바꾸기 전 [가족 코드로 학원 추가](12자)가 가장 길어서 가장 먼저 줄바꿈됐어요. 결정 문구는 [가족 코드 입력](8자, 2026-12-17)이에요. L-S6d(다른 소속 없음)와 학원 선택 시트 항목 "+ 가족 코드 입력"도 같은 이름을 써요.',
+      title: '이용할 수 있는 학원이 없어요',
+      desc: '가족 코드가 있다면 학원을 추가할 수 있어요. 원장·강사는 웹에서 이용해 주세요.',
+      btns: [{ v: 'pri', key: 'main', label: '가족 코드로 학원 추가', labelS: '가족 코드 입력', labelC: '가족 코드 입력' }, { v: 'sec', label: '로그아웃' }],
+      noteC: 'C용 문구: [가족 코드 입력]',
+      noteS: '결정 문구: [가족 코드 입력]',
+      sum: [{ key: 'main', title: '[가족 코드로 학원 추가] → [가족 코드 입력]' }]
+    },
+    {
+      id: 's5c', code: 'L-S5c', name: '보호자 동의 대기',
+      sub: '버튼: [새로고침] 주 버튼(누르면 "확인 중" + 스피너) + [로그아웃] 보조 버튼. 칸마다 누르기 전과 누른 뒤를 위아래로 보여 줘요. 누른 뒤에도 버튼 크기가 같아야 해요(design-system 7.1).',
+      title: '보호자 동의를 기다리고 있어요',
+      desc: '만 14세 미만은 보호자 동의가 있어야 이용할 수 있어요. 학부모님 앱으로 동의 요청을 보냈어요.',
+      btns: [{ v: 'pri', label: '새로고침', loading: '확인 중' }, { v: 'sec', label: '로그아웃' }],
+      loading: true
+    },
+    {
+      id: 's6c', code: 'L-S6c', name: '이용 정지 (다른 소속이 있을 때)',
+      sub: '버튼: [다른 학원 선택] 주 버튼 + [로그아웃] 보조 버튼. 학원명은 예시(다온수학학원)예요.',
+      title: '이용이 정지된 학원이에요',
+      desc: '다온수학학원은 현재 이용할 수 없어요. 원장님에게 문의해 주세요.',
+      btns: [{ v: 'pri', label: '다른 학원 선택' }, { v: 'sec', label: '로그아웃' }]
+    }
+  ];
+
+  function esc(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  function btn(b, size, vid, loadingOn) {
+    var label = b.label;
+    if (vid === 'c' && b.labelC) label = b.labelC;
+    else if (vid === 'bs' && b.labelS) label = b.labelS;
+    var cls = 'btn ' + size + ' ' + b.v;
+    var key = b.key ? ' data-key="' + b.key + '"' : '';
+    if (b.loading) {
+      return '<div class="' + cls + '" data-main="1"' + key + '><span class="layers">' +
+        '<span class="layer' + (loadingOn ? '' : ' on') + '"><span class="lbl">' + esc(label) + '</span></span>' +
+        '<span class="layer' + (loadingOn ? ' on' : '') + '"><span class="sp"></span><span class="lbl">' + esc(b.loading) + '</span></span>' +
+        '</span></div>';
+    }
+    return '<div class="' + cls + '"' + (b.v === 'pri' ? ' data-main="1"' : '') + key + '>' + (b.icon ? PLUS : '') + '<span class="lbl">' + esc(label) + '</span></div>';
+  }
+
+  function scaleText(s) { return '글자 ' + Math.round(s * 100) + '%'; }
+
+  function cols(w, withZoom) {
+    var list = [1, 1.5, 2].map(function (s) { return { w: w, s: s, head: scaleText(s) }; });
+    if (withZoom) list.push({ w: 195, s: 1, head: '페이지 확대 200%', sub: '폭 390 휴대폰 → CSS 폭 195 · 글자 100%' });
+    return list;
+  }
+
+  /* noShort: 줄일 문구가 없는 화면 — "B + 결정 문구" 줄을 따로 그리지 않고 B 줄 하나로 보여 준다(설명 문장을 넘김) */
+  function grid(colList, inner, rowNote, noShort) {
+    var h = '<div class="gscroll"><div class="grid" style="grid-template-columns:150px repeat(' + colList.length + ',max-content)">';
+    h += '<div class="ch"></div>';
+    colList.forEach(function (c) { h += '<div class="ch">' + esc(c.head) + (c.sub ? '<small>' + esc(c.sub) + '</small>' : '') + '</div>'; });
+    VARIANTS.forEach(function (v) {
+      if (noShort && v.id === 'bs') return;
+      var merged = noShort && v.id === 'b';
+      var alt = merged ? ' data-alt="bs"' : '';
+      var name = merged ? 'B' : v.name;
+      var sub = merged ? noShort : v.sub;
+      var note = rowNote ? rowNote(v) : '';
+      h += '<div class="rh' + ((v.rec || merged) ? ' rec' : '') + '" data-v="' + v.id + '"' + alt + '><b>' + esc(name) + '</b><span class="s">' + esc(sub) + '</span>' +
+        (note ? '<span class="dmemo-tag">' + esc(note) + '</span>' : '') + '</div>';
+      colList.forEach(function (c, i) {
+        h += '<div class="cell" data-v="' + v.id + '"' + alt + ' data-col="' + i + '"><div class="mocks">' + inner(v, c) + '</div><div class="tags"></div></div>';
+      });
+    });
+    return h + '</div></div>';
+  }
+
+  /* 줄 수 요약 표 — 칸은 측정 뒤 fillSums()가 채운다. keep: 줄이지 않는 문구(B 줄만 잼) */
+  function sumTable(sum, colList) {
+    if (!sum) return '';
+    var keepOnly = sum.every(function (r) { return r.keep; });
+    var h = '<div class="lsum"><table><caption>' +
+      (keepOnly ? '줄 수 요약 — B (문구 그대로) · 이 브라우저에서 잰 값' : '줄 수 요약 — B 바꾸기 전 문구 → B + 결정 문구 · 이 브라우저에서 잰 값') +
+      '</caption><thead><tr><th scope="col">버튼</th>';
+    colList.forEach(function (c) { h += '<th scope="col">' + esc(c.head) + (c.sub ? '<br><small>' + esc(c.sub) + '</small>' : '') + '</th>'; });
+    h += '</tr></thead><tbody>';
+    sum.forEach(function (r) {
+      h += '<tr><th scope="row">' + esc(r.title) + '</th>';
+      colList.forEach(function (c, i) {
+        h += '<td class="na" data-key="' + r.key + '" data-col="' + i + '"' + (r.keep ? ' data-keep="1"' : '') + '>—</td>';
+      });
+      h += '</tr>';
+    });
+    return h + '</tbody></table></div>';
+  }
+
+  function mobMock(scr, v, w, s, loadingOn, label) {
+    return '<div class="ph mob ' + v.cls + '" style="--w:' + w + ';--s:' + s + '"' + (label ? ' data-p="' + esc(label) + '"' : '') + '>' +
+      '<div class="fr"><div class="blk"><p class="t">' + esc(scr.title) + '</p><p class="d">' + esc(scr.desc) + '</p>' +
+      '<div class="acts col">' + scr.btns.map(function (b) { return btn(b, 'm-md', v.id, loadingOn); }).join('') + '</div>' +
+      '</div></div></div>';
+  }
+
+  function mobInner(scr) {
+    return function (v, c) {
+      if (scr.loading) {
+        return '<span class="dmemo-tag">누르기 전</span>' + mobMock(scr, v, c.w, c.s, false, '누르기 전') +
+          '<span class="dmemo-tag">누른 뒤 — 확인 중</span>' + mobMock(scr, v, c.w, c.s, true, '누른 뒤');
+      }
+      return mobMock(scr, v, c.w, c.s, false, '');
+    };
+  }
+
+  var NO_SHORT = '사용자 결정 — 이 화면은 8자가 넘는 버튼 문구가 없어 "B + 결정 문구"와 같아요';
+
+  function mobSection(scr) {
+    var note = function (v) {
+      if (v.id === 'c' && scr.noteC) return scr.noteC;
+      if (v.id === 'bs' && scr.noteS) return scr.noteS;
+      return '';
+    };
+    var c320 = cols(320, false), c390 = cols(390, true), ns = scr.sum ? '' : NO_SHORT;
+    return '<section class="scr" id="sec-' + scr.id + '" data-scr="' + scr.id + '">' +
+      '<h2>' + esc(scr.code + ' ' + scr.name) + '<span class="plat">모바일 · 전체 화면 상태</span></h2>' +
+      '<p class="scr-sub">' + esc(scr.sub) + '</p>' +
+      '<div class="wg" data-w="320"><h3>폭 320</h3>' + sumTable(scr.sum, c320) + grid(c320, mobInner(scr), note, ns) + '</div>' +
+      '<div class="wg" data-w="390"><h3>폭 390</h3>' + sumTable(scr.sum, c390) + grid(c390, mobInner(scr), note, ns) + '</div>' +
+      '</section>';
+  }
+
+  /* 모바일 로그인(AU-M1) — [가족 코드로 가입] → [회원가입] (2026-12-17 사용자 결정) */
+  function loginInner(v, c) {
+    var b = { v: 'sec', key: 'signup', label: '가족 코드로 가입', labelS: '회원가입' };
+    return '<div class="ph mob ' + v.cls + '" style="--w:' + c.w + ';--s:' + c.s + '"><div class="lgn">' +
+      '<p class="lq">처음이신가요?</p>' + btn(b, 'm-md', v.id) + '</div></div>';
+  }
+
+  function loginSection() {
+    var sum = [{ key: 'signup', title: '[가족 코드로 가입] → [회원가입]' }];
+    var note = function (v) { return v.id === 'bs' ? '결정 문구: [회원가입]' : ''; };
+    var c320 = cols(320, false), c390 = cols(390, true);
+    return '<section class="scr" id="sec-login" data-scr="login">' +
+      '<h2>AU-M1 로그인 — 가입 진입<span class="plat">모바일 · 화면 좌우 20</span></h2>' +
+      '<p class="scr-sub">"처음이신가요?" 아래의 Secondary 버튼(48, 폭 100%)이에요. 바꾸기 전 [가족 코드로 가입](9자)에서 결정 문구 [회원가입](4자, 2026-12-17)으로 바꿨어요. 가족 코드가 필요하다는 안내는 1-4 가입 첫 화면이 맡아요. 로그인 화면 좌우 여백은 20이에요(01-auth 5.1). B에서는 이 20도 글자를 키워도 그대로예요.</p>' +
+      '<div class="wg" data-w="320"><h3>폭 320</h3>' + sumTable(sum, c320) + grid(c320, loginInner, note) + '</div>' +
+      '<div class="wg" data-w="390"><h3>폭 390</h3>' + sumTable(sum, c390) + grid(c390, loginInner, note) + '</div>' +
+      '</section>';
+  }
+
+  function webInner(v, c) {
+    var s = c.s;
+    var head = '<span class="dmemo-tag">페이지 머리 + 일괄 동작 바(예시)</span>' +
+      '<div class="ph web ' + v.cls + '" style="--w:360;--s:' + s + '" data-p="머리">' +
+      '<div class="content"><div class="phead"><div class="ptext"><p class="ptitle">전체 강의실</p></div>' +
+      btn({ v: 'pri', label: '강의실 만들기', icon: true }, 'w-md', v.id) + '</div>' +
+      '<div class="bulk"><span class="bulk-t">3명 선택됨</span>' +
+      btn({ v: 'pri', label: '청구서 발송' }, 'w-sm', v.id) + btn({ v: 'ter', label: '선택 해제' }, 'w-sm', v.id) +
+      '</div></div></div>';
+    var state = '<span class="dmemo-tag">L-S9 웹 — 전체 화면 상태</span>' +
+      '<div class="ph web ' + v.cls + '" style="--w:360;--s:' + s + '" data-p="L-S9">' +
+      '<div class="body"><div class="card"><div class="blk">' +
+      '<p class="t">웹에서 이용할 수 있는 학원이 없어요</p>' +
+      '<p class="d">학부모·학생은 모바일 앱에서 이용해 주세요. 강사라면 학원 키로 합류를 신청할 수 있어요.</p>' +
+      '<div class="acts row">' + btn({ v: 'pri', key: 'join', label: '학원 키로 합류 신청', labelS: '학원 키 입력', labelC: '학원 키 입력' }, 'w-md', v.id) +
+      btn({ v: 'sec', label: '로그아웃' }, 'w-md', v.id) + '</div>' +
+      '</div></div></div></div>';
+    var s6a = '<span class="dmemo-tag">L-S6a 웹 — 학원 등록 반려(원장)</span>' +
+      '<div class="ph web ' + v.cls + '" style="--w:360;--s:' + s + '" data-p="L-S6a">' +
+      '<div class="body"><div class="card"><div class="blk">' +
+      '<p class="t">학원 등록이 반려됐어요</p>' +
+      '<p class="d">아래 반려 사유를 확인하고, 학원 정보를 고쳐 다시 신청해 주세요.</p>' +
+      '<div class="acts row">' + btn({ v: 'pri', key: 'reapply', label: '정보 수정해 재신청', labelS: '정보 수정' }, 'w-md', v.id) +
+      btn({ v: 'sec', label: '로그아웃' }, 'w-md', v.id) + '</div>' +
+      '</div></div></div></div>';
+    return head + state + s6a;
+  }
+
+  function webSection() {
+    var note = function (v) {
+      if (v.id === 'c') return 'C용 문구: [학원 키 입력]';
+      if (v.id === 'bs') return '결정 문구: [학원 키 입력]·[정보 수정]';
+      return '';
+    };
+    var c360 = cols(360, false);
+    var sum = [
+      { key: 'join', title: 'L-S9 [학원 키로 합류 신청] → [학원 키 입력]' },
+      { key: 'reapply', title: 'L-S6a [정보 수정해 재신청] → [정보 수정]' }
+    ];
+    return '<section class="scr" id="sec-web" data-scr="web">' +
+      '<h2>웹 — 좁은 창의 글자 폭 버튼<span class="plat">웹 · 폭 360</span></h2>' +
+      '<p class="scr-sub">웹 버튼은 글자 폭만큼이고 가로로 나란히 놓여요. 페이지 머리 [+ 강의실 만들기](아이콘+글자), 일괄 동작 바 [청구서 발송][선택 해제](작은 버튼), 웹 L-S9 주 버튼 + [로그아웃], 웹 L-S6a 주 버튼 + [로그아웃]을 폭 360(좁은 창 기준, 00-layout 2.4)에서 봐요. 주 버튼은 바꾸기 전 [학원 키로 합류 신청]·[정보 수정해 재신청]에서 결정 문구 [학원 키 입력]·[정보 수정](2026-12-17)으로 바꿨어요. 웹은 버튼이 글자 폭이라, 자리가 모자라면 버튼째 다음 줄로 내려가요. 그래서 문구를 줄여도 줄 수 차이는 모바일보다 작아요. 결정 문구는 버튼이 짧아져 큰 글자에서도 한 줄로 남아요.</p>' +
+      '<div class="dmemo" style="margin:8px 0 0;max-width:980px"><span class="dm-label">설계 메모 — 실제 화면에 표시되지 않음</span><ul>' +
+      '<li>일괄 동작 바는 아직 구현 전이에요(design-system 7.5 예시 문구). "지금" 줄은 지금 버튼을 줄넘김 없는 가로 줄에 놓았을 때 모습이에요.</li>' +
+      '<li>웹은 화면 너비 기준(768 등)도 rem이에요. 그래서 브라우저 글자 크기를 200%로 바꾸면 1280 창도 좁은 배치가 돼요. 이 칸들은 그 상황을 폭 360으로 보여 줘요.</li>' +
+      '<li>"지금" 페이지 머리는 제목 칸 기준 폭이 0이라, 버튼이 같은 줄에 남고 제목이 눌려요. A·B·C는 버튼을 제목 아래 줄로 내려요(공통 규칙).</li>' +
+      '<li>L-S6a는 버튼에 집중하도록 "반려 사유" 상자를 뺐어요.</li>' +
+      '</ul></div>' +
+      '<div class="wg"><h3>폭 360</h3>' + sumTable(sum, c360) + grid(c360, webInner, note) + '</div>' +
+      '</section>';
+  }
+
+  function fixInner(v, c) {
+    return '<div class="ph fix ' + v.cls + '" style="--w:' + c.w + ';--s:' + c.s + '"><div class="above"></div><div class="fixbar">' +
+      btn({ v: 'pri', label: '120,000원 결제' }, 'm-lg', v.id) + '</div></div>';
+  }
+
+  function fixSection() {
+    var ns = '사용자 결정 — 금액 결제 버튼은 8자 기준의 예외라(design-system 9.2) 줄이지 않아요';
+    return '<section class="scr" id="sec-fix" data-scr="fix">' +
+      '<h2>참고 — 모바일 하단 고정 주 버튼<span class="plat">모바일 · 버튼 lg</span></h2>' +
+      '<p class="scr-sub">금액이 들어가는 버튼이에요. 예시 문구는 design-system 7.1의 [120,000원 결제]예요. 하단 고정 영역은 좌우 20이에요. 말줄임을 쓰면 금액이 잘릴 수 있어요.</p>' +
+      '<div class="wg" data-w="320"><h3>폭 320</h3>' + grid(cols(320, false), fixInner, null, ns) + '</div>' +
+      '<div class="wg" data-w="390"><h3>폭 390</h3>' + grid(cols(390, false), fixInner, null, ns) + '</div>' +
+      '</section>';
+  }
+
+  /* ---------- 측정 ---------- */
+  function textRects(node) {
+    var r = document.createRange();
+    r.selectNodeContents(node);
+    return Array.prototype.filter.call(r.getClientRects(), function (x) { return x.width > 0.5 && x.height > 0.5; });
+  }
+  function union(rs) {
+    if (!rs.length) return null;
+    var u = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+    rs.forEach(function (x) {
+      u.left = Math.min(u.left, x.left); u.top = Math.min(u.top, x.top);
+      u.right = Math.max(u.right, x.right); u.bottom = Math.max(u.bottom, x.bottom);
+    });
+    return u;
+  }
+  function lineCount(rs) {
+    var tops = [];
+    rs.forEach(function (x) {
+      var mid = (x.top + x.bottom) / 2;
+      if (!tops.some(function (t) { return Math.abs(t - mid) < 3; })) tops.push(mid);
+    });
+    return tops.length;
+  }
+  function splitWords(node) {
+    var tn = Array.prototype.find.call(node.childNodes, function (n) { return n.nodeType === 3; });
+    if (!tn) return [];
+    var text = tn.data, out = [], from = 0;
+    text.split(/\s+/).forEach(function (w) {
+      if (!w) return;
+      var st = text.indexOf(w, from);
+      from = st + w.length;
+      var r = document.createRange();
+      r.setStart(tn, st); r.setEnd(tn, st + w.length);
+      var rs = Array.prototype.filter.call(r.getClientRects(), function (x) { return x.width > 0.5; });
+      if (lineCount(rs) > 1) out.push(w);
+    });
+    return out;
+  }
+
+  function measurePh(ph, out) {
+    var pre = ph.getAttribute('data-p') ? ph.getAttribute('data-p') + ' · ' : '';
+    var phr = ph.getBoundingClientRect();
+    var local = [], problems = 0;
+
+    if (ph.classList.contains('mob') || ph.classList.contains('fix')) {
+      var first = ph.querySelector('.btn');
+      if (first) local.push(['info', pre + '버튼 옆 여백 ' + Math.round(first.getBoundingClientRect().left - phr.left)]);
+    }
+
+    ph.querySelectorAll('.ptitle').forEach(function (n) {
+      var box = n.parentNode.getBoundingClientRect();
+      var u = union(textRects(n));
+      if (u) {
+        var o = Math.round(Math.max(0, u.right - box.right, box.left - u.left));
+        if (o > 1) { local.push(['bad', pre + '✕ 제목이 칸 밖으로 ' + o + 'px']); problems++; }
+      }
+      var sp = splitWords(n);
+      if (sp.length) { local.push(['warn', pre + '✂ 제목 어절 쪼개짐 (' + sp.join(', ') + ')']); problems++; }
+    });
+
+    ph.querySelectorAll('.btn').forEach(function (b) {
+      var br = b.getBoundingClientRect();
+      var cs = getComputedStyle(b);
+      var inL = br.left + parseFloat(cs.borderLeftWidth) + parseFloat(cs.paddingLeft);
+      var inR = br.right - parseFloat(cs.borderRightWidth) - parseFloat(cs.paddingRight);
+      var offScreen = Math.round(Math.max(0, phr.left - br.left, br.right - phr.right));
+      if (offScreen > 1) { local.push(['bad', pre + '✕ 버튼이 화면 밖으로 ' + offScreen + 'px']); problems++; }
+
+      b.querySelectorAll('.lbl').forEach(function (l) {
+        var layer = l.closest('.layer');
+        if (layer && !layer.classList.contains('on')) return;
+        var name = '[' + l.textContent + ']';
+        var ls = getComputedStyle(l);
+        if (ls.textOverflow === 'ellipsis' && l.scrollWidth > l.clientWidth + 1) {
+          local.push(['bad', pre + '… ' + name + ' 말줄임으로 잘림']); problems++;
+          return;
+        }
+        var rs = textRects(l);
+        var u = union(rs);
+        if (!u) return;
+        var outB = Math.round(Math.max(0, br.left - u.left, u.right - br.right));
+        var outIn = Math.round(Math.max(0, inL - u.left, u.right - inR));
+        if (outB > 1) { local.push(['bad', pre + '✕ ' + name + ' 글자가 버튼 밖으로 ' + outB + 'px']); problems++; }
+        else if (outIn > 1) { local.push(['bad', pre + '✕ ' + name + ' 글자가 버튼 가장자리로 밀림 ' + outIn + 'px']); problems++; }
+        var sp = splitWords(l);
+        if (sp.length) { local.push(['warn', pre + '✂ ' + name + ' 어절 쪼개짐']); problems++; }
+        var n = lineCount(rs);
+        b.setAttribute('data-lines', String(n));
+        if (n > 1) local.push(['info', pre + '↵ ' + name + ' ' + n + '줄']);
+      });
+    });
+
+    if (document.body.classList.contains('show-text')) {
+      ph.querySelectorAll('.t, .d').forEach(function (n) {
+        var sp = splitWords(n);
+        if (sp.length) local.push(['warn', pre + '✂ ' + (n.classList.contains('t') ? '제목' : '설명') + ' 어절 쪼개짐 (' + sp.join(', ') + ')']);
+      });
+    }
+
+    if (!problems) local.unshift(['ok', pre + '✓ 넘침·잘림·쪼개짐 없음']);
+    Array.prototype.push.apply(out, local);
+  }
+
+  function measureCell(cell) {
+    var out = [];
+    var phs = cell.querySelectorAll('.ph');
+    phs.forEach(function (ph) { measurePh(ph, out); });
+    if (phs.length === 2 && phs[0].classList.contains('mob')) {
+      var a = phs[0].querySelector('[data-main]'), b = phs[1].querySelector('[data-main]');
+      if (a && b) {
+        var ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
+        if (Math.abs(ra.width - rb.width) < 0.6 && Math.abs(ra.height - rb.height) < 0.6) {
+          out.push(['ok', '✓ 누르기 전후 버튼 크기 같음 (' + Math.round(ra.width) + '×' + Math.round(ra.height) + ')']);
+        } else {
+          out.push(['bad', '✕ 누르기 전후 버튼 크기 다름']);
+        }
+      }
+    }
+    cell.querySelector('.tags').innerHTML = out.map(function (o) {
+      return '<span class="mt ' + o[0] + '">' + esc(o[1]) + '</span>';
+    }).join('');
+  }
+
+  function measureAll() {
+    document.querySelectorAll('.cell').forEach(function (cell) {
+      if (cell.offsetParent === null) return;
+      measureCell(cell);
+    });
+    fillSums();
+  }
+
+  /* 줄 수 요약: 같은 묶음(.wg)·같은 열의 B 칸과 B + 결정 문구 칸에서 같은 버튼(data-key)의 줄 수를 맞댄다 */
+  function linesIn(wg, vid, col, key) {
+    var cell = wg.querySelector('.cell[data-v="' + vid + '"][data-col="' + col + '"]');
+    if (!cell || cell.offsetParent === null) return null;
+    var b = cell.querySelector('.btn[data-key="' + key + '"]');
+    if (!b) return null;
+    var n = parseInt(b.getAttribute('data-lines'), 10);
+    return isNaN(n) ? null : n;
+  }
+  function fillSums() {
+    document.querySelectorAll('.wg').forEach(function (wg) {
+      wg.querySelectorAll('.lsum td[data-key]').forEach(function (td) {
+        var key = td.getAttribute('data-key'), col = td.getAttribute('data-col');
+        var a = linesIn(wg, 'b', col, key);
+        if (td.hasAttribute('data-keep')) {
+          if (a === null) { td.className = 'na'; td.textContent = '— (B 줄을 켜면 보여요)'; return; }
+          td.className = 'same';
+          td.textContent = a + '줄';
+          return;
+        }
+        var s = linesIn(wg, 'bs', col, key);
+        if (a === null || s === null) { td.className = 'na'; td.textContent = '— (B 두 줄을 켜면 보여요)'; return; }
+        td.className = s < a ? 'down' : 'same';
+        td.textContent = a + '줄 → ' + s + '줄' + (s < a ? ' ✓' : '');
+      });
+    });
+  }
+
+  /* ---------- 조작 ---------- */
+  function checkedValue(name) {
+    var el = document.querySelector('input[name="' + name + '"]:checked');
+    return el ? el.value : 'all';
+  }
+  function apply() {
+    var scr = checkedValue('f-scr'), w = checkedValue('f-w');
+    var vs = Array.prototype.map.call(document.querySelectorAll('input[name="f-v"]:checked'), function (i) { return i.value; });
+    document.querySelectorAll('.scr').forEach(function (s) { s.hidden = !(scr === 'all' || s.getAttribute('data-scr') === scr); });
+    document.querySelectorAll('.wg[data-w]').forEach(function (g) { g.hidden = !(w === 'all' || g.getAttribute('data-w') === w); });
+    document.querySelectorAll('.grid [data-v]').forEach(function (e) {
+      var alt = e.getAttribute('data-alt');
+      e.hidden = !(vs.indexOf(e.getAttribute('data-v')) >= 0 || (alt && vs.indexOf(alt) >= 0));
+    });
+    document.body.classList.toggle('show-text', document.getElementById('f-text').checked);
+    measureAll();
+  }
+
+  var html = mobSection(MOBILE[0]) + loginSection() + MOBILE.slice(1).map(mobSection).join('') + webSection() + fixSection();
+  document.getElementById('sections').innerHTML = html;
+  document.querySelectorAll('.controls input').forEach(function (i) { i.addEventListener('change', apply); });
+  apply();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(measureAll);
+  window.addEventListener('load', measureAll);
+})();
+</script>
+</body>
+</html>
